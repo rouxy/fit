@@ -1527,7 +1527,7 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.02";
+var APP_VERSION = "6.03";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2133,7 +2133,7 @@ var PROGRAMME = (function () {
   function advice(def, sets) {
     if (!sets.length) return null;
     var load = sets[sets.length - 1].load, allHi = sets.every(function (s) { return s.reps >= def.hi; }), allLo = sets.every(function (s) { return s.reps >= def.lo; });
-    var rirs = sets.map(function (s) { return s.rir; }), unknown = rirs.some(function (r) { return r === null || r === undefined; }), minRir = unknown ? null : Math.min.apply(null, rirs);
+    var rirs = sets.map(function (s) { return s.rirSrc === "capteur" ? null : s.rir; }), unknown = rirs.some(function (r) { return r === null || r === undefined; }), minRir = unknown ? null : Math.min.apply(null, rirs);
     var a = { load: load, text: "" }, ld = load > 0 || def.step > 0 ? "Garde " + fmtKg(load) + " kg" : "Garde la même résistance";
     if (allHi && def.step > 0) {
       if (minRir === null) a.text = "Toutes les séries à " + def.hi + " répétitions : monte seulement si le RIR était d’au moins " + def.rirMin + " (RIR manquant).";
@@ -2663,7 +2663,7 @@ var WARMUP = 600, DRIFT_MIN = 1200;
 var HR_OBS = 0; // FC max observée dans les séances (pic confirmé par un second pic à 3 bpm près)
 function hrObsOf(list) { var v = list.filter(function (x) { return x >= 100 && x <= 215; }).sort(function (a, b) { return b - a; }); for (var i = 0; i < v.length - 1; i++) if (v[i] - v[i + 1] <= 3) return v[i]; return 0; }
 function hrSuivi() { try { var v = Number(sget("polar-hrmax-suivi")); return v >= 100 && v <= 215 ? v : 0; } catch (e) { return 0; } } // FC max observée côté Suivi (Garmin, Echo Bike), reçue par la synchro
-function hrMaxOf(p) { var o = Math.max(HR_OBS, hrSuivi()); return p.maxMode === "obs" && o ? o : p.maxMode === "age" || p.maxMode === "obs" ? Math.round(208 - 0.7 * p.age) : p.max; }
+function hrMaxOf(p) { var o = Math.max(HR_OBS, hrSuivi()); return p.maxMode === "obs" && o && !(p.age >= 10 && o < 0.95 * (208 - 0.7 * p.age)) ? o : p.maxMode === "age" || p.maxMode === "obs" ? Math.round(208 - 0.7 * p.age) : p.max; }
 // Bornes basses des zones 1 à 5, en bpm
 function zoneBounds(p) {
   if (p.method === "custom") return p.custom.slice();
@@ -8079,10 +8079,11 @@ setTab("today");
   }
   /* Séances Echo Bike prêtes à partir : FC et puissance seulement */
   async function echoNew(known, seen) {
-    var out = {}, list = await Store.list(), changed = false;
+    /* seen[k] : 1 = déjà prise en compte, 2 = sans données vélo. Une séance marquée 1 mais absente du dépôt est renvoyée (envoi raté), sauf supprimée ou dépôt plein. */
+    var out = {}, list = await Store.list(), changed = false, edel = echoDeleted(), full = Object.keys(known).length >= ECHO_MAX;
     for (var i = 0; i < list.length; i++) {
-      var m = list[i], key = String(m.startMs); if (seen[key] || known[key] || m.status === "en cours" || m.simulated) continue;
-      var S = await loadSession(m.id); seen[key] = 1; changed = true;
+      var m = list[i], key = String(m.startMs); if (known[key] || edel[key] || seen[key] === 2 || (seen[key] && full) || m.status === "en cours" || m.simulated) continue;
+      var S = await loadSession(m.id); seen[key] = S.streams.velo ? 1 : 2; changed = true;
       if (!S.streams.velo) continue;
       var pick = { velo: S.streams.velo }; if (S.streams.hr) pick.hr = S.streams.hr;
       out[key] = JSON.parse(toJson({ meta: S.meta, streams: pick }, {}));
@@ -8129,7 +8130,7 @@ setTab("today");
     if (busy) return; var c = cfg(); if (!ready(c)) { if (mode === "manual") setStatus("Renseigne le dépôt, le jeton et le mot de passe.", true); return; }
     busy = true; var pass = c.pass || mem.pass; setStatus("Synchronisation…");
     try {
-      var g = gh(c), rem, doc, salt, res, extra, ok = false, att, restored = 0, seen = jget(SEENK, {}), seenDirty = false, hasWrites = false, snap = {}, asked;
+      var g = gh(c), rem, doc, salt, res, extra, ok = false, att, restored = 0, seen = jget(SEENK, {}), seenDirty = false, hasWrites = false, snap = {}, asked, seen0 = null;
       for (att = 0; att < 4 && !ok; att++) {
         rem = await Sync.ghGet(g, FILE); doc = { v: 1, keys: {} }; salt = null;
         if (rem) { var d = await Sync.decrypt(rem.text, pass); doc = d.obj; salt = d.salt; }
@@ -8141,16 +8142,16 @@ setTab("today");
         var failedG = 0, gl = jget("polar-guidees", []); if (Array.isArray(gl) && window.guided) gl.forEach(function (one) { var ex; try { ex = window.guided.exportData([one]).seances[0]; } catch (e) { quiet(e); failedG++; return; } if (!ex) return; [ex].forEach(function (r) { if (!extra.export[r.id] || Sync.hashOf(extra.export[r.id]) !== Sync.hashOf(r)) { extra.export[r.id] = r; changed = true; } }); });
         try { (await Store.list()).forEach(function (m) { var q = m && m.raquette; if (q && q.id && (!extra.raq[q.id] || Sync.hashOf(extra.raq[q.id]) !== Sync.hashOf(q))) { extra.raq[q.id] = q; changed = true; } }); } catch (e) { quiet(e); }
         try { (await Store.list()).forEach(function (m) { var q = m && m.nordique; if (q && q.id && (!extra.nor[q.id] || Sync.hashOf(extra.nor[q.id]) !== Sync.hashOf(q))) { extra.nor[q.id] = q; changed = true; } }); } catch (e) { quiet(e); }
-        if (typeof HR_OBS === "number" && HR_OBS > 0 && doc.hrmax !== HR_OBS) { extra.hrmax = HR_OBS; changed = true; } else extra.hrmax = doc.hrmax || 0;
+        if (typeof HR_OBS === "number" && HR_OBS > (doc.hrmax || 0)) { extra.hrmax = HR_OBS; changed = true; } else extra.hrmax = doc.hrmax || 0;
         var edel = echoDeleted(); Object.keys(extra.echo).forEach(function (k) { if (edel[k]) { delete extra.echo[k]; changed = true; } });
-        if (mode !== "background") { var en = await echoNew(extra.echo, seen); Object.keys(en.sessions).forEach(function (k) { extra.echo[k] = en.sessions[k]; changed = true; }); seenDirty = seenDirty || en.seenChanged; }
+        if (mode !== "background") { seen0 = Object.assign({}, seen); var en = await echoNew(extra.echo, seen); Object.keys(en.sessions).forEach(function (k) { extra.echo[k] = en.sessions[k]; changed = true; }); seenDirty = seenDirty || en.seenChanged; }
         var ek = Object.keys(extra.echo).sort(); if (ek.length > ECHO_MAX) { ek.slice(0, ek.length - ECHO_MAX).forEach(function (k) { delete extra.echo[k]; }); changed = true; }
         hasWrites = Object.keys(res.writes).length > 0;
         if (mode === "background" && hasWrites) { setStatus("Des données plus récentes sont disponibles : recharge la page ou touche « Synchroniser »."); return; }
         if (changed) {
           var full = { v: 1, keys: res.doc.keys, echo: extra.echo, export: extra.export, raq: extra.raq, nor: extra.nor, hrmax: extra.hrmax };
           var e = await Sync.encrypt(full, pass, salt), r = await Sync.ghPut(g, FILE, e.text, rem && rem.sha, "Polar " + device());
-          if (r === "conflict") { continue; }
+          if (r === "conflict") { if (seen0) seen = seen0; continue; } // rien n'est parti : les séances restent à envoyer
         }
         ok = true;
       }
