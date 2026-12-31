@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#1e1f1c">
 <title>Live · Performance Lab</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2096%2096'%3E%3Crect%20width='96'%20height='96'%20rx='22'%20fill='%231E1F1C'/%3E%3Cg%20transform='translate%2848%2048%29%20scale%28.82%29%20translate%28-48%20-48%29'%3E%3Ccircle%20cx='48'%20cy='48'%20r='34'%20fill='none'%20stroke='%2366D9EF'%20stroke-width='7'/%3E%3Cpath%20d='M8%2052H31L40%2030L54%2072L63%2046H88'%20fill='none'%20stroke='%231E1F1C'%20stroke-width='15'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Cpath%20d='M8%2052H31L40%2030L54%2072L63%2046H88'%20fill='none'%20stroke='%23F92672'%20stroke-width='7'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='80'%20cy='16'%20r='7'%20fill='%23FD971F'/%3E%3C/g%3E%3C/svg%3E">
+<script>/* thème choisi, appliqué avant le premier affichage (sinon la page clignote en mode sombre) */(function(){var t="monokai";try{t=localStorage.getItem("suivi-theme")||localStorage.getItem("polar-theme")||"monokai"}catch(e){/* stockage indisponible */}var r=document.documentElement;r.setAttribute("data-theme",t==="light"?"light":t==="dark"||t==="nuit"?"nuit":"monokai")})();</script>
 <style>
 /* required styles */
 
@@ -1548,7 +1549,7 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.06";
+var APP_VERSION = "6.07";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2184,10 +2185,16 @@ var PROGRAMME = (function () {
 /* ---- Règles de charge communes (Polar : séance guidée ; Suivi : cibles) ---- */
 // 1RM estimé (Epley) à partir d'une charge et du nombre de répétitions possibles (répétitions faites + répétitions en réserve)
 function epley(load, repsPossible) { return load * (1 + repsPossible / 30); }
-// Semaine d'allègement : 1 série de moins (minimum 1), 90 % de la charge (au 0,5 kg), RIR 3 à 4. Renvoie les champs modifiés d'un exercice.
+// Semaine d'allègement : 1 série de moins (minimum 1), environ 90 % de la charge (au palier du matériel), RIR 3 à 4. Renvoie les champs modifiés d'un exercice.
+// Charge réduite réellement chargeable : on descend d'un nombre entier de paliers du matériel (58 kg −5 % = 56 kg par pas de 2, pas 55).
+// Si la baisse est plus petite qu'un demi-palier, la charge ne change pas : c'est la réserve (RIR) qui allège.
+function gridLoad(base, factor, step) {
+  if (!(step > 0)) return Math.round(base * factor * 2) / 2;
+  return Math.max(0, Math.round((base - Math.round(base * (1 - factor) / step + 1e-6) * step) * 100) / 100);
+}
 function deloadOf(ex) {
   var out = { sets: Math.max(1, ex.sets - 1), rir: "3–4", rirMin: 3 };
-  if (ex.load > 0) out.load = Math.round(ex.load * 0.9 * 2) / 2;
+  if (ex.load > 0) out.load = gridLoad(ex.load, 0.9, ex.step);
   return out;
 }
 
@@ -2219,10 +2226,10 @@ function adaptLevel(c) {
   return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why };
 }
 function adaptEx(x, ad) {
-  var o = Object.assign({}, x), r5 = function (v) { return Math.round(v * 2) / 2; };
+  var o = Object.assign({}, x);
   if (ad.level === "low") Object.assign(o, deloadOf(o));
-  else if (ad.level === "mid") { if (o.load > 0 && o.step > 0) o.load = r5(o.load * 0.95); o.rirMin = Math.max(o.rirMin || 1, 2); o.rir = "2–3"; }
-  if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = r5(o.load * 0.9);
+  else if (ad.level === "mid") { if (o.load > 0 && o.step > 0) o.load = gridLoad(o.load, 0.95, o.step); o.rirMin = Math.max(o.rirMin || 1, 2); o.rir = "2–3"; }
+  if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = gridLoad(o.load, 0.9, o.step);
   return o;
 }
 

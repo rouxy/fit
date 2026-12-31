@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#1e1f1c">
 <title>Performance Lab</title>
 <link rel="icon" href="icon-192.png">
+<script>/* thème choisi, appliqué avant le premier affichage (sinon la page clignote en mode sombre) */(function(){var t="monokai";try{t=localStorage.getItem("suivi-theme")||"monokai"}catch(e){/* stockage indisponible */}var r=document.documentElement;if(t!=="dark")r.setAttribute("data-theme",t==="light"?"light":"monokai")})();</script>
 <style>
 :root{color-scheme:dark;--bg:#0a1020;--panel:#111a2e;--panel2:#16213a;--line:#22304a;--ink:#e6ecf5;--strong:#fff;--mute:#a9b7cc;--a:#66d9ef;--act:#2dd4bf;--on:#06201c;--b:#ae81ff;--warn:#f0b45e;--pulse:#f92672;--ok:#34d399;font-family:"Space Grotesk","Inter",system-ui,sans-serif}
 :root[data-theme="monokai"]{--bg:#1e1f1c;--panel:#272822;--panel2:#31322b;--line:#49483e;--ink:#dcdacb;--strong:#f8f8f2;--mute:#b5b19c;--a:#66d9ef;--act:#a6e22e;--on:#1b1c18;--b:#ae81ff;--warn:#fd971f;--ok:#a6e22e}
