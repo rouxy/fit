@@ -740,6 +740,9 @@ html.carte-plein-on, html.carte-plein-on body { overflow: hidden; }
 .fs-stage.rot .fs-head{padding-left:60px;padding-right:0}
 .fs-wrap{position:relative}
 
+/* séance en cours : pas de bouton plein écran sur des courbes redessinées en continu */
+body.g-run .fs-btn,body.e-run .fs-btn,.g-hrspark .fs-btn{display:none!important}
+
 /* Thèmes : chaque couleur est une variable, redéfinie par le thème Monokai */
 :root { --on-main: #071b20; --c-00a888: #00a888; --c-064e3b: #064e3b; --c-065f46: #065f46; --c-0b1220: #0a1020; --c-0f172a: #0a1020; --c-162033: #0d1526; --c-172554: #123a3a; --c-1d4ed8: #2aa897; --c-1e293b: #111a2e; --c-1e3a8a: #17504c; --c-1e40af: #2a9b8b; --c-2563eb: #2dd4bf; --c-334155: #22304a; --c-338ced: #338ced; --c-34d399: #34d399; --c-3b82f6: #2dd4bf; --c-451a03: #3a2810; --c-475569: #5c7080; --c-6ee7b7: #6ee7b7; --c-78350f: #6a4a1c; --c-7f1d1d: #5c2a20; --c-93c5fd: #8ce7c9; --c-94a3b8: #a9b7cc; --c-991b1b: #7c3a2c; --c-bfdbfe: #bdf3e5; --c-cbd5e1: #d6e2e8; --c-e2e8f0: #e6ecf5; --c-e76624: #e76624; --c-ef4444: #ff927e; --c-f1f5f9: #e6ecf5; --c-f87171: #ff927e; --c-fbbf24: #f0b45e; --c-fca5a5: #ffc0b3; --c-fcd34d: #f5c98a; --c-fee2e2: #ffe6e0; }
 :root[data-theme="monokai"] { --on-main: #1b1c18; --c-00a888: #ae81ff; --c-064e3b: #38431d; --c-065f46: #5f7f25; --c-0b1220: #1b1c18; --c-0f172a: #1e1f1c; --c-162033: #191a17; --c-172554: #2d3a14; --c-1d4ed8: #86b81c; --c-1e293b: #272822; --c-1e3a8a: #3d5016; --c-1e40af: #86b81c; --c-2563eb: #a6e22e; --c-334155: #49483e; --c-338ced: #66d9ef; --c-34d399: #a6e22e; --c-3b82f6: #a6e22e; --c-451a03: #453c1f; --c-475569: #66645a; --c-6ee7b7: #a6e22e; --c-78350f: #8a7a34; --c-7f1d1d: #a02455; --c-93c5fd: #c6ee6a; --c-94a3b8: #a59f85; --c-991b1b: #b81c56; --c-bfdbfe: #dff5a8; --c-cbd5e1: #dcdacb; --c-e2e8f0: #f8f8f2; --c-e76624: #fd971f; --c-ef4444: #f92672; --c-f1f5f9: #f8f8f2; --c-f87171: #f92672; --c-fbbf24: #e6db74; --c-fca5a5: #ff7eae; --c-fcd34d: #e6db74; --c-fee2e2: #ffffff; }
@@ -1545,7 +1548,7 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.05";
+var APP_VERSION = "6.06";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2045,7 +2048,8 @@ function plotWidth(def) { var w = window.innerWidth || def; return w <= 760 ? Ma
   var ov = null, opener = null, lastScan = 0, timer = null;
   var NOLAYOUT = null;
   function wide(el) {
-    if (el.closest(".fs-ov, .mk, .gauge, .gauge-row, button, summary, a") || el.getAttribute("data-nofs") !== null) return false;
+    if (/\b[ge]-run\b/.test(document.body.className)) return false; // séance en cours : les courbes se redessinent sans arrêt, le bouton clignoterait
+    if (el.closest(".fs-ov, .g-hrspark, .mk, .gauge, .gauge-row, button, summary, a") || el.getAttribute("data-nofs") !== null) return false;
     if (NOLAYOUT === null) NOLAYOUT = document.body.getBoundingClientRect().width === 0;
     var r = el.getBoundingClientRect(), w = r.width, h = r.height;
     if (NOLAYOUT && !w) { var vb = (el.getAttribute("viewBox") || "").split(/[ ,]+/); w = +vb[2] || 0; h = +vb[3] || 0; }
@@ -2135,7 +2139,7 @@ var PROGRAMME = (function () {
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] },
     pushB: { name: "Push B", tag: "hypertrophie", abs: "C", ex: [
       { id: "bench_barre", name: "Développé couché", re: "^developpe couche", sets: 5, lo: 8, hi: 10, load: 58, step: 2, rest: 120, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
-      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Par jambe, descente en 3 s" },
+      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre, descente en 3 s" },
       { id: "pompes_lest", name: "Pompes lestées", re: "^pompes", sets: 3, lo: 12, hi: 15, load: 10, step: 2.5, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
@@ -7469,14 +7473,14 @@ function salleDraw() {
   if (G.phase === "rest") {
     var left = Math.max(0, Math.ceil((G.restUntil - Date.now()) / 1000));
     h += '<div class="salle-lbl">Repos</div><div class="salle-clock">' + clock(left) + "</div>";
-    var next = it ? (it.sets.length > 0 && it.sets.length < (it.def.sets + it.extra) * (it.def.alt ? 2 : 1) ? "Prochaine série · " : "Exercice suivant · ") + esc(e.name) : "";
+    var next = it ? (it.sets.length > 0 && it.sets.length < window.guided.totalSets(it) ? "Prochaine : série " + window.guided.serieTxt(it, it.sets.length + 1) + " · " : "Exercice suivant · ") + esc(e.name) : "";
     h += '<div class="salle-next">' + next + (G.cur ? "<br><b>" + fr(G.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" : "") + "</div>";
     ctl = '<div class="salle-act"><button data-s="r30">+30 s</button><button data-s="skiprest" class="main">Repartir</button></div>';
   } else if (G.phase === "abs") {
     h += '<div class="salle-lbl">Abdos</div>';
   } else if (e) {
-    var N = (e.sets + it.extra) * (e.alt ? 2 : 1), j = it.sets.length + 1;
-    h += '<div class="salle-lbl">' + esc(e.name) + '</div><div class="salle-clock">' + j + "/" + N + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" + (e.alt ? " · bras " + (j % 2 ? "gauche" : "droit") : "") + "</div>";
+    var j = it.sets.length + 1, st = window.guided.serieTxt(it, j).split(" · ");
+    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>";
     if (G.phase === "warm") ctl = '<div class="salle-act"><button data-s="warmdone" class="main">Échauffement fait</button></div>';
     else if (G.cur) {
       saisie = true; var pm = function (id, v, lab) { return '<div class="salle-pm"><button data-s="' + id + '-" aria-label="Moins de ' + id + '">−</button><span>' + v + "<small>" + lab + '</small></span><button data-s="' + id + '+" aria-label="Plus de ' + id + '">+</button></div>'; };
@@ -7629,6 +7633,9 @@ function bilanShare() {
   }
   function curItem() { return g && g.items[g.i]; }
   // Exercice alterné (curl) : « 3 séries » = 3 tours gauche + droite, soit 6 séries enregistrées, sans repos entre les deux bras.
+  // Exercice d'un côté puis de l'autre (alt) : une série = gauche puis droite, enchaînées sans repos
+  function sideTxt(e, n) { return e.limb === "jambe" ? (n % 2 ? "jambe gauche" : "jambe droite") : "bras " + (n % 2 ? "gauche" : "droit"); }
+  function serieTxt(it, n) { return it.def.alt ? Math.ceil(n / 2) + "/" + (it.def.sets + it.extra) + " · " + sideTxt(it.def, n) : n + "/" + totalSets(it); }
   function totalSets(it) { return (it.def.sets + it.extra) * (it.def.alt ? 2 : 1); }
   function needWarm(it) { return !!(it && it.def.warm && !it.sets.length && !P.noWarm); }
   // Le détecteur de séries du Polar ne démarre une série que pendant la phase « série » : repos, échauffement et abdos ne créent plus de fausses séries.
@@ -7870,7 +7877,7 @@ function bilanShare() {
     h += '<p class="muted" style="margin:8px 0">Prochaine du cycle : <b>' + DEF[P.next].name + "</b>." + (sd.deload ? " <b>Semaine d’allègement active.</b>" : "") + " Charges du programme, modifiables dans « Ajuster le programme ».</p>";
     h += adaptHtml(sd);
     h += '<div class="scroll"><table class="sets"><tr><th style="text-align:left">Exercice</th><th>Séries</th><th>Répét.</th><th>Charge</th></tr>' + sd.ex.map(function (e) {
-      return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">comptage Polar ' + (relOf(e) === "non" ? "non fiable" : relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? " × 2 bras" : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + (e.load ? nf(e.load) + " kg" : "élastique") + "</td></tr>"; }).join("") + "</table></div>";
+      return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">comptage Polar ' + (relOf(e) === "non" ? "non fiable" : relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? (e.limb === "jambe" ? " × 2 jambes" : " × 2 bras") : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + (e.load ? nf(e.load) + " kg" : "élastique") + "</td></tr>"; }).join("") + "</table></div>";
     h += '<details class="g-opts"' + (P.deload ? " open" : "") + '><summary>Options de la séance · capteur : ' + esc(P.sensor || "non précisé") + (P.deload ? " · allègement" : "") + (P.noWarm ? " · sans échauffement" : "") + (P.noAbs ? " · abdos à part" : "") + (P.quiet ? " · silencieux" : "") + (P.light ? " · écran clair" : "") + '</summary>' +
       '<div class="opts" style="margin-top:10px"><label>Capteur Polar porté<select id="gSensor"><option value="">Non précisé</option>' + SENSORS.map(function (v) { return "<option" + (P.sensor === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label></div>" +
       '<label class="muted g-chk"><input type="checkbox" id="gDeload"' + (P.deload ? " checked" : "") + '> Semaine d’allègement (−1 série, 90 % des charges, RIR 3–4)</label>' +
@@ -7899,7 +7906,7 @@ function bilanShare() {
     var next = g.items[g.i];
     if (g.phase === "rest") {
       var n = it.sets.length + 1, same = it.sets.length > 0 && it.sets.length < totalSets(it);
-      h += '<div class="card g-rest"><div class="muted">Repos</div><div class="g-clock" id="gRest">0:00</div><div class="muted" id="gRestHr" aria-live="polite"></div><div class="muted">Détection des séries en pause pendant le repos.</div><div class="g-next">' + (same ? "Prochaine : série " + n + "/" + totalSets(it) + (e.alt ? " · bras " + (n % 2 ? "gauche" : "droit") : "") + " · " + esc(e.name) : "Exercice suivant : " + esc(e.name)) + "<br><b>" + nf(g.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" +
+      h += '<div class="card g-rest"><div class="muted">Repos</div><div class="g-clock" id="gRest">0:00</div><div class="muted" id="gRestHr" aria-live="polite"></div><div class="muted">Détection des séries en pause pendant le repos.</div><div class="g-next">' + (same ? "Prochaine : série " + serieTxt(it, n) + " · " + esc(e.name) : "Exercice suivant : " + esc(e.name)) + "<br><b>" + nf(g.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" +
         '<div class="actions" style="justify-content:center;margin-top:14px"><button class="btn-outline" data-g="r30">+30 s</button><button class="btn-main" data-g="skiprest">Passer le repos</button>' + musBtn(g.key + "_repos", "Musique repos") + '</div>' +
         '<div class="actions" style="justify-content:center;margin-top:10px"><button class="btn-sm btn-outline" data-g="undo">Annuler la dernière série</button><button class="btn-sm btn-outline" data-g="more">Une série de plus</button></div></div>';
       return h;
@@ -7909,8 +7916,8 @@ function bilanShare() {
       return h + hrCardHtml();
     }
     var j = it.sets.length + 1, N = totalSets(it), c = g.cur, live = lift && lift.det.cur ? liftCount() : null;
-    h += '<div class="card"><div class="g-banner">' + (g.i + 1) + "/" + g.items.length + " · série " + j + "/" + N + (e.alt ? " · bras " + (j % 2 ? "gauche" : "droit") : "") + " · " + nf(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + '</div><div class="g-title">' + esc(e.name) + "</div>" +
-      (e.alt ? '<div class="muted">Bras gauche puis bras droit sans repos entre les deux.</div>' : "") +
+    h += '<div class="card"><div class="g-banner">' + (g.i + 1) + "/" + g.items.length + " · série " + serieTxt(it, j) + " · " + nf(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + '</div><div class="g-title">' + esc(e.name) + "</div>" +
+      (e.alt ? '<div class="muted">' + (e.limb === "jambe" ? "Jambe gauche puis jambe droite" : "Bras gauche puis bras droit") + " sans repos entre les deux. Valide chaque côté.</div>" : "") +
       '<details class="g-tips"><summary>Conseils · RIR visé ' + esc(e.rir) + "</summary>" + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, g.key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, g.key)) + "</div>" : "") + "<div>" + sensorHint(e) + "</div></details>" +
       '<div class="g-polar" id="gPolar">' + polarLine0(e, c, live) + "</div>" +
       '<div class="g-row">' + repsBox(nf(c.load), "charge") + repsBox(c.reps, "reps") + "</div>" +
@@ -8059,7 +8066,7 @@ function bilanShare() {
   var _rd = restDone; restDone = function (w) { return g ? false : _rd(w); }; // le repos est géré par la séance guidée
   document.addEventListener("visibilitychange", function () { if (g && document.visibilityState === "visible") wake(); });
   var host = $g("gBody"); host.addEventListener("click", onClick); host.addEventListener("change", onChange);
-  window.guided = { DEF: DEF, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
+  window.guided = { DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* refusé : sans conséquence */ }
   render();
 })();

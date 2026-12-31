@@ -739,6 +739,9 @@ html.carte-plein-on, html.carte-plein-on body { overflow: hidden; }
 .fs-stage.rot .fs-head{padding-left:60px;padding-right:0}
 .fs-wrap{position:relative}
 
+/* séance en cours : pas de bouton plein écran sur des courbes redessinées en continu */
+body.g-run .fs-btn,body.e-run .fs-btn,.g-hrspark .fs-btn{display:none!important}
+
 :root{color-scheme:dark;--bg:#0a1020;--sidebar:#0d1526;--panel:#111a2e;--panel2:#16213a;--ink:#e6ecf5;--mute:#a9b7cc;--line:#22304a;--a:#2dd4bf;--b:#f0b45e;--good:#63d6a2;--bad:#ff927e;--shadow:0 12px 32px rgba(0,0,0,.18);font-family:"Archivo",Inter,system-ui,sans-serif}
 :root[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--sidebar:#fff;--panel:#fff;--panel2:#edf4f5;--ink:#0b1426;--mute:#546674;--line:#dce5e9;--a:#0b7f72;--b:#8f5a12;--good:#18734b;--bad:#a34a24;--shadow:0 10px 28px rgba(20,40,50,.06)}
 :root[data-theme="monokai"]{color-scheme:dark;--bg:#1e1f1c;--sidebar:#191a17;--panel:#272822;--panel2:#31322b;--ink:#f8f8f2;--mute:#b5b19c;--line:#49483e;--a:#a6e22e;--b:#fd971f;--good:#a6e22e;--bad:#ff5c93;--shadow:0 12px 32px rgba(0,0,0,.35)}
@@ -1320,7 +1323,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.05";
+var APP_VERSION = "6.06";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1820,7 +1823,8 @@ function plotWidth(def) { var w = window.innerWidth || def; return w <= 760 ? Ma
   var ov = null, opener = null, lastScan = 0, timer = null;
   var NOLAYOUT = null;
   function wide(el) {
-    if (el.closest(".fs-ov, .mk, .gauge, .gauge-row, button, summary, a") || el.getAttribute("data-nofs") !== null) return false;
+    if (/\b[ge]-run\b/.test(document.body.className)) return false; // séance en cours : les courbes se redessinent sans arrêt, le bouton clignoterait
+    if (el.closest(".fs-ov, .g-hrspark, .mk, .gauge, .gauge-row, button, summary, a") || el.getAttribute("data-nofs") !== null) return false;
     if (NOLAYOUT === null) NOLAYOUT = document.body.getBoundingClientRect().width === 0;
     var r = el.getBoundingClientRect(), w = r.width, h = r.height;
     if (NOLAYOUT && !w) { var vb = (el.getAttribute("viewBox") || "").split(/[ ,]+/); w = +vb[2] || 0; h = +vb[3] || 0; }
@@ -1910,7 +1914,7 @@ var PROGRAMME = (function () {
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] },
     pushB: { name: "Push B", tag: "hypertrophie", abs: "C", ex: [
       { id: "bench_barre", name: "Développé couché", re: "^developpe couche", sets: 5, lo: 8, hi: 10, load: 58, step: 2, rest: 120, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
-      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Par jambe, descente en 3 s" },
+      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre, descente en 3 s" },
       { id: "pompes_lest", name: "Pompes lestées", re: "^pompes", sets: 3, lo: 12, hi: 15, load: 10, step: 2.5, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
@@ -3776,7 +3780,7 @@ refreshAll();
         if(re.test(nm)){seen[x.n]=1;out.push({a:a,n:x.n})}})});
     return out}
   function guidedReps(list){ // curl alterné : une valeur par tour (la plus basse des deux bras)
-    if(list.some(function(x){return x.cote})||(list[0]&&list[0].exercice_id==="curl_alt"&&list.length%2===0)){var o=[];for(var i=0;i<list.length;i+=2){var a=list[i].reps,b=list[i+1]?list[i+1].reps:a;o.push(Math.min(a,b))}return o}
+    if(list[0]&&list[0].exercice_id!=="bulgarian"&&list.some(function(x){return x.cote})||(list[0]&&list[0].exercice_id==="curl_alt"&&list.length%2===0)){var o=[];for(var i=0;i<list.length;i+=2){var a=list[i].reps,b=list[i+1]?list[i+1].reps:a;o.push(Math.min(a,b))}return o}
     return list.map(function(x){return x.reps})}
   function applied(date,k,list){var g=rawGroups(date,k),reps=guidedReps(list);
     var C=typeof CORR!=="undefined"?CORR:[]; // corrections.js se charge après ce fichier : au démarrage la liste n’existe pas encore
@@ -4658,7 +4662,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.05" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.06" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
