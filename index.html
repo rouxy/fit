@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e1f1c">
+<title>Performance Lab</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#0a1020;--panel:#111a2e;--panel2:#16213a;--line:#22304a;--ink:#e6ecf5;--strong:#fff;--mute:#a9b7cc;--a:#66d9ef;--act:#2dd4bf;--on:#06201c;--b:#ae81ff;--warn:#f0b45e;--pulse:#f92672;--ok:#34d399;font-family:"Space Grotesk","Inter",system-ui,sans-serif}
+:root[data-theme="monokai"]{--bg:#1e1f1c;--panel:#272822;--panel2:#31322b;--line:#49483e;--ink:#dcdacb;--strong:#f8f8f2;--mute:#b5b19c;--a:#66d9ef;--act:#a6e22e;--on:#1b1c18;--b:#ae81ff;--warn:#fd971f;--ok:#a6e22e}
+:root[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel2:#edf4f5;--line:#d3dde3;--ink:#0b1426;--strong:#000;--mute:#4b5d6b;--a:#0b6f86;--act:#0b7f72;--on:#fff;--b:#6d44b8;--warn:#9a5b00;--pulse:#c0124f;--ok:#0b7f55}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 14px max(32px,env(safe-area-inset-bottom));font-size:15px;line-height:1.45}
+.wrap{width:100%;max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;gap:12px;min-height:48px}
+header svg{flex:none}
+h1{margin:0;font-size:24px;letter-spacing:-.02em;color:var(--a);line-height:1.1}
+.date{margin:2px 0 0;color:var(--mute);font-size:13px}
+.hd-txt{flex:1;min-width:0}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:20px;line-height:1;cursor:pointer;text-decoration:none}
+.ib:hover,.ib:focus-visible{border-color:var(--act);color:var(--act)}
+h2.pgt{margin:0;font-size:22px;letter-spacing:-.01em;text-transform:none;color:var(--strong)}
+h2{margin:0 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:700}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:16px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:760px){.grid{grid-template-columns:1.15fr 1fr}.grid .full{grid-column:1/-1}}
+.hero .nm{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hero .big{font-size:30px;font-weight:700;letter-spacing:-.02em;color:var(--strong);margin:0}
+.tag{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--mute)}
+.sub{margin:4px 0 12px;color:var(--mute);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
+.btn.main{background:var(--act);color:var(--on);border-color:transparent}
+.btn:hover,.btn:focus-visible{border-color:var(--act)}
+.btn.main:hover,.btn.main:focus-visible{filter:brightness(1.08)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:68px;padding:8px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);text-decoration:none;font-weight:600;font-size:13px;text-align:center}
+.tile i{font-style:normal;color:var(--a);font-size:18px;line-height:1}
+.tile small{color:var(--mute);font-weight:400;font-size:12px}
+.tile:hover,.tile:focus-visible{border-color:var(--act)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mode{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);text-decoration:none}
+.mode b{display:block;font-size:18px;color:var(--strong)}
+.mode small{color:var(--mute);font-size:12px}
+.mode:hover,.mode:focus-visible{border-color:var(--act)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:520px) and (max-width:759px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);text-decoration:none;min-height:96px}
+.stat span{font-size:12px;color:var(--mute);letter-spacing:.04em}
+.stat b{font-size:24px;line-height:1.1;color:var(--strong);letter-spacing:-.01em;overflow-wrap:anywhere}
+.stat b.lvl{font-size:19px}
+.stat b small{font-size:13px;font-weight:600;color:var(--mute)}
+.stat em{font-style:normal;font-size:12.5px;color:var(--mute)}
+.stat.warn b{color:var(--warn)}
+.stat:hover,.stat:focus-visible{border-color:var(--act)}
+.todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.todo a{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);text-decoration:none;font-size:14px}
+.todo li{display:flex;gap:6px;align-items:stretch;touch-action:pan-y;transition:transform .15s,opacity .15s}
+.todo li a{flex:1}
+.todo .x{flex:none;width:44px;min-height:44px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--muted,var(--ink));font-size:16px;cursor:pointer}
+.gauge{margin:0 0 14px}
+.gauge .bar{position:relative;height:12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);overflow:visible}
+.gauge .fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--ok)}
+.gauge .pin{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.gauge .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted,var(--ink));margin-top:6px}
+.gauge .txt{font-size:15px;margin:0 0 8px}
+.todo a::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.todo a.ok::before{background:var(--ok)}
+.todo a:hover,.todo a:focus-visible{border-color:var(--act)}
+.muted{color:var(--mute);font-size:13px}
+.stamp{margin:0;text-align:right;color:var(--mute);font-size:12px}
+/* Réglages */
+#view-set{display:none}
+body.set #view-home{display:none}body.set #view-set{display:flex;flex-direction:column;gap:14px}
+.fld{display:grid;grid-template-columns:1fr 140px;gap:8px;align-items:center;margin:0 0 8px}
+.fld label{font-size:14px}.fld small{display:block;color:var(--mute);font-size:12px}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.tile:focus-visible,.mode:focus-visible,a:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg label{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:14px;border:1px solid var(--line);cursor:pointer;font-weight:600}
+.seg input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
+.seg label:has(input:checked){border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act);color:var(--strong);background:color-mix(in srgb,var(--act) 14%,transparent)}
+.seg label:has(input:focus-visible){outline:2px solid var(--act);outline-offset:2px}
+.kv{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:44px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-of-type{border-bottom:0}
+.kv span:last-child{color:var(--mute);text-align:right}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px}
+.chk input{width:22px;height:22px;min-height:0;flex:none}
+.msg{min-height:20px;margin:6px 0 0;font-size:13px;color:var(--ok)}
+.msg.err{color:var(--pulse)}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <svg viewBox="0 0 96 96" width="44" height="44" aria-hidden="true"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--a)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--bg)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="hd-txt"><h1 id="ttl">Performance Lab</h1><p class="date" id="dt"></p></div>
+  <button class="ib" id="btnSet" type="button" aria-label="Réglages" title="Réglages">⚙</button>
+</header>
+
+<main id="view-home" class="grid" aria-label="Accueil">
+  <section class="card hero full" aria-labelledby="hNow">
+    <h2 id="hNow">Maintenant</h2>
+    <div id="now"></div>
+    <div class="tiles" id="tiles" style="margin-top:12px"></div>
+  </section>
+  <section class="card" aria-labelledby="hStats">
+    <h2 id="hStats">Aujourd’hui en chiffres</h2>
+    <div class="gauge" id="gauge" hidden></div>
+    <div class="stats" id="stats"></div>
+    <p class="stamp" id="stamp"></p>
+  </section>
+  <section class="card" aria-labelledby="hTodo">
+    <h2 id="hTodo">À faire</h2>
+    <ul class="todo" id="todo"></ul>
+  </section>
+  <section class="card full" aria-labelledby="hGo">
+    <h2 id="hGo">Aller à</h2>
+    <div class="modes">
+      <a class="mode" href="polar.html"><svg viewBox="0 0 96 96" width="40" height="40" aria-hidden="true"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--a)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--panel2)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Live</b><small>Capteurs, séance guidée</small></span></a>
+      <a class="mode" href="suivi.html"><svg viewBox="0 0 96 96" width="40" height="40" aria-hidden="true"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--b)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--strong)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="34" r="5" style="fill:var(--strong)"/></svg><span><b>Suivi</b><small>Progrès, nutrition, poids</small></span></a>
+    </div>
+  </section>
+</main>
+
+<main id="view-set" aria-label="Réglages">
+  <div class="row" style="align-items:center"><button class="ib" id="btnBack" type="button" aria-label="Retour à l’accueil" title="Retour">←</button><h2 class="pgt">Réglages</h2></div>
+
+  <section class="card" aria-labelledby="sTheme"><h2 id="sTheme">Apparence</h2>
+    <div class="seg" role="radiogroup" aria-label="Thème"><label><input type="radio" name="theme" value="monokai">Monokai</label><label><input type="radio" name="theme" value="dark">Sombre</label><label><input type="radio" name="theme" value="light">Clair</label></div>
+    <p class="muted" style="margin:8px 0 0">Appliqué à l’accueil, à Live et à Suivi.</p>
+  </section>
+
+  <section class="card" aria-labelledby="sProf"><h2 id="sProf">Profil</h2>
+    <form id="fProf" novalidate>
+      <div class="fld"><label for="pH">Taille<small>cm</small></label><input id="pH" inputmode="decimal" autocomplete="off"></div>
+      <div class="fld"><label for="pS">Poids de départ<small>kg</small></label><input id="pS" inputmode="decimal" autocomplete="off"></div>
+      <div class="fld"><label for="pT">Poids objectif<small>kg</small></label><input id="pT" inputmode="decimal" autocomplete="off"></div>
+      <div class="fld"><label for="pA">Âge<small>ans</small></label><input id="pA" inputmode="numeric" autocomplete="off"></div>
+      <div class="fld"><label for="pR">FC de repos<small>bpm</small></label><input id="pR" inputmode="numeric" autocomplete="off"></div>
+      <div class="fld"><label for="pM">FC max<small>pour les zones</small></label><select id="pM"><option value="age">Selon l’âge</option><option value="obs">Observée</option><option value="fix">Valeur fixe</option></select></div>
+      <div class="fld" id="pXrow"><label for="pX">FC max fixe<small>bpm</small></label><input id="pX" inputmode="numeric" autocomplete="off"></div>
+      <div class="row"><button class="btn main" type="submit">Enregistrer le profil</button></div>
+      <p class="msg" id="mProf" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="sHw"><h2 id="sHw">Matériel</h2>
+    <div id="hw"></div>
+    <div class="fld" style="margin-top:8px"><label for="hRef">Puissance de référence Echo Bike<small>W (test de 20 min)</small></label><input id="hRef" inputmode="numeric" autocomplete="off"></div>
+    <label class="chk"><input type="checkbox" id="hMem"><span>Enregistrement dans la mémoire du capteur<br><small class="muted">Désactivé : le firmware actuel du Polar Sense ne le permet pas.</small></span></label>
+    <div class="row" style="margin-top:8px"><button class="btn" id="btnHw" type="button">Enregistrer le matériel</button><button class="btn" id="btnForget" type="button">Oublier le capteur</button></div>
+    <p class="msg" id="mHw" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" aria-labelledby="sSync"><h2 id="sSync">Synchronisation et sauvegarde</h2>
+    <div id="sync"></div>
+    <div class="row" style="margin-top:8px"><a class="btn" href="suivi.html#sync">Régler la synchro</a><a class="btn" href="suivi.html#sync">Sauvegarde et export</a></div>
+    <p class="muted" style="margin:8px 0 0">Le dépôt, le jeton et la phrase secrète se règlent dans Suivi ; ils ne sont jamais affichés ici.</p>
+  </section>
+
+  <section class="card" aria-labelledby="sAbout"><h2 id="sAbout">Aide et version</h2>
+    <div id="about"></div>
+    <div class="row" style="margin-top:8px"><a class="btn" href="suivi.html#modules">Mes fonctions</a><a class="btn" href="suivi.html#etatPanel">Journal et aide</a><button class="btn" id="btnUpd" type="button" hidden>Vérifier les mises à jour</button></div><p class="note" id="updInfo" role="status"></p>
+  </section>
+</main>
+</div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function del(k) { try { localStorage.removeItem(k); } catch (e) { /* stockage indisponible */ } }
+  function json(k, d) { try { var v = JSON.parse(get(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
+  function num(v) { var n = Number(String(v).replace(",", ".")); return isFinite(n) ? n : NaN; }
+  function fr(v, d) { return Number(v).toLocaleString("fr-FR", { minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 0 : d }); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function ago(t) { var m = Math.round((Date.now() - t) / 6e4); if (!(m >= 0)) return "à l’instant"; if (m < 2) return "à l’instant"; if (m < 90) return "il y a " + m + " min"; var h = Math.round(m / 60); if (h < 36) return "il y a " + h + " h"; return "il y a " + Math.round(h / 24) + " j"; }
+  function dayFr(iso) { var d = new Date(String(iso).slice(0, 10) + "T12:00:00"); return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); }
+  function stampMs(s) { var t = Date.parse(s || ""); return isNaN(t) ? 0 : t; }
+
+  // ---- Thème ----
+  var THEMES = { dark: null, monokai: "monokai", light: "light" };
+  function theme() { var t = get("suivi-theme"); return t === "light" || t === "monokai" ? t : t === "dark" ? "dark" : "monokai"; }
+  function applyTheme(t) { var r = document.documentElement; if (THEMES[t]) r.setAttribute("data-theme", THEMES[t]); else r.removeAttribute("data-theme"); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "light" ? "#f4f7fb" : t === "dark" ? "#0a1020" : "#1e1f1c"); }
+  applyTheme(theme());
+
+  // ---- Données ----
+  var NAMES = { pushA: ["Push A", "force"], pullA: ["Pull A", "force"], pushB: ["Push B", "hypertrophie"], pullB: ["Pull B", "hypertrophie"] };
+  var SUM = json("perflab-summary", null), LIVE = json("perflab-live", {}), CFG = json("suivi-sync-cfg", {});
+  var PLAN = json("polar-plan", {}), RUN = json("polar-guidee-en-cours", null);
+
+  function link(cls, href, txt, sub) { var a = el("a", cls); a.href = href; if (sub) { a.appendChild(el("span", null, txt)); a.appendChild(el("small", null, sub)); } else a.textContent = txt; return a; }
+
+  function renderNow() {
+    var box = $("now"); box.textContent = "";
+    var key = PLAN && NAMES[PLAN.next] ? PLAN.next : (SUM && SUM.next && NAMES[SUM.next.key] ? SUM.next.key : "pushA"), nm = NAMES[key];
+    var run = RUN && typeof RUN === "object" ? RUN : null;
+    var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : "Prochaine : " + nm[0])); h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
+    var sub = "";
+    if (run) sub = "Une séance guidée est en cours sur cet appareil.";
+    else if (SUM && SUM.last) sub = "Dernière activité : " + SUM.last.n + ", " + dayFr(SUM.last.d) + ".";
+    box.appendChild(el("p", "sub", sub || "Ta séance du cycle t’attend."));
+    var r = el("div", "row");
+    r.appendChild(link("btn main", "polar.html#go=" + (run ? "plan" : "start"), run ? "▶ Reprendre" : "▶ Démarrer"));
+    r.appendChild(link("btn", "polar.html#go=plan", "Voir la séance"));
+    box.appendChild(r);
+    var t = $("tiles"); t.textContent = "";
+    [["▶", "Libre", "polar.html#go=free"], ["⌁", "Echo Bike", "polar.html#go=echo"], ["◈", "Raquette", "polar.html#go=racket"], ["∿", "Nordique", "polar.html#go=nordic"], ["◉", "Peser", "suivi.html#weight"], ["◔", "Repas", "suivi.html#nutrition"], ["▦", "Historique", "polar.html#go=sessions"], ["⌖", "Cartes", "suivi.html#activities"]].forEach(function (x) {
+      var a = el("a", "tile"); a.href = x[2]; var i = el("i", null, x[0]); i.setAttribute("aria-hidden", "true"); a.appendChild(i); a.appendChild(el("span", null, x[1])); a.setAttribute("title", x[1]); t.appendChild(a);
+    });
+  }
+
+  /* « Mes fonctions » (réglé dans Suivi › Données et aide, ou Live › Réglages) : les modules éteints disparaissent de l'accueil */
+  function modOn(id) { try { var o = JSON.parse(localStorage.getItem("perflab-modules")); return !(Array.isArray(o) && o.indexOf(id) >= 0); } catch (e) { return true; } }
+  function stat(label, big, unit, sub, href, warn) { var a = el("a", "stat" + (warn ? " warn" : "")); a.href = href; a.appendChild(el("span", null, label)); var b = el("b", big.length > 9 ? "lvl" : null, big); if (unit) { b.appendChild(document.createTextNode(" ")); b.appendChild(el("small", null, unit)); } a.appendChild(b); a.appendChild(el("em", null, sub)); return a; }
+  function renderGauge(w, tj) {
+    var g = $("gauge"); g.textContent = ""; g.hidden = !(w && w.kg != null && w.start != null && w.target != null && w.start > w.target); if (g.hidden) return;
+    var done = Math.max(0, Math.min(1, (w.start - w.kg) / (w.start - w.target))), left = Math.max(0, w.kg - w.target);
+    var t = el("p", "txt"); t.textContent = left > 0 ? "Encore " + fr(left, 1) + " kg jusqu’à " + fr(w.target, 1) + " kg" + (tj && tj.eta ? " · vers le " + dayFr(tj.eta) : "") : "Objectif atteint";
+    var bar = el("div", "bar"); bar.setAttribute("role", "img"); bar.setAttribute("aria-label", Math.round(done * 100) + " % du chemin parcouru");
+    var f = el("div", "fill"); f.style.width = (done * 100) + "%"; var pin = el("div", "pin"); pin.style.left = (done * 100) + "%"; bar.appendChild(f); bar.appendChild(pin);
+    var e = el("div", "ends"); e.appendChild(el("span", null, fr(w.start, 1) + " kg")); e.appendChild(el("span", null, fr(w.target, 1) + " kg"));
+    g.appendChild(t); g.appendChild(bar); g.appendChild(e);
+  }
+  function renderStats() {
+    var s = $("stats"); s.textContent = ""; var st = $("stamp"); st.textContent = "";
+    if (!SUM) { var p = el("p", "muted", "Ouvre Suivi une fois sur cet appareil pour afficher ici tes chiffres du jour."); p.style.gridColumn = "1/-1"; s.appendChild(p); return; }
+    var w = SUM.weight || {}; renderGauge(modOn("corps") ? w : null, SUM.traj);
+    var TJ = SUM.traj || null, wsub = TJ && TJ.st === "ok" && TJ.eta ? "objectif vers le " + dayFr(TJ.eta) + " · " + (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : w.perWeek != null ? (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : (w.target ? "objectif " + fr(w.target, 1) + " kg" : "");
+    if (modOn("corps")) s.appendChild(stat("Poids", w.kg != null ? fr(w.kg, 1) : "—", w.kg != null ? "kg" : "", (w.d ? dayFr(w.d) + " · " : "") + wsub, "suivi.html#weight"));
+    var r = SUM.ready; if (modOn("corps")) s.appendChild(stat("Prêt à s’entraîner", r ? String(r.level) : "—", "", r ? (r.flags && r.flags[0] ? String(r.flags[0]).slice(0, 48) : "indicateurs corrects") : "pas assez de données", "suivi.html#readiness", r && /incompl|surveiller/i.test(String(r.level))));
+    var n = SUM.nutri; if (modOn("nutrition")) s.appendChild(stat("Nutrition", n && n.n ? fr(n.k) : "—", n && n.n ? "kcal" : "", n && n.n ? "protéines " + fr(n.p) + " g (cible " + n.tp[0] + "–" + n.tp[1] + ")" : "aucun repas saisi aujourd’hui", "suivi.html#nutrition"));
+    var k = SUM.week || { muscu: 0, marche: 0, autres: 0 }; if (modOn("muscu")) s.appendChild(stat("Semaine", String(k.muscu), "/ 4 muscu", k.marche + " marche" + (k.marche > 1 ? "s" : "") + " · " + k.autres + " autre" + (k.autres > 1 ? "s" : "") + (k.abdos ? " · " + k.abdos + " abdos" : ""), "suivi.html#strength"));
+    st.textContent = "Chiffres de Suivi, mis à jour " + ago(SUM.t) + ".";
+  }
+
+  function renderTodo() {
+    var u = $("todo"); u.textContent = ""; var items = [];
+    function add(txt, href) {
+      var t = String(txt), mod = /RIR|muscu|séance/i.test(t) ? "muscu" : /pes[ée]e|taille|poids|objectif/i.test(t) || /#weight/.test(href || "") ? "corps" : /nutrition|repas|protéine/i.test(t) ? "nutrition" : /Allègement/i.test(t) ? "muscu" : "";
+      if (mod && !modOn(mod)) return; items.push([txt, href]);
+    }
+    if (SUM && SUM.todos) SUM.todos.forEach(function (t) { add(String(t), /RIR/i.test(t) ? "suivi.html#rirPanel" : /pes[ée]e|taille/i.test(t) ? "suivi.html#weight" : "suivi.html"); });
+    if (SUM && SUM.traj && SUM.traj.advice) add(SUM.traj.advice, "suivi.html#weight");
+    if (SUM && SUM.deload) add("Allègement conseillé : " + SUM.deload, "suivi.html#overview");
+    var g = SUM && SUM.garmin && stampMs(SUM.garmin.stamp); if (g && Date.now() - g > 36e5 * 30) add("Données Garmin du " + dayFr(new Date(g).toISOString()) + " : relance la synchro sur le Mac", "suivi.html#sync");
+    if (SUM && SUM.garmin && !SUM.garmin.stamp) add("Aucune donnée Garmin importée", "suivi.html#sync");
+    var cfgOk = !!(CFG && CFG.repo && (CFG.token || CFG.sealed)); /* le jeton est chiffré au repos : seul « sealed » reste lisible ici */
+    if (!cfgOk) add("Synchronisation entre appareils non configurée", "suivi.html#sync");
+    else if (CFG.last && Date.now() - CFG.last > 864e5) add("Dernière synchro " + ago(CFG.last), "suivi.html#sync");
+    var bk = SUM && stampMs(SUM.backup), synced = cfgOk && CFG.last && Date.now() - CFG.last < 7 * 864e5; /* une synchro récente est déjà une copie chiffrée des données */
+    if (SUM && !synced && (!bk || Date.now() - bk > 7 * 864e5)) add(bk ? "Sauvegarde à refaire (" + ago(bk) + ")" : "Aucune sauvegarde du Suivi", "suivi.html#sync");
+    var b = LIVE && LIVE.sensor && LIVE.sensor.bat; if (b >= 0 && b <= 20) add("Batterie du capteur : " + b + " %", "polar.html#go=sensor");
+    var off = json("perflab-todo-off", {}), today = new Date().toISOString().slice(0, 10); Object.keys(off).forEach(function (k) { if (off[k] !== today) delete off[k]; });
+    items = items.filter(function (x) { return off[x[0]] !== today; });
+    if (!items.length) { var li = el("li"); var a = link("ok", "suivi.html", "Tout est à jour"); li.appendChild(a); u.appendChild(li); return; }
+    function dismiss(li, txt) { off[txt] = today; try { localStorage.setItem("perflab-todo-off", JSON.stringify(off)); } catch (e) { /* stockage indisponible */ } li.style.opacity = "0"; setTimeout(renderTodo, 160); }
+    items.forEach(function (x) {
+      var li = el("li"); li.appendChild(link("", x[1], x[0]));
+      var b = el("button", "x", "✕"); b.type = "button"; b.setAttribute("aria-label", "Masquer pour aujourd’hui : " + x[0]); b.onclick = function () { dismiss(li, x[0]); }; li.appendChild(b);
+      var sx = null; li.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
+      li.addEventListener("touchmove", function (e) { if (sx !== null) li.style.transform = "translateX(" + Math.max(-160, Math.min(160, e.touches[0].clientX - sx)) + "px)"; }, { passive: true });
+      li.addEventListener("touchend", function (e) { var dx = e.changedTouches[0].clientX - (sx || 0); sx = null; if (Math.abs(dx) > 90) dismiss(li, x[0]); else li.style.transform = ""; });
+      u.appendChild(li);
+    });
+  }
+
+  function renderHome() {
+    $("dt").textContent = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    renderNow(); renderStats(); renderTodo();
+  }
+
+  // ---- Réglages ----
+  function renderSettings() {
+    var t = theme(); [].forEach.call(document.querySelectorAll('input[name="theme"]'), function (r) { r.checked = r.value === t; });
+    var P = json("suivi-profil", {}), L = json("polar-profile", {});
+    var c = function (v) { return String(v).replace(".", ","); }; $("pH").value = c(P.heightCm || 175); $("pS").value = c(P.startWeight || 80); $("pT").value = c(P.targetWeight || 75);
+    $("pA").value = L.age || 40; $("pR").value = L.rest || 60; $("pM").value = L.maxMode === "age" || L.maxMode === "obs" ? L.maxMode : L.maxMode ? "fix" : "age"; $("pX").value = L.max || 180; $("pXrow").hidden = $("pM").value !== "fix";
+    var hw = $("hw"); hw.textContent = "";
+    function kv(a, b) { var d = el("div", "kv"); d.appendChild(el("span", null, a)); d.appendChild(el("span", null, b)); hw.appendChild(d); }
+    var sn = LIVE && LIVE.sensor || {};
+    kv("Capteur Polar", sn.name ? String(sn.name).slice(0, 40) + (sn.t ? " · vu " + ago(sn.t) : "") + (sn.bat >= 0 ? " · " + sn.bat + " %" : "") : "jamais connecté sur cet appareil");
+    var last = SUM && SUM.garmin && stampMs(SUM.garmin.stamp); kv("Montre Garmin", last ? "données du " + dayFr(new Date(last).toISOString()) + (SUM.garmin.n ? " · " + fr(SUM.garmin.n) + " séries" : "") : "aucune donnée importée");
+    $("hRef").value = get("suivi-velo-ref") || ""; $("hRef").placeholder = "190";
+    $("hMem").checked = get("polar-mem") === "1";
+    var sy = $("sync"); sy.textContent = "";
+    function kv2(a, b) { var d = el("div", "kv"); d.appendChild(el("span", null, a)); d.appendChild(el("span", null, b)); sy.appendChild(d); }
+    kv2("Dépôt", CFG && CFG.repo ? String(CFG.repo).slice(0, 50) : "non configuré"); kv2("Dernière synchro", CFG && CFG.last ? new Date(CFG.last).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · " + ago(CFG.last) : "jamais");
+    var bk = SUM && stampMs(SUM.backup); kv2("Dernière sauvegarde", bk ? ago(bk) : "jamais");
+    var ab = $("about"); ab.textContent = ""; function kv3(a, b) { var d = el("div", "kv"); d.appendChild(el("span", null, a)); d.appendChild(el("span", null, b)); ab.appendChild(d); }
+    kv3("Suivi", SUM && SUM.version ? "V" + String(SUM.version) : "—"); kv3("Résumé Suivi mis à jour", SUM ? ago(SUM.t) : "jamais");
+  }
+  function msg(id, txt, err) { var m = $(id); m.textContent = txt; m.className = "msg" + (err ? " err" : ""); }
+
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.name === "theme") { set("suivi-theme", t.value); set("polar-theme", t.value === "dark" ? "nuit" : t.value); applyTheme(t.value); }
+    if (t.id === "pM") $("pXrow").hidden = t.value !== "fix";
+  });
+  $("fProf").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var h = num($("pH").value), s = num($("pS").value), tg = num($("pT").value), a = num($("pA").value), r = num($("pR").value), mx = num($("pX").value), mode = $("pM").value;
+    var bad = !(h >= 120 && h <= 230) ? "Taille : entre 120 et 230 cm." : !(s >= 30 && s <= 250) ? "Poids de départ : entre 30 et 250 kg." : !(tg >= 30 && tg <= 250) ? "Poids objectif : entre 30 et 250 kg." : !(a >= 10 && a <= 100) ? "Âge : entre 10 et 100 ans." : !(r >= 30 && r <= 120) ? "FC de repos : entre 30 et 120 bpm." : mode === "fix" && !(mx >= 120 && mx <= 220) ? "FC max : entre 120 et 220 bpm." : "";
+    if (bad) { msg("mProf", bad, true); return; }
+    var ok = set("suivi-profil", JSON.stringify({ startWeight: s, targetWeight: tg, heightCm: h }));
+    var L = json("polar-profile", null); if (!L || !Array.isArray(L.custom) || L.custom.length !== 5) L = Object.assign({ method: "reserve", custom: [120, 132, 144, 156, 168], csv: "std", ready: false, v2: 1 }, L || {}, { custom: [120, 132, 144, 156, 168] });
+    L.age = Math.round(a); L.rest = Math.round(r); L.maxMode = mode === "fix" ? "fixed" : mode; if (mode === "fix") L.max = Math.round(mx);
+    ok = set("polar-profile", JSON.stringify(L)) && ok;
+    msg("mProf", ok ? "Profil enregistré. Il sera pris en compte à la prochaine ouverture de Live et de Suivi." : "Stockage indisponible : profil non enregistré.", !ok);
+  });
+  $("btnHw").addEventListener("click", function () {
+    var v = $("hRef").value.trim(), ok = true;
+    if (v) { var n = num(v); if (!(n >= 40 && n <= 600)) { msg("mHw", "Puissance de référence : entre 40 et 600 W.", true); return; } ok = set("suivi-velo-ref", String(Math.round(n))); } else del("suivi-velo-ref");
+    ok = set("polar-mem", $("hMem").checked ? "1" : "0") && ok;
+    msg("mHw", ok ? "Matériel enregistré." : "Stockage indisponible.", !ok);
+  });
+  // application Android : les pages sont mises à jour sans réinstaller l'APK (chargeur de l'application)
+  (function () { var b = $("btnUpd"), u = {}; try { u = JSON.parse(localStorage.getItem("perflab-upd") || "{}"); } catch (e) { /* sans état */ }
+    if (typeof window.perflabCheckNow !== "function") return; b.hidden = false;
+    var info = $("updInfo"); info.textContent = u.ver ? "Version téléchargée : " + u.ver + (u.bad && u.bad.length ? " · écartée : " + u.bad.join(", ") : "") + "." : "Version embarquée dans l’application" + (u.needApk ? " · la " + u.needApk + " demande une nouvelle application (APK)." : ".");
+    b.addEventListener("click", function () { window.perflabCheckNow(); }); })();
+  $("btnForget").addEventListener("click", function () { var o = json("perflab-live", {}); delete o.sensor; set("perflab-live", JSON.stringify(o)); LIVE = o; renderSettings(); msg("mHw", "Capteur oublié sur cet appareil (il se reconnectera depuis Live).", false); });
+
+  function route() { var s = location.hash === "#reglages"; document.body.classList.toggle("set", s); if (s) renderSettings(); else renderHome(); document.title = s ? "Réglages · Performance Lab" : "Performance Lab"; }
+  $("btnSet").addEventListener("click", function () { location.hash = "#reglages"; });
+  $("btnBack").addEventListener("click", function () { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sans effet */ } route(); window.scrollTo && window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", route);
+  window.addEventListener("pageshow", function () { SUM = json("perflab-summary", null); LIVE = json("perflab-live", {}); CFG = json("suivi-sync-cfg", {}); PLAN = json("polar-plan", {}); RUN = json("polar-guidee-en-cours", null); applyTheme(theme()); route(); });
+  route();
+})();
+</script>
+</body>
+</html>

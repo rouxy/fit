@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.rouxy.polar",
+  "appName": "Performance Lab",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false }
+}

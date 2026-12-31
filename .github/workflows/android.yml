@@ -1,0 +1,40 @@
+name: Android (APK de test)
+on:
+  workflow_dispatch:
+  push:
+    paths: ["android-app/**", ".github/workflows/android.yml"]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: android-app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      # Le SDK Android est déjà présent sur ubuntu-latest : on accepte seulement les licences
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || yes | sdkmanager --licenses > /dev/null || true
+        working-directory: .
+      - run: npm ci
+      - run: npm run build && npx cap sync android
+      # Clé de signature stable (secrets du dépôt) : permet d'installer l'APK par-dessus l'ancienne sans perdre les données de l'appli
+      - name: Clé de signature
+        env: { KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/perflab.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/perflab.jks" >> "$GITHUB_ENV"
+          else
+            echo "Pas de cle stable configuree, signature de debug aleatoire"
+          fi
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: polar-suivi-debug-apk
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

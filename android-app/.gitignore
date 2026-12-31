@@ -1,0 +1,12 @@
+node_modules/
+android/app/build/
+android/build/
+android/.gradle/
+android/capacitor-cordova-android-plugins/build/
+*.keystore
+local.properties
+android/app/src/main/assets/public/
+www/index.html
+www/polar.html
+www/suivi.html
+www/app.js

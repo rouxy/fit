@@ -1,0 +1,18 @@
+{
+  "version": "6.02",
+  "minApk": 18,
+  "pages": {
+    "index.html": {
+      "sha256": "8add3c2be02ca49289968e33343153766bbdc81986b6d3ff009ec224f83483ff",
+      "size": 32701
+    },
+    "polar.html": {
+      "sha256": "639135a3692cb2bdc92dcd86f85ead57ac99f39970328b6e7088a7221264ef29",
+      "size": 896140
+    },
+    "suivi.html": {
+      "sha256": "e488d32135bc868628de1da47a7854962cc6eb34cccfe703ab904415f7fd9373",
+      "size": 734600
+    }
+  }
+}
