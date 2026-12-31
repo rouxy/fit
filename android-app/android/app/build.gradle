@@ -29,8 +29,11 @@ android {
             }
         }
     }
+    lint { checkReleaseBuilds false }
     buildTypes {
         release {
+            // même clé que l'ancienne version de test : l'APK s'installe par-dessus sans perdre les données
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

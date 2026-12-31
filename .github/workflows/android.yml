@@ -1,4 +1,4 @@
-name: Android (APK de test)
+name: Android (APK)
 on:
   workflow_dispatch:
   push:
@@ -28,13 +28,13 @@ jobs:
           else
             echo "Pas de cle stable configuree, signature de debug aleatoire"
           fi
-      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleRelease --no-daemon
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
-          name: polar-suivi-debug-apk
-          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: performance-lab-apk
+          path: android-app/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14

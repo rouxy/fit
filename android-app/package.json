@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "node scripts/make-page.js && esbuild src/main.js --bundle --minify --outfile=www/app.js --target=chrome90",
+    "build": "node scripts/make-page.js",
     "sync": "npm run build && npx cap sync android"
   },
   "keywords": [],
@@ -16,9 +16,6 @@
     "@capacitor/cli": "^8.7.2",
     "@capacitor/core": "^8.7.2",
     "@capawesome-team/capacitor-android-foreground-service": "^8.1.0"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2"
   },
   "private": true
 }

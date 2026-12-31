@@ -36,6 +36,9 @@ public class GpsService extends Service {
     static long nextSeq = 1, firstSeq = 1;
     static volatile boolean running;
     static volatile long lastFixMs;
+    /** Pourquoi le service s'est arrêté sans que la page le demande (« notification », « demarrage ») ; vide sinon. */
+    static volatile String stopped = "";
+    static final String STOP = "io.github.rouxy.polar.GPS_STOP";
     static GpsService inst;
 
     private LocationManager lm;
@@ -75,12 +78,14 @@ public class GpsService extends Service {
             for (JSObject o : FIX) if (o.optLong("seq", 0) >= from) a.put(o);
             next = nextSeq;
         }
-        JSObject r = new JSObject(); r.put("fixes", a); r.put("next", next); r.put("running", running);
+        JSObject r = new JSObject(); r.put("fixes", a); r.put("next", next); r.put("running", running); r.put("stopped", stopped);
         return r;
     }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
-        inst = this; startMs = System.currentTimeMillis();
+        if (i != null && STOP.equals(i.getAction())) { stopped = "notification"; stopSelf(); return START_NOT_STICKY; }
+        if (inst == null) startMs = System.currentTimeMillis();
+        inst = this;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "GPS en cours", NotificationManager.IMPORTANCE_LOW);
             ch.enableVibration(false); ch.setSound(null, null);
@@ -89,13 +94,13 @@ public class GpsService extends Service {
         Notification n = build();
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); else startForeground(ID, n);
-        } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
+        } catch (Exception e) { stopped = "demarrage"; stopSelf(); return START_NOT_STICKY; }
         try { if (wake == null) { wake = ((PowerManager) getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "polar:gps"); wake.acquire(5 * 60 * 60 * 1000L); } } catch (Exception e) { /* sans verrou */ }
         try {
             lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper());
             running = true;
-        } catch (Exception e) { running = false; stopSelf(); return START_NOT_STICKY; }
+        } catch (Exception e) { running = false; stopped = "demarrage"; stopSelf(); return START_NOT_STICKY; }
         BleHub.MAIN.removeCallbacks(tick); BleHub.MAIN.postDelayed(tick, 5000);
         return START_NOT_STICKY;
     }
@@ -105,17 +110,22 @@ public class GpsService extends Service {
     private Notification build() {
         Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, GpsService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         long s = (System.currentTimeMillis() - startMs) / 1000;
         long age = lastFixMs > 0 ? (System.currentTimeMillis() - lastFixMs) / 1000 : -1;
         String text = (age < 0 ? "Recherche des satellites" : age > 15 ? "Signal perdu depuis " + age + " s" : "GPS actif") + " · " + String.format("%02d:%02d", s / 60, s % 60);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return b.setContentTitle("GPS en cours").setContentText(text).setSmallIcon(R.drawable.ic_stat_icon).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(pi).build();
+        return b.setContentTitle("GPS en cours").setContentText(text).setSmallIcon(R.drawable.ic_stat_icon).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(pi)
+            .addAction(new Notification.Action.Builder(null, "Arrêter le GPS", stop).build()).build();
     }
 
     static void refresh() {
         GpsService s = inst; if (s == null) return;
         try { ((NotificationManager) s.getSystemService(Context.NOTIFICATION_SERVICE)).notify(ID, s.build()); } catch (Exception e) { /* ok */ }
     }
+
+    /** Appli balayée : la page n'existe plus pour enregistrer, le GPS ne doit pas continuer seul. */
+    @Override public void onTaskRemoved(Intent rootIntent) { stopSelf(); super.onTaskRemoved(rootIntent); }
 
     @Override public void onDestroy() {
         BleHub.MAIN.removeCallbacks(tick);

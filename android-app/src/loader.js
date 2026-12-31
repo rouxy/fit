@@ -61,13 +61,15 @@
         return Promise.race([check(s2, x.ver) || null, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { return x; });
       }).then(function (x) {
         document.open(); document.write(x.html); document.close();
-        // la page est jugée saine si aucune erreur n'est inscrite à son journal dans les 3 s (ou si on la quitte avant sans erreur)
-        var t0 = Date.now(), judged = false, judge = function () {
-          if (judged) return; judged = true; var bad = false;
-          try { bad = !!(window.Journal && window.Journal.load().some(function (e) { return e.k === "erreur" && e.t >= t0 - 500; })); } catch (e) { /* journal absent */ }
+        // la page est jugée saine si elle signale elle-même la fin de son démarrage (window.__pageOk) et si son journal n'a pas d'erreur dans les 3 s.
+        // Page quittée avant 3 s sans avoir fini de démarrer : essai non concluant, il n'est pas compté.
+        var t0 = Date.now(), judged = false, judge = function (ev) {
+          if (judged) return; judged = true; var bad = window.__pageOk !== true;
+          if (bad && ev && ev.type === "pagehide") { var s4 = load(); if (s4.tries && s4.tries[x.ver]) { s4.tries[x.ver]--; save(s4); } return; }
+          try { bad = bad || !!(window.Journal && window.Journal.load().some(function (e) { return e.k === "erreur" && e.t >= t0 - 500; })); } catch (e) { /* journal absent */ }
           if (!bad) { var s3 = load(); if (s3.tries && s3.tries[x.ver]) { s3.tries[x.ver] = 0; save(s3); } }
         };
-        setTimeout(judge, 3000); window.addEventListener("pagehide", judge);
+        setTimeout(function () { judge(); }, 3000); window.addEventListener("pagehide", judge);
       }).catch(function (e) { document.body.textContent = "Chargement impossible : " + (e && e.message || e); });
   }
   // « Vérifier les mises à jour » (accueil) : oublie l'heure du dernier contrôle et recharge la page

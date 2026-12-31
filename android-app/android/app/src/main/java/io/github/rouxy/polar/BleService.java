@@ -25,7 +25,8 @@ public class BleService extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
-        inst = this; startMs = System.currentTimeMillis();
+        if (inst == null) startMs = System.currentTimeMillis(); // la durée ne repart pas à zéro à chaque nouvel appareil
+        inst = this;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Séance en cours", NotificationManager.IMPORTANCE_LOW);
             ch.enableVibration(false); ch.setSound(null, null);

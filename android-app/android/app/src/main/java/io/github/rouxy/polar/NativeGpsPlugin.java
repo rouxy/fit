@@ -38,6 +38,7 @@ public class NativeGpsPlugin extends Plugin {
         try {
             LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
             if (lm == null || !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) { call.reject("gps-desactive"); return; }
+            GpsService.stopped = "";
             ContextCompat.startForegroundService(ctx, new Intent(ctx, GpsService.class));
             JSObject r = GpsService.drain(Long.MAX_VALUE); // seul « next » nous intéresse
             call.resolve(r);

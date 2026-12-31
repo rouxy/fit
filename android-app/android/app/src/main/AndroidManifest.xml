@@ -27,7 +27,6 @@
         <receiver android:name="io.capawesome.capacitorjs.plugins.foregroundservice.NotificationActionBroadcastReceiver" />
         <service android:name=".BleService" android:foregroundServiceType="connectedDevice" android:exported="false" />
         <service android:name=".GpsService" android:foregroundServiceType="location" android:exported="false" />
-        <service android:name=".HrService" android:foregroundServiceType="connectedDevice" android:exported="false" />
         <service android:name="io.capawesome.capacitorjs.plugins.foregroundservice.AndroidForegroundService" android:foregroundServiceType="connectedDevice" android:exported="false" />
 
         <provider

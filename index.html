@@ -361,6 +361,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
   window.addEventListener("hashchange", route);
   window.addEventListener("pageshow", function () { SUM = json("perflab-summary", null); LIVE = json("perflab-live", {}); CFG = json("suivi-sync-cfg", {}); PLAN = json("polar-plan", {}); RUN = json("polar-guidee-en-cours", null); applyTheme(theme()); route(); });
   route();
+  window.__pageOk = true; // signal « page démarrée » lu par le chargeur de l'appli Android
 })();
 </script>
 </body>

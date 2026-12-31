@@ -1545,7 +1545,7 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.04";
+var APP_VERSION = "6.05";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -8231,6 +8231,8 @@ setTab("today");
   Sync.cfgLoad(CFGK).then(function (c) { CM = c; }, function (e) { Journal.add("coffre", "lecture de la configuration impossible : " + (e && e.message)); CM = jget(CFGK, {}); }).then(start);
 })();
 
+/* signal « page démarrée » lu par le chargeur de l'appli Android */
+window.__pageOk = typeof Journal !== "undefined" && !!window.guided;
 </script>
 </body>
 </html>

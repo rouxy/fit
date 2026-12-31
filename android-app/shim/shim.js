@@ -86,6 +86,8 @@
   function pmdTime(ev, dv) {
     if (ev["char"] !== PMD_DATA || dv.byteLength < 10) return ev.t;
     var ty = dv.getUint8(0) & 63, tsn = (dv.getUint32(1, true) + dv.getUint32(5, true) * 4294967296) / 1e6;
+    // horloge du capteur revenue en arrière de plus de 5 s : il a redémarré, on recale au lieu de tout prendre pour des doublons
+    if (pmdLast[ty] !== undefined && tsn < pmdLast[ty] - 5000) { pmdLast = {}; pmdLate = {}; try { if (window.Journal) Journal.add("capteur", "horloge du capteur recalée (redémarrage)"); } catch (x) { /* journal absent */ } }
     if (pmdLast[ty] !== undefined && tsn <= pmdLast[ty]) { pmdDup++; if (pmdDup % 50 === 1 && window.logBle) try { window.logBle("!", "pont : " + pmdDup + " trame(s) PMD en double ignorée(s)"); } catch (x) {} return null; }
     pmdLast[ty] = tsn;
     var type = dv.getUint8(0) & 63, ts = (dv.getUint32(1, true) + dv.getUint32(5, true) * 4294967296) / 1e6, lat = ev.t - ts, m = pmdLate[type];
@@ -162,9 +164,13 @@
         fake = f.t; try { for (var k in gwatch) { try { gwatch[k].ok(pos); } catch (x) { console.error(x); } } } finally { fake = null; }
       });
       gseq = r.next;
+      if (r.stopped && gOn) gFail(2, r.stopped === "notification" ? "GPS arrêté depuis la notification" : "Le GPS n’a pas pu démarrer");
     }, function () {}).then(function () { gBusy = false; });
   }
   setInterval(gPump, 500);
+  // GPS resté actif d'une page précédente, ou page quittée : personne ne lit plus les points, on l'arrête
+  NG.stop().catch(function () {});
+  window.addEventListener("pagehide", function () { if (gOn || gStarting) { gwatch = {}; gStop(); } });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) gPump(); });
   var geoOrig = navigator.geolocation, gid = 0;
   var geo = {

@@ -63,6 +63,8 @@ public class BleHub {
         JSArray arr = new JSArray(); long next;
         synchronized (LOCK) {
             next = nextSeq;
+            // la page a reçu tout ce qui précède « from » : on libère la mémoire (from hors limites = simple lecture du compteur)
+            if (from > firstSeq && from <= nextSeq) { int k = 0; while (k < EVENTS.size() && EVENTS.get(k).seq < from) k++; if (k > 0) EVENTS.subList(0, k).clear(); firstSeq = from; }
             for (int i = 0; i < EVENTS.size(); i++) {
                 Ev e = EVENTS.get(i); if (e.seq < from) continue;
                 JSObject o = new JSObject();
@@ -148,6 +150,7 @@ public class BleHub {
         void close(boolean user) {
             if (user) wanted = false;
             boolean was = ready; ready = false; failAll("déconnecté"); closeGatt();
+            settleConnect("connexion annulée"); // sinon une nouvelle demande s'accrochait à l'ancienne et attendait son délai
             if (was) emit("disc", address, "", "", null);
         }
         void settleConnect(String err) {
