@@ -1549,7 +1549,7 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.07";
+var APP_VERSION = "6.08";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2232,6 +2232,57 @@ function adaptEx(x, ad) {
   if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = gridLoad(o.load, 0.9, o.step);
   return o;
 }
+
+/* ===== Bloc de programme (6 semaines) : partagé par Suivi (réglage, bilan) et Live (séance guidée) =====
+   État « suivi-bloc » (synchronisé, chiffré) : { v:1, n, start: lundi ISO, vars:[{k,id,v,from}], hist:[{n,start,end}] }.
+   Le bloc ne touche ni aux charges de base ni au nombre de séries hors semaine allégée : il règle la réserve (RIR) et donc le moment où l'on monte. */
+var BLOC_KEY = "suivi-bloc", BLOC_WEEKS = 6;
+var BLOC_PHASES = [
+  { t: "Reprise", rir: "2–3", min: 2, s: "Garde 2 à 3 répétitions en réserve et soigne le geste." },
+  { t: "Construction", rir: "2", min: 2, s: "Garde 2 répétitions en réserve ; ajoute des répétitions avant la charge." },
+  { t: "Construction", rir: "2", min: 2, s: "Garde 2 répétitions en réserve ; monte la charge quand toutes les séries sont en haut de la fourchette." },
+  { t: "Intensification", rir: "1–2", min: 1, s: "Tu peux finir à 1 répétition en réserve sur la dernière série." },
+  { t: "Intensification", rir: "1–2", min: 1, s: "Semaine la plus exigeante : dors et mange assez, 1 répétition en réserve suffit." },
+  { t: "Semaine allégée", rir: "3–4", min: 3, deload: true, s: "Une série de moins et environ 10 % de charge en moins. C’est prévu, pas un recul." }
+];
+/* Variantes d'un bloc à l'autre : exercices secondaires seulement, aucun mouvement au-dessus de la tête. Le couché, les tractions, le rowing et le RDL restent, pour mesurer la force. */
+var BLOC_VARIANTS = [
+  { k: "pushB", id: "bulgarian", ex: { id: "fentes_ar", name: "Fentes arrière", re: "^fentes arriere", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 20, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre ; plus facile à équilibrer" } },
+  { k: "pullA", id: "curl_ez", ex: { id: "curl_marteau", name: "Curl marteau", re: "^curl marteau", sets: 3, lo: 10, hi: 12, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Pouces vers le haut, charge par haltère" } },
+  { k: "pullB", id: "curl_alt", ex: { id: "curl_mart_alt", name: "Curl marteau alterné", re: "^curl marteau", alt: 1, sets: 3, lo: 12, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras, pouces vers le haut" } }
+];
+function blocAdd(iso, n) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoDay(d.getTime()); }
+function blocDiff(a, b) { return Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5); }
+function blocMonday(iso) { return blocAdd(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7)); }
+function blocIso(s) { return /^\d{4}-\d\d-\d\d$/.test(String(s)); }
+function blocState() {
+  var o = jget(BLOC_KEY, null); if (!o || typeof o !== "object" || Array.isArray(o)) o = {};
+  return { v: 1, n: Number(o.n) || 0, start: blocIso(o.start) ? o.start : "", vars: (Array.isArray(o.vars) ? o.vars : []).filter(function (x) { return x && blocIso(x.from); }), hist: (Array.isArray(o.hist) ? o.hist : []).filter(function (x) { return x && blocIso(x.start) && blocIso(x.end); }) };
+}
+/* Semaine du bloc à une date : null (pas de bloc, ou pas commencé), { over:true } après la 6e semaine, sinon { i:1..6, t, rir, min, deload, s } */
+function blocWeek(iso, st) {
+  st = st || blocState(); if (!st.start || iso < st.start) return null;
+  var i = Math.floor(blocDiff(st.start, iso) / 7); if (i >= BLOC_WEEKS) return { over: true };
+  return Object.assign({ i: i + 1, n: st.n }, BLOC_PHASES[i]);
+}
+/* Dates (7 jours) des semaines allégées passées, en cours ou prévues : { "2027-02-08": 1, … } */
+function blocDeloadDates(st) {
+  st = st || blocState(); var m = {}, add = function (start, end) { for (var i = 35; i < 42; i++) { var d = blocAdd(start, i); if (!end || d < end) m[d] = 1; } };
+  st.hist.forEach(function (h) { add(h.start, h.end); }); if (st.start) add(st.start); return m;
+}
+/* Variante en service pour un exercice à une date : la dernière décision prise à cette date ou avant */
+function blocVariant(key, id, iso, st) {
+  st = st || blocState(); var best = null; st.vars.forEach(function (x) { if (x.k === key && x.id === id && x.from <= iso && (!best || x.from >= best.from)) best = x; });
+  if (!best || !best.v) return null; var V = BLOC_VARIANTS.filter(function (x) { return x.k === key && x.id === id && x.ex.id === best.v; })[0]; return V ? V.ex : null;
+}
+/* Exercices d'une séance à une date, variantes comprises */
+function blocEx(key, iso, st) { st = st || blocState(); return PROGRAMME.SESSIONS[key].ex.map(function (e) { return blocVariant(key, e.id, iso, st) || e; }); }
+/* Réserve demandée par la semaine du bloc ; un exercice prudent (RIR minimal 2 : rowing, RDL) ne descend jamais dessous */
+function blocTune(ex, wk) {
+  if (!wk || wk.over || wk.deload) return ex; var o = Object.assign({}, ex), base = ex.rirMin || 1, m = Math.max(base, wk.min);
+  o.rirMin = m; o.rir = base >= 2 && wk.min < 2 ? ex.rir : wk.rir; return o;
+}
+function blocLabel(wk) { return !wk || wk.over ? "" : "Bloc " + wk.n + " · semaine " + wk.i + "/" + BLOC_WEEKS + " · " + wk.t; }
 
 /* ===== Cartes : fond Plan IGN (Géoplateforme, libre et sans clé) + tracé coloré + profil d'altitude =====
    Points attendus : {lat, lon, alt|ele, hr, t} (t en secondes). Dépend de Leaflet (src/shared/vendor/leaflet.js). */
@@ -7579,7 +7630,7 @@ function bilanShare() {
     { id: "rowing_barre", name: "Rowing barre", kind: "halteres", n: 1 }, { id: "rdl", name: "RDL", kind: "halteres", n: 1 },
     { id: "curl_ez", name: "Curl barre EZ", kind: "halteres", n: 1 }, { id: "curl_alt", name: "Curl haltères alternés", kind: "halteres", n: 1 },
     { id: "swings", name: "Kettlebell swings", kind: "halteres", n: 1 }
-  ];
+  ].concat(BLOC_VARIANTS.map(function (V) { return { id: V.ex.id, name: V.ex.name, kind: "halteres", n: 1 }; }));
   NEW_EX.forEach(function (e) { if (!EXERCISES.some(function (x) { return x.id === e.id; })) EXERCISES.push(e); });
   EXERCISES.forEach(function (e) { if (e.id === "dev_ep" || e.id === "dips") e.avoid = true; });
   exercises = function () { return EXERCISES.filter(function (e) { return !e.avoid; }).concat(liftCfg.custom); };
@@ -7608,8 +7659,8 @@ function bilanShare() {
   // Séance avec les ajustements de l'utilisateur appliqués
   // Semaine d'allègement : 1 série de moins par exercice, 90 % des charges (au 0,5 kg), RIR 3 à 4 ; « raw » = programme sans allègement (écran d'ajustement)
   function sessionDef(key, raw) {
-    var d = DEF[key], o = P.over[key] || {}, dl = P.deload && !raw, ai = adaptInfo(), ad = !raw && !dl && ai.on && (ai.level !== "ok" || ai.shoulder) ? ai : null;
-    return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, ex: d.ex.map(function (e) { var x = Object.assign({}, e, o[e.id] || {}); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
+    var d = DEF[key], o = P.over[key] || {}, wk = raw ? null : blocWeek(isoDay(Date.now())), dl = !raw && (P.deload || !!(wk && wk.deload)), ai = adaptInfo(), ad = !raw && !dl && ai.on && (ai.level !== "ok" || ai.shoulder) ? ai : null;
+    return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, bloc: blocLabel(wk), blocTxt: wk && !wk.over ? wk.s : "", ex: blocEx(key, isoDay(Date.now())).map(function (e) { var x = blocTune(Object.assign({}, e, o[e.id] || {}), wk); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
       if (dl) Object.assign(x, deloadOf(x)); else if (ad) x = adaptEx(x, ad); return x; }) };
   }
   // Forme du jour : récupération publiée par le Suivi (perflab-ready) et ressenti saisi aujourd'hui (perflab-feel)
@@ -7729,7 +7780,7 @@ function bilanShare() {
   function editSave() {
     var R = gView.R, l = done(), i = l.findIndex(function (x) { return x.id === R.id; }); if (i < 0) { gView = null; return render(); }
     var adv = {}, key = DEF[R.key] ? R.key : null;
-    if (key && !R.deload && !R.adapt) DEF[key].ex.forEach(function (d) { var o = (P.over[key] || {})[d.id] || {}, def = Object.assign({}, d, { lo: d.lo, hi: d.hi }, { step: d.step }), ss = R.sets.filter(function (x) { return x.ex === d.id; }); if (ss.length) { var a = advice(def, ss); if (a) adv[d.id] = a; } });
+    if (key && !R.deload && !R.adapt) blocEx(key, R.date).forEach(function (d) { var o = (P.over[key] || {})[d.id] || {}, def = Object.assign({}, d, { lo: d.lo, hi: d.hi }, { step: d.step }), ss = R.sets.filter(function (x) { return x.ex === d.id; }); if (ss.length) { var a = advice(def, ss); if (a) adv[d.id] = a; } });
     R.advice = adv; R.edite = true; delete R.savedMs; l[i] = R; jset(KEY_DONE, l);
     gView = { R: R, adv: adv }; render();
   }
@@ -7882,6 +7933,7 @@ function bilanShare() {
     if (!absSel) absSel = P.absPending || sd.abs;
     h += '<div class="card"><div class="section-head"><h2>Séance guidée</h2>' + polarBadge() + '</div><div class="opts"><label>Séance<select id="gSel">' + ORDER.map(function (k) { return '<option value="' + k + '"' + (k === key ? " selected" : "") + ">" + DEF[k].name + " (" + DEF[k].tag + ") + abdos " + DEF[k].abs + "</option>"; }).join("") + "</select></label></div>";
     h += '<p class="muted" style="margin:8px 0">Prochaine du cycle : <b>' + DEF[P.next].name + "</b>." + (sd.deload ? " <b>Semaine d’allègement active.</b>" : "") + " Charges du programme, modifiables dans « Ajuster le programme ».</p>";
+    if (sd.bloc) h += '<div class="notice info"><span><b>' + esc(sd.bloc) + "</b><br>" + esc(sd.blocTxt) + "</span></div>";
     h += adaptHtml(sd);
     h += '<div class="scroll"><table class="sets"><tr><th style="text-align:left">Exercice</th><th>Séries</th><th>Répét.</th><th>Charge</th></tr>' + sd.ex.map(function (e) {
       return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">comptage Polar ' + (relOf(e) === "non" ? "non fiable" : relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? (e.limb === "jambe" ? " × 2 jambes" : " × 2 bras") : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + (e.load ? nf(e.load) + " kg" : "élastique") + "</td></tr>"; }).join("") + "</table></div>";

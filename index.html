@@ -97,7 +97,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
 .msg.err{color:var(--pulse)}
 .sr{position:absolute;left:-9999px}
 .wq{margin-top:12px}.wq-r{display:grid;grid-template-columns:48px minmax(70px,1fr) 48px auto;gap:6px}.wq-r .btn{padding:0 12px}.wq input{text-align:center;font-size:20px;font-weight:700}
-.wq a{color:var(--a)}#mW:empty{display:none}
+.wq a{color:var(--a)}.wkp{list-style:none;margin:0;padding:0}.wkp li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.wkp li:first-child{border-top:0}.wkp span{flex:0 0 92px;color:var(--mute)}.wkp b{color:var(--strong)}.wkp .soft b{font-weight:500;color:var(--ink)}#mW:empty{display:none}
 </style>
 </head>
 <body>
@@ -124,6 +124,10 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     <div class="gauge" id="gauge" hidden></div>
     <div class="stats" id="stats"></div>
     <p class="stamp" id="stamp"></p>
+  </section>
+  <section class="card" aria-labelledby="hWeek" id="weekCard" hidden>
+    <h2 id="hWeek">Ta semaine</h2>
+    <ul class="wkp" id="week"></ul>
   </section>
   <section class="card" aria-labelledby="hTodo">
     <h2 id="hTodo">À faire</h2>
@@ -216,6 +220,8 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     var sub = "";
     if (run) sub = "Une séance guidée est en cours sur cet appareil.";
     else if (SUM && SUM.last) sub = "Dernière activité : " + SUM.last.n + ", " + dayFr(SUM.last.d) + ".";
+    var tp = !run && SUM && Array.isArray(SUM.plan) && Date.now() - SUM.t < 2 * 864e5 && SUM.plan.filter(function (p) { return p && p.d === isoToday(); })[0]; if (tp && tp.k !== "muscu" && tp.k !== "done") sub = "Aujourd’hui : " + String(tp.t).toLowerCase() + ". " + sub;
+    if (SUM && SUM.bloc) sub += " " + SUM.bloc + ".";
     box.appendChild(el("p", "sub", sub || "Ta séance du cycle t’attend."));
     var r = el("div", "row");
     r.appendChild(link("btn main", "polar.html#go=" + (run ? "plan" : "start"), run ? "▶ Reprendre" : "▶ Démarrer"));
@@ -298,9 +304,15 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     });
   }
 
+  /* Plan des prochains jours, calculé par Suivi ; masqué s'il a plus de 2 jours */
+  function renderWeek() {
+    var c = $("weekCard"), u = $("week"), t = isoToday(), P = SUM && Array.isArray(SUM.plan) && Date.now() - SUM.t < 2 * 864e5 && modOn("muscu") ? SUM.plan.filter(function (p) { return p && p.d >= t; }).slice(0, 5) : []; u.textContent = ""; c.hidden = !P.length;
+    P.forEach(function (p) { var li = el("li", p.k === "muscu" ? "" : "soft"), n = new Date(p.d + "T12:00:00"), dd = Math.round((n - new Date(t + "T12:00:00")) / 864e5); li.appendChild(el("span", null, dd === 0 ? "Aujourd’hui" : dd === 1 ? "Demain" : n.toLocaleDateString("fr-FR", { weekday: "long" }))); li.appendChild(el("b", null, String(p.t))); u.appendChild(li); });
+    if (P.length) { var l = el("li"), a = link("", "suivi.html#overview", "Voir le détail ou bloquer un jour"); a.style.color = "var(--a)"; l.appendChild(a); u.appendChild(l); }
+  }
   function renderHome() {
     $("dt").textContent = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-    renderNow(); renderStats(); renderTodo();
+    renderNow(); renderStats(); renderWeek(); renderTodo();
   }
 
   $("fW").onsubmit = weighSave; $("wM").onclick = function () { weighStep(-0.1); }; $("wP").onclick = function () { weighStep(0.1); };
