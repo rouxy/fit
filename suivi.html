@@ -1044,6 +1044,24 @@ header .toolbar>button{flex:0 0 auto;min-height:44px;border-radius:14px;padding:
 .coach-dec{font-size:1.35rem;font-weight:700;margin:2px 0}.coach-card .today-list{margin:8px 0 0}.coach-why{margin-top:10px}.coach-why summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.coach-why ol{padding-left:20px;margin:6px 0}.coach-why li{margin-bottom:8px}
 .sil-wrap{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}.sil-wrap svg{width:170px;flex:none}.sil-leg{flex:1;min-width:200px;font-size:.9rem}.sil-leg li{margin-bottom:4px}
 
+/* V6.04 · téléphone : les six onglets tiennent dans la largeur ; en-tête sur deux lignes au lieu de quatre */
+.side-nav .ns{display:none}
+@media(max-width:760px){
+.side-nav{gap:0;overflow:visible}
+.side-nav a,:root[data-theme="monokai"] #sideNav a{flex:1 1 0;min-width:0;padding:6px 0;font-size:12px;letter-spacing:-.02em;font-family:Inter,system-ui,sans-serif;white-space:nowrap}
+.side-nav .nl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.side-nav .ns{display:block}
+.topbar>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 8px}
+.topbar .topline{grid-column:1/-1}
+header .chips{margin:0;min-width:0;flex-wrap:nowrap}
+header .chips #cloudPill{overflow:hidden;text-overflow:ellipsis;min-width:0;min-height:44px;display:flex;align-items:center}
+header .chips #syncPill{display:none}
+header .toolbar{margin:0}
+header .toolbar>#btnSyncTop{width:44px;padding:0;font-size:20px}.tb-l{display:none}
+header .toolbar .more .menu{left:auto;right:0}
+#importBar.compact{display:none}
+}
+@media(max-width:520px){.sync-table,.sync-table tbody,.sync-table tr,.sync-table td{display:block;width:auto}}
+
 </style>
 </head>
 <body>
@@ -1051,17 +1069,17 @@ header .toolbar>button{flex:0 0 auto;min-height:44px;border-radius:14px;padding:
   <div class="brand"><div class="brandmark"><svg class="mk" viewBox="0 0 96 96" width="38" height="38" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg></div><div><strong>SUIVI</strong><small>PERFORMANCE LAB</small></div></div>
   <div class="nav-label">Espace personnel</div>
   <nav class="side-nav" id="sideNav" aria-label="Sections du tableau de bord">
-    <a href="#overview" data-page="today" class="active"><span class="nav-ico">◫</span>Aujourd’hui</a>
-    <a href="#strength" data-page="strength"><span class="nav-ico">▤</span>Musculation</a>
-    <a href="#activities" data-page="activities"><span class="nav-ico">⌁</span>Activités</a>
-    <a href="#nutrition" data-page="nutrition"><span class="nav-ico">◔</span>Nutrition</a>
-    <a href="#weight" data-page="body"><span class="nav-ico">◉</span>Corps et santé</a>
-    <a href="#sync" data-page="data"><span class="nav-ico">⚙</span>Données et aide</a>
+    <a href="#overview" data-page="today" class="active"><span class="nav-ico">◫</span><span class="nl">Aujourd’hui</span><span class="ns" aria-hidden="true">Jour</span></a>
+    <a href="#strength" data-page="strength"><span class="nav-ico">▤</span><span class="nl">Musculation</span><span class="ns" aria-hidden="true">Muscu</span></a>
+    <a href="#activities" data-page="activities"><span class="nav-ico">⌁</span><span class="nl">Activités</span><span class="ns" aria-hidden="true">Activités</span></a>
+    <a href="#nutrition" data-page="nutrition"><span class="nav-ico">◔</span><span class="nl">Nutrition</span><span class="ns" aria-hidden="true">Nutrition</span></a>
+    <a href="#weight" data-page="body"><span class="nav-ico">◉</span><span class="nl">Corps et santé</span><span class="ns" aria-hidden="true">Corps</span></a>
+    <a href="#sync" data-page="data"><span class="nav-ico">⚙</span><span class="nl">Données et aide</span><span class="ns" aria-hidden="true">Données</span></a>
   </nav>
 </aside>
 <a class="skip-link" href="#main">Aller au contenu</a>
 <main id="main" tabindex="-1">
-<header class="topbar" id="overview"><div><div class="topline"><h1 class="h1mk"><svg class="mk" viewBox="0 0 96 96" width="34" height="34" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg>Suivi</h1><nav id="modeSw" hidden class="modesw" aria-label="Changer de mode"><a href="polar.html" aria-label="Aller à Live" title="Live"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg></a><a href="suivi.html" aria-label="Aller à Suivi" title="Suivi" aria-current="page"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg></a></nav><a id="homeLink" hidden class="homebtn" href="index.html" aria-label="Accueil" title="Retour à l’accueil">⌂</a></div><div class="chips"><a class="sync-pill cloud-pill" id="cloudPill" href="#data" data-state="off">Synchro : non connectée</a><span class="sync-pill" id="syncPill">Données locales · import à effectuer</span></div><div class="actions toolbar"><button type="button" id="btnSyncTop">↻ Synchroniser</button><details class="more" id="moreMenu"><summary aria-label="Plus d’actions : résumé IA, thème, accueil"><span aria-hidden="true">⋯</span></summary><div class="menu"><button type="button" id="btnSettingsGo">Réglages et sauvegarde</button><button type="button" id="aiBtn" title="Préparer un résumé à coller dans une conversation avec une IA">✦ Résumé IA</button><button type="button" id="themeToggle" aria-label="Changer le thème" title="Changer le thème">☼ / ☾</button></div></details></div></div></header>
+<header class="topbar" id="overview"><div><div class="topline"><h1 class="h1mk"><svg class="mk" viewBox="0 0 96 96" width="34" height="34" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg>Suivi</h1><nav id="modeSw" hidden class="modesw" aria-label="Changer de mode"><a href="polar.html" aria-label="Aller à Live" title="Live"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg></a><a href="suivi.html" aria-label="Aller à Suivi" title="Suivi" aria-current="page"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg></a></nav><a id="homeLink" hidden class="homebtn" href="index.html" aria-label="Accueil" title="Retour à l’accueil">⌂</a></div><div class="chips"><a class="sync-pill cloud-pill" id="cloudPill" href="#data" data-state="off">Synchro : non connectée</a><span class="sync-pill" id="syncPill">Données locales · import à effectuer</span></div><div class="actions toolbar"><button type="button" id="btnSyncTop" aria-label="Synchroniser"><span aria-hidden="true">↻</span><span class="tb-l"> Synchroniser</span></button><details class="more" id="moreMenu"><summary aria-label="Plus d’actions : résumé IA, thème, accueil"><span aria-hidden="true">⋯</span></summary><div class="menu"><button type="button" id="btnSettingsGo">Réglages et sauvegarde</button><button type="button" id="aiBtn" title="Préparer un résumé à coller dans une conversation avec une IA">✦ Résumé IA</button><button type="button" id="themeToggle" aria-label="Changer le thème" title="Changer le thème">☼ / ☾</button></div></details></div></div></header>
 
 <section class="panel import-bar" id="importBar" aria-label="Import Garmin"><div><b>Données Garmin</b><div class="note" id="gm" aria-live="polite">Ouvre cette page depuis le dossier <code>garmin_data</code> pour un chargement automatique, ou importe <code>garmin_suivi.json</code> (un seul fichier).</div></div><label class="mini-button import-btn" for="gf">Importer</label><input type="file" id="gf" accept=".json,.csv,application/json,text/csv" multiple hidden aria-label="Importer les données Garmin"></section>
 
@@ -1096,8 +1114,8 @@ header .toolbar>button{flex:0 0 auto;min-height:44px;border-radius:14px;padding:
 <h2>Tour de taille</h2>
 <details class="fold"><summary>Courbe et historique du tour de taille</summary><div class="fold-body"><div class="panel" id="ct"></div></div></details>
 
-<h2 id="strength">Musculation · progression et volume</h2>
-<p class="status">Vue synthétique par groupe musculaire, puis progression par exercice. Le volume Garmin est calculé série par série : charge × répétitions. Il compte toutes les séries à 70 % ou plus de la charge maximale du jour ; les séries plus légères sont considérées comme de l’échauffement.</p>
+<h2 id="strength">Musculation</h2>
+<details class="help"><summary>ⓘ Comment le volume est calculé</summary><p class="note">Charge × répétitions, série par série. Toutes les séries à 70 % ou plus de la charge maximale du jour comptent ; les plus légères sont considérées comme de l’échauffement.</p></details>
 <div class="st-wrap">
 <div class="subtabs" role="tablist" id="strengthTabs" aria-label="Sections de la musculation"><button type="button" role="tab" data-st="week" aria-selected="true">Cette semaine</button><button type="button" role="tab" data-st="prog" aria-selected="false">Progression</button><button type="button" role="tab" data-st="detail" aria-selected="false">Détail et saisie</button></div>
 <div data-st-panel="week">
@@ -1166,7 +1184,7 @@ header .toolbar>button{flex:0 0 auto;min-height:44px;border-radius:14px;padding:
 </div></details>
 </div>
 </div>
-<h2 id="activities">Activités sportives · endurance et cardio</h2>
+<h2 id="activities">Activités</h2>
 <p class="note">Marches, séances de musculation et cardio importés depuis Garmin.</p>
 <div id="activitySummary"></div>
 <div class="panel" id="activityTrend"></div>
@@ -1206,7 +1224,7 @@ header .toolbar>button{flex:0 0 auto;min-height:44px;border-radius:14px;padding:
 </div></details>
 
 
-<h2 id="nutrition">Nutrition · calories, protéines et bilan hebdomadaire</h2>
+<h2 id="nutrition">Nutrition</h2>
 <p class="note">Saisie à la main : les repas ne viennent pas de Garmin. Un jour sans saisie est considéré inconnu, jamais comme zéro.</p>
 <div id="nutriBox"></div>
 
@@ -1224,7 +1242,7 @@ header .toolbar>button{flex:0 0 auto;min-height:44px;border-radius:14px;padding:
 <div class="panel wrap" id="projections"></div>
 </div></details>
 
-<h2>Ajouter une mesure</h2>
+<h2 id="measure">Ajouter une mesure</h2>
 <p class="note">Les mesures de la balance (graisse, eau, masse maigre, os) sont indicatives : elles varient avec le repas, l’hydratation et les vêtements. Suis la tendance sur plusieurs semaines, de préférence à jeun le matin. Saisis le poids de la même pesée (« Poids de la pesée ») pour calculer les masses en kg ; il n’entre pas dans la courbe de poids.</p>
 <form id="f">
 <select id="k" aria-label="Type"><option value="w">Poids (kg)</option><option value="t">Tour de taille (cm)</option><optgroup label="Balance connectée (facultatif)"><option value="cp">Poids de la pesée (kg)</option><option value="cf">Graisse corporelle (%)</option><option value="ce">Eau corporelle (%)</option><option value="cm">Masse musculaire / maigre (kg)</option><option value="co">Masse osseuse (kg)</option></optgroup></select>
@@ -1302,7 +1320,7 @@ header .toolbar>button{flex:0 0 auto;min-height:44px;border-radius:14px;padding:
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.03";
+var APP_VERSION = "6.04";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1790,6 +1808,9 @@ var Viz = (function () {
   }
   return { lines: lines, bars: bars, hbars: hbars, donut: donut, strip: strip, heat: heat, legend: legend, mount: mount, PAL: PAL, COL: COL, esc: e };
 })();
+
+/* Largeur de dessin : sur téléphone, le graphique est dessiné à sa largeur réelle (sinon les textes sont réduits à 5 px) */
+function plotWidth(def) { var w = window.innerWidth || def; return w <= 760 ? Math.min(def, Math.max(280, w - 62)) : def; }
 
 /* Plein écran des graphiques : un bouton ⤢ sur chaque graphique (SVG ou canvas assez large). Le graphique s'ouvre sur tout l'écran ;
    sur un téléphone tenu à la verticale il est tourné de 90° pour utiliser toute la hauteur comme largeur (pas besoin de verrouiller l'orientation). */
@@ -2315,7 +2336,7 @@ function measureCond(k,x){return MK[k]&&MK[k].f?(x&&x.c?" · pesée standard":" 
 function chart(id,pts,target,unit){
 pts=pts.filter(function(p){return p&&p.length>1&&isFinite(p[1])});
 if(!pts.length){document.getElementById(id).innerHTML='<p class="note">Pas encore assez de données pour afficher cette courbe.</p>';return}
-var w=760,h=300,l=58,r=18,t=20,b=34,min=Infinity,max=-Infinity,i;
+var w=plotWidth(760),h=w<760?230:300,l=w<760?40:58,r=18,t=20,b=34,min=Infinity,max=-Infinity,i;
 pts.forEach(function(p){min=Math.min(min,p[1]);max=Math.max(max,p[1])});
 if(target!=null){min=Math.min(min,target)}
 min=Math.floor(min-0.5);max=Math.ceil(max+0.5);
@@ -2468,7 +2489,7 @@ function eqv(x){var bw=bwAt(x[1]);return bw==null?null:(bw+x[3])*(1+(x[2]+x[4])/
 function chart2(id,ss){
 ss=ss.map(function(q){return{n:q.n,c:q.c,u:q.u,p:q.p.filter(function(p){return p&&isFinite(p[1])})}});
 var count=ss.reduce(function(a,q){return a+q.p.length},0);if(!count){document.getElementById(id).innerHTML='<p class="note">Pas assez de données pour tracer cette courbe.</p>';return}
-var w=760,h=300,l=58,r=18,t=28,b=34,min=Infinity,max=-Infinity,t0=Infinity,t1=-Infinity,s="",i;
+var w=plotWidth(760),h=w<760?230:300,l=w<760?40:58,r=18,t=28,b=34,min=Infinity,max=-Infinity,t0=Infinity,t1=-Infinity,s="",i;
 ss.forEach(function(q){q.p.forEach(function(p){min=Math.min(min,p[1]);max=Math.max(max,p[1]);var d=new Date(p[0]+"T12:00:00").getTime();t0=Math.min(t0,d);t1=Math.max(t1,d)})});
 min=Math.floor(min-1);max=Math.ceil(max+1);if(t1===t0)t1=t0+864e5;
 function X(d){return l+(new Date(d+"T12:00:00").getTime()-t0)/(t1-t0)*(w-l-r)}
@@ -2560,7 +2581,7 @@ var detailed=G.map(function(x){return Object.assign({},x,{category:classifyActiv
 drawActivityTrend(categorized);
 if(!categorized.length){summary.innerHTML='<p class="empty">Aucune activité pour l’instant. <label class="mini-button" for="gf" style="display:inline-flex;align-items:center">Importer garmin_suivi.json</label></p>';table.innerHTML="";weekEl.innerHTML="";count.textContent="0 activité";return}
 var periodValue=period&&period.value?period.value:"365",latest=categorized.reduce(function(v,x){return x.d>v?x.d:v},""),cutoff=null;if(periodValue!=="all"&&latest){var cutoffDate=new Date(latest+"T12:00:00");cutoffDate.setDate(cutoffDate.getDate()-Number(periodValue)+1);cutoff=cutoffDate.getFullYear()+"-"+String(cutoffDate.getMonth()+1).padStart(2,"0")+"-"+String(cutoffDate.getDate()).padStart(2,"0")}var periodRows=categorized.filter(function(x){return !cutoff||x.d>=cutoff}),counts={};periodRows.forEach(function(x){counts[x.category]=(counts[x.category]||0)+(x.count||1)});
-counts.cardio=(counts.velo||0)+(counts.course||0)+(counts.cardio||0);var cards=["marche","musculation","assault_bike","corde_sauter","rameur","raquette","cardio","autre"].map(function(k){return'<div class="c"><span>'+ACTIVITY_LABELS[k]+'</span><b>'+((counts[k]||0).toLocaleString("fr-FR"))+'</b><span>séances enregistrées</span></div>'}).join("");
+counts.cardio=(counts.velo||0)+(counts.course||0)+(counts.cardio||0);var cards=["marche","musculation","assault_bike","corde_sauter","rameur","raquette","cardio","autre"].filter(function(k){return counts[k]>0}).map(function(k){return'<div class="c"><span>'+ACTIVITY_LABELS[k]+'</span><b>'+((counts[k]||0).toLocaleString("fr-FR"))+'</b><span>séances enregistrées</span></div>'}).join("");
 var totalSessions=periodRows.reduce(function(a,x){return a+(x.count||1)},0),cardioDaily=S.filter(function(r){return (!cutoff||r.d>=cutoff)&&r.nb_cardio!=null}),cardioSessions=cardioDaily.reduce(function(a,r){return a+(Number(r.nb_cardio)||0)},0),cardioMinutes=cardioDaily.reduce(function(a,r){return a+(Number(r.duree_cardio_min)||0)},0),cardioKm=cardioDaily.reduce(function(a,r){return a+(Number(r.km_cardio)||0)},0);
 if(!cardioDaily.length){var cardioVisible=periodRows.filter(function(x){return cardioCategory(x.category)});cardioSessions=cardioVisible.reduce(function(a,x){return a+(x.count||1)},0);cardioMinutes=cardioVisible.reduce(function(a,x){return a+(Number(x.min)||0)},0);cardioKm=cardioVisible.reduce(function(a,x){return a+(Number(x.km)||0)},0)}
 var cardioHours=Math.floor(cardioMinutes/60),cardioRemainder=Math.round(cardioMinutes%60),cardioLine=cardioSessions?'<p class="note"><strong>Endurance cardio · total Garmin :</strong> '+cardioSessions+' séances · '+(cardioHours?cardioHours+' h ':'')+cardioRemainder+' min'+(cardioKm?' · '+f1(cardioKm)+' km renseignés':'')+'.</p>':'';
@@ -2584,9 +2605,9 @@ function drawActivityTrend(rows){
  var end=weekStartIso(latest),weeks=[7,6,5,4,3,2,1,0].map(function(i){return weekAdd(end,-i)}),m={};weeks.forEach(function(w){m[w]={}});
  rows.forEach(function(x){if(!(cardioCategory(x.category)||x.category==="marche")||x.min==null)return;var w=weekStartIso(x.d);if(!m[w])return;m[w][x.category]=(m[w][x.category]||0)+Number(x.min||0)});
  var max=0;weeks.forEach(function(w){var sum=cats.reduce(function(a,c){return a+(m[w][c]||0)},0);max=Math.max(max,sum)});if(max<=0){host.innerHTML='<p class="empty">Pas encore de durée cardio exploitable dans les activités importées.</p>';return}
- var W=760,H=230,L=42,R=15,T=12,B=38,plotW=W-L-R,plotH=H-T-B,s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Durée cardio hebdomadaire par discipline, en minutes">';
+ var W=plotWidth(760),H=230,L=W<760?34:42,R=15,T=12,B=38,plotW=W-L-R,plotH=H-T-B,s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Durée cardio hebdomadaire par discipline, en minutes">';
  for(var j=0;j<=3;j++){var v=max*j/3,y=T+plotH-(v/max)*plotH;s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(L-7)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="var(--mute)">'+Math.round(v)+'</text>'}
- var bw=48,gap=(plotW-weeks.length*bw)/(weeks.length*1.0);weeks.forEach(function(w,i){var x=L+i*(bw+gap),base=T+plotH;cats.forEach(function(c){var v=m[w][c]||0;if(v<=0)return;var hh=v/max*plotH;base-=hh;s+='<rect x="'+x.toFixed(1)+'" y="'+base.toFixed(1)+'" width="'+bw+'" height="'+Math.max(1,hh).toFixed(1)+'" rx="2" fill="'+colors[c]+'"><title>'+ACTIVITY_LABELS[c]+" · "+Math.round(v)+" min · semaine du "+ds(w)+'</title></rect>'});s+='<text x="'+(x+bw/2)+'" y="'+(H-13)+'" text-anchor="middle" font-size="10" fill="var(--mute)">'+ds(w)+'</text>'});s+='</svg>';
+ var bw=W<760?24:48,gap=(plotW-weeks.length*bw)/(weeks.length*1.0);weeks.forEach(function(w,i){var x=L+i*(bw+gap),base=T+plotH;cats.forEach(function(c){var v=m[w][c]||0;if(v<=0)return;var hh=v/max*plotH;base-=hh;s+='<rect x="'+x.toFixed(1)+'" y="'+base.toFixed(1)+'" width="'+bw+'" height="'+Math.max(1,hh).toFixed(1)+'" rx="2" fill="'+colors[c]+'"><title>'+ACTIVITY_LABELS[c]+" · "+Math.round(v)+" min · semaine du "+ds(w)+'</title></rect>'});s+='<text x="'+(x+bw/2)+'" y="'+(H-13)+'" text-anchor="middle" font-size="10" fill="var(--mute)">'+ds(w)+'</text>'});s+='</svg>';
  var legend=cats.filter(function(c){return weeks.some(function(w){return m[w][c]>0})}).map(function(c){return'<span style="font-size:10px;color:var(--mute);margin-right:12px"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+colors[c]+';margin-right:5px"></i>'+ACTIVITY_LABELS[c]+'</span>'}).join("");
  host.innerHTML='<h3 style="margin:0 0 5px">Temps cardio par semaine</h3>'+s+'<div>'+legend+'</div><p class="note">La marche est incluse. Durées issues des séances détaillées et des résumés journaliers qui complètent les activités. Les semaines incomplètes peuvent être plus courtes.</p>';
 }
@@ -2629,7 +2650,7 @@ function renderBodyComposition(){
  var massHost=document.getElementById("bodyCompMassChart");
  if(!pairs.length){massHost.innerHTML='<p class="note">Il faut des mesures de poids et de graisse corporelle le même jour pour tracer la décomposition estimée.</p>'}
  else{
-  var W=760,H=250,L=54,R=18,T=12,B=34,max=Math.max.apply(null,pairs.map(function(x){return x.total}));max=Math.max(10,Math.ceil(max/5)*5);
+  var W=plotWidth(760),H=250,L=W<760?40:54,R=18,T=12,B=34,max=Math.max.apply(null,pairs.map(function(x){return x.total}));max=Math.max(10,Math.ceil(max/5)*5);
   var t0=new Date(pairs[0].d+"T12:00:00").getTime(),t1=new Date(pairs[pairs.length-1].d+"T12:00:00").getTime();if(t1===t0)t1=t0+864e5;
   function X(d){return L+(new Date(d+"T12:00:00").getTime()-t0)/(t1-t0)*(W-L-R)}
   function Y(v){return T+(max-v)/max*(H-T-B)}
@@ -3140,7 +3161,7 @@ h.innerHTML='<div class="wrap"><table class="sync-table">'
 +row("Séances guidées Polar",pol.length?pol.length+" séance(s) · dernière : "+ds(lastP.date)+" "+esc(lastP.seance||""):"aucune importée",pol.length?"ok":"warn",'<a class="mini-button" href="#polarPanel">Voir la comparaison</a>')
 +row("Dossier polar_guidees",b&&Array.isArray(b.polar)?b.polar.length+" séance(s) lue(s) par garmin_sync.py":"vide ou non lancé",b&&b.polar&&b.polar.length?"ok":"warn","")
 +row("Sauvegarde du Suivi",bk?ago(bk)+(as&&as.folder?" · copie auto dans « "+esc(as.folder)+" »":""):"jamais",bk&&(Date.now()-new Date(bk).getTime())/864e5<3?"ok":"act",'<button type="button" class="mini-button" data-bk-now="1">Sauvegarder maintenant</button>')
-+'</table></div><p class="note">Pour mettre à jour : lance <code>garmin_sync.py</code> (Garmin et dossier polar_guidees), puis rouvre cette page depuis le dossier garmin_data.</p>'}
++'</table></div><p class="note">'+(/Android|iPhone/i.test(navigator.userAgent)?'Pour mettre à jour : ouvre Suivi sur le Mac, puis touche ↻ ici.':'Pour mettre à jour : lance <code>garmin_sync.py</code> (Garmin et dossier polar_guidees), puis rouvre cette page depuis le dossier garmin_data.')+'</p>'}
 onRefresh(renderSync);renderModules();
 
 /* ===== Forme, récupération, endurance, records, épaule, recomposition ===== */
@@ -3161,7 +3182,7 @@ return out.slice(-(days||120))}
 /* Date de la dernière donnée si l'import a plus de 3 jours, sinon null */
 function fitnessStale(){var m="";S.forEach(function(x){if(x.d>m)m=x.d});G.forEach(function(x){if(x.d>m)m=x.d});readArr("suivi-velo").forEach(function(x){if(x&&x.date>m)m=x.date});return m&&staleDays(m)>3?m:null}
 function fitnessState(tsb,atl,ctl){if(ctl<5)return{t:"Pas assez d’historique",c:""};if(tsb<-25)return{t:"Charge très élevée : prévois du repos ou un allègement",c:"warn"};if(tsb<-10)return{t:"Charge soutenue : bonne zone pour progresser",c:"ok"};if(tsb<=5)return{t:"Équilibre : forme stable",c:"ok"};if(tsb<=20)return{t:"Frais : peu de fatigue accumulée",c:"ok"};return{t:"Très frais : tu t’entraînes moins que d’habitude",c:""}}
-function drawFitness(host,s){var W=760,H=220,l=40,r=10,t=12,b=22,n=s.length,mx=0,mn=0;s.forEach(function(p){mx=Math.max(mx,p.ctl,p.atl,p.load/2);mn=Math.min(mn,p.tsb)});mx=Math.max(20,Math.ceil(mx/10)*10);mn=Math.min(-10,Math.floor(mn/10)*10);
+function drawFitness(host,s){var W=plotWidth(760),H=220,l=W<760?30:40,r=10,t=12,b=22,n=s.length,mx=0,mn=0;s.forEach(function(p){mx=Math.max(mx,p.ctl,p.atl,p.load/2);mn=Math.min(mn,p.tsb)});mx=Math.max(20,Math.ceil(mx/10)*10);mn=Math.min(-10,Math.floor(mn/10)*10);
 var X=function(i){return l+(W-l-r)*i/Math.max(1,n-1)},Y=function(v){return t+(H-t-b)*(1-(v-mn)/(mx-mn))},path=function(k){return s.map(function(p,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(p[k]).toFixed(1)}).join("")};
 var bars=s.map(function(p,i){return p.load>0?'<rect x="'+(X(i)-1).toFixed(1)+'" y="'+Y(Math.min(mx,p.load/2)).toFixed(1)+'" width="2" height="'+(Y(0)-Y(Math.min(mx,p.load/2))).toFixed(1)+'" fill="currentColor" opacity=".16"/>':""}).join("");
 var ticks=[0,Math.floor(n/3),Math.floor(2*n/3),n-1].map(function(i){return'<text x="'+X(i).toFixed(1)+'" y="'+(H-6)+'" font-size="10" text-anchor="middle" fill="currentColor" opacity=".7">'+ds(s[i].d)+"</text>"}).join("");
@@ -4637,7 +4658,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.03" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.04" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };

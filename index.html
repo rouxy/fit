@@ -95,6 +95,8 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
 .msg{min-height:20px;margin:6px 0 0;font-size:13px;color:var(--ok)}
 .msg.err{color:var(--pulse)}
 .sr{position:absolute;left:-9999px}
+.wq{margin-top:12px}.wq-r{display:grid;grid-template-columns:48px minmax(70px,1fr) 48px auto;gap:6px}.wq-r .btn{padding:0 12px}.wq input{text-align:center;font-size:20px;font-weight:700}
+.wq a{color:var(--a)}#mW:empty{display:none}
 </style>
 </head>
 <body>
@@ -110,6 +112,11 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     <h2 id="hNow">Maintenant</h2>
     <div id="now"></div>
     <div class="tiles" id="tiles" style="margin-top:12px"></div>
+    <form id="fW" class="wq" hidden novalidate aria-label="Ajouter une pesée">
+      <div class="wq-r"><button class="btn" type="button" id="wM" aria-label="Moins 0,1 kg">−</button><label class="sr" for="wV">Poids en kg</label><input id="wV" inputmode="decimal" autocomplete="off"><button class="btn" type="button" id="wP" aria-label="Plus 0,1 kg">+</button><button class="btn main" type="submit">Enregistrer</button></div>
+      <p class="muted" style="margin:6px 0 0">Pesée d’aujourd’hui, en kg. <a href="suivi.html#measure">Autre date ou autre mesure</a></p>
+    </form>
+    <p class="msg" id="mW" role="status" aria-live="polite"></p>
   </section>
   <section class="card" aria-labelledby="hStats">
     <h2 id="hStats">Aujourd’hui en chiffres</h2>
@@ -215,8 +222,24 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     box.appendChild(r);
     var t = $("tiles"); t.textContent = "";
     [["▶", "Libre", "polar.html#go=free"], ["⌁", "Echo Bike", "polar.html#go=echo"], ["◈", "Raquette", "polar.html#go=racket"], ["∿", "Nordique", "polar.html#go=nordic"], ["◉", "Peser", "suivi.html#weight"], ["◔", "Repas", "suivi.html#nutrition"], ["▦", "Historique", "polar.html#go=sessions"], ["⌖", "Cartes", "suivi.html#activities"]].forEach(function (x) {
-      var a = el("a", "tile"); a.href = x[2]; var i = el("i", null, x[0]); i.setAttribute("aria-hidden", "true"); a.appendChild(i); a.appendChild(el("span", null, x[1])); a.setAttribute("title", x[1]); t.appendChild(a);
+      var a = el("a", "tile"); a.href = x[2]; var i = el("i", null, x[0]); i.setAttribute("aria-hidden", "true"); a.appendChild(i); a.appendChild(el("span", null, x[1])); a.setAttribute("title", x[1]); if (x[1] === "Peser") { a.setAttribute("role", "button"); a.onclick = function (e) { e.preventDefault(); weighOpen(); }; }
+      t.appendChild(a);
     });
+  }
+  /* Pesée rapide : écrit dans la même liste que Suivi (suivi-extra), sans quitter l'accueil */
+  function isoToday() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function weighOpen() { var f = $("fW"); f.hidden = !f.hidden; if (f.hidden) return; var last = SUM && SUM.weight && SUM.weight.kg; $("wV").value = last ? fr(last, 1) : ""; $("mW").textContent = ""; $("wV").focus(); $("wV").select(); }
+  function weighStep(d) { var v = num($("wV").value); if (isFinite(v)) $("wV").value = fr(Math.round((v + d) * 10) / 10, 1); }
+  function weighMsg(t, err) { var m = $("mW"); m.textContent = t; m.className = "msg" + (err ? " err" : ""); }
+  function weighSave(e) {
+    e.preventDefault(); var v = Math.round(num($("wV").value) * 10) / 10, d = isoToday(), last = SUM && SUM.weight && SUM.weight.kg, raw = get("suivi-extra"), a;
+    if (!(v >= 30 && v <= 250)) return weighMsg("Poids non reconnu. Exemple : 75,6", true);
+    if (last && Math.abs(v - last) > 3 && !confirm(fr(v, 1) + " kg, soit plus de 3 kg d’écart avec la dernière pesée (" + fr(last, 1) + " kg). Enregistrer quand même ?")) return;
+    try { a = raw ? JSON.parse(raw) : []; } catch (x) { a = null; } if (!Array.isArray(a)) return weighMsg("Mesures illisibles sur cet appareil : ouvre Suivi et synchronise.", true);
+    var i = a.findIndex(function (r) { return r && r.k === "w" && r.d === d; }), r = { k: "w", d: d, v: v }; if (i >= 0) a[i] = r; else a.push(r);
+    if (!set("suivi-extra", JSON.stringify(a))) return weighMsg("Stockage plein : pesée non enregistrée.", true);
+    if (SUM) { SUM.weight = Object.assign({}, SUM.weight, { kg: v, d: d }); SUM.todos = (SUM.todos || []).filter(function (t) { return !/^pes[ée]e/i.test(String(t)); }); set("perflab-summary", JSON.stringify(SUM)); }
+    $("fW").hidden = true; renderStats(); renderTodo(); weighMsg((i >= 0 ? "Pesée du jour corrigée : " : "Pesée enregistrée : ") + fr(v, 1) + " kg. Elle partira à la prochaine ouverture de Suivi.");
   }
 
   /* « Mes fonctions » (réglé dans Suivi › Données et aide, ou Live › Réglages) : les modules éteints disparaissent de l'accueil */
@@ -278,6 +301,8 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     $("dt").textContent = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
     renderNow(); renderStats(); renderTodo();
   }
+
+  $("fW").onsubmit = weighSave; $("wM").onclick = function () { weighStep(-0.1); }; $("wP").onclick = function () { weighStep(0.1); };
 
   // ---- Réglages ----
   function renderSettings() {
