@@ -952,6 +952,9 @@ button,.icon-button,select,summary{min-height:36px}
 .velo-types{list-style:none;margin:8px 0;padding:0}.velo-types li{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.28))}.velo-types li>div{display:flex;flex-direction:column;gap:3px;min-width:0}.velo-types .note{margin:0}.velo-types .vt-r{text-align:right;flex:none}.velo-types .vt-r>b{font-size:20px}.velo-types .vt-r>span{font-size:13px}
 .velo-pick{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.velo-pick [aria-pressed=true]{outline:2px solid var(--a);font-weight:700}#veloType,#veloEff{padding-top:50px}
 
+.echo-prof{margin:12px 0}.ep-b{position:relative;display:flex;align-items:flex-end;gap:1px;height:92px;border-bottom:1px solid currentColor}.ep-b span{min-width:1px;border-radius:3px 3px 0 0}.ep-b i{position:absolute;left:0;right:0;border-top:1px dashed currentColor;opacity:.75}.ep-b em{position:absolute;left:0;bottom:2px;font-size:12px;font-style:normal;padding:0 4px;text-shadow:0 0 4px rgba(0,0,0,.45)}.ep-x{display:flex;justify-content:space-between;font-size:12px;opacity:.8;margin-top:3px}.ep-l,.vc-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:6px}.ep-l b,.vc-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.vc-t{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}.vc-t div{display:flex;flex-direction:column;gap:2px}.vc-t b{font-size:22px}.vc-t span{font-size:13px}.vc-t small{font-size:12px;opacity:.75}#veloCurve{padding-top:50px}
+
 /* V5.30.1 : les trois sous-onglets de musculation tiennent sur une ligne, sans défilement */
 #strengthTabs{overflow:visible;gap:6px}
 #strengthTabs button{flex:1 1 0;min-width:0;padding:8px 6px;white-space:nowrap;font-size:14px}
@@ -1367,7 +1370,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.22";
+var APP_VERSION = "6.23";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1942,7 +1945,7 @@ var Viz = (function () {
   var NOLAYOUT = null;
   function wide(el) {
     if (/\b[ge]-run\b/.test(document.body.className)) return false; // séance en cours : les courbes se redessinent sans arrêt, le bouton clignoterait
-    if (el.closest(".fs-ov, .g-hrspark, .mk, .gauge, .gauge-row, button, summary, a, .leaflet-container") || el.getAttribute("data-nofs") !== null) return false;
+    if (el.closest(".fs-ov, .arc, .g-hrspark, .mk, .gauge, .gauge-row, button, summary, a, .leaflet-container") || el.getAttribute("data-nofs") !== null) return false;
     if (NOLAYOUT === null) NOLAYOUT = document.body.getBoundingClientRect().width === 0;
     var r = el.getBoundingClientRect(), w = r.width, h = r.height;
     if (NOLAYOUT && !w) { var vb = (el.getAttribute("viewBox") || "").split(/[ ,]+/); w = +vb[2] || 0; h = +vb[3] || 0; }
@@ -2277,7 +2280,7 @@ function blocLabel(wk) { return !wk || wk.over ? "" : "Bloc " + wk.n + " · sema
 
 /* ===== Echo Bike : mesures, séances, bloc et cibles, communs à Live (séance) et Suivi (analyse, planning) =====
    Une seule puissance de référence (« suivi-velo-ref »), un seul avancement de bloc (déduit de l'historique), les mêmes calculs partout. */
-var ECHO_KINDS = "warm|work|rest|steady|cool|test|tour|pal|mixte|jambes";
+var ECHO_KINDS = "warm|work|rest|steady|cool|test|tour|pal|mixte|jambes|kb|trans";
 var ECHO_RE = new RegExp("^echo_(" + ECHO_KINDS + ")(?:_(\\d+))?$");
 function echoMean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
 function echoMed(a) { if (!a.length) return 0; var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
@@ -2288,7 +2291,7 @@ function echoGrid(t, p, end) { var g = [], j = 0, last = 0; for (var s = 0; s <=
 /* Retard entre le signal et la puissance affichée (réaction, inertie du volant, lissage de la console) : le décalage de 0 à 10 s qui sépare le mieux les efforts des récupérations.
    ph : [{k, t, to}]. 0 s'il n'y a pas au moins deux efforts suivis d'une récupération, ou si le décalage n'apporte rien de net. */
 function echoLag(t, p, ph, end) {
-  var W = []; ph.forEach(function (x, i) { var r = ph[i + 1]; if (x.k === "work" && r && (r.k === "rest" || r.k === "cool") && x.to - x.t >= 8) W.push([x.t, Math.min(60, x.to - x.t), x.to, Math.min(60, r.to - r.t)]); }); if (W.length < 2) return 0;
+  var W = []; ph.forEach(function (x, i) { var r = ph[i + 1]; if (x.k === "work" && r && (r.k === "rest" || r.k === "cool" || r.k === "trans") && x.to - x.t >= 8) W.push([x.t, Math.min(60, x.to - x.t), x.to, Math.min(60, r.to - r.t)]); }); if (W.length < 2) return 0;
   var g = echoGrid(t, p, end), avg = function (a, n) { var s = 0, c = 0; for (var i = Math.round(a); i < a + n && i < g.length; i++) { s += g[i]; c++; } return c ? s / c : 0; }, best = 0, c0 = 0, cb = -1e9;
   for (var L = 0; L <= 10; L++) { var c = 0; W.forEach(function (w) { c += avg(w[0] + L, w[1]) - avg(w[2] + L, w[3]); }); c /= W.length; if (!L) c0 = c; if (c > cb + 0.5) { cb = c; best = L; } }
   return best < 2 || cb - c0 < Math.max(5, 0.03 * Math.abs(cb)) ? 0 : best;
@@ -2316,11 +2319,11 @@ function echoDec(w) { var a = w.filter(function (x) { return x > 0; }); if (a.le
 /* Nature d'une séance d'après ses phases (marche aussi pour les anciennes) */
 function echoType(ph) {
   var w = ph.filter(function (x) { return x.k === "work"; }), d = echoMed(w.map(function (x) { return x.d; })), rs = []; ph.forEach(function (x, i) { if (x.k === "rest" && ph[i + 1] && ph[i + 1].k === "work") rs.push(x.d); }); var r = echoMed(rs), sum = function (k) { return ph.reduce(function (s, x) { return s + (x.k === k ? x.d : 0); }, 0); };
-  if (sum("test") >= 300) return "test"; if (ph.filter(function (x) { return x.k === "pal"; }).length >= 3) return "paliers";
+  if (ph.some(function (x) { return x.k === "kb"; })) return "kb"; if (sum("test") >= 300) return "test"; if (ph.filter(function (x) { return x.k === "pal"; }).length >= 3) return "paliers";
   if (w.length >= 2) return d <= 30 && r >= 90 ? "rehit" : d <= 30 && r <= 15 ? "tabata" : d <= 20 ? "sprints" : d <= 45 ? "t3030" : d <= 75 ? "m1" : d <= 150 ? "m2" : d <= 210 ? "m3" : "m4";
   return sum("steady") >= 600 ? "endu" : "libre";
 }
-var ECHO_TYPES = { endu: "Endurance", m1: "Intervalles 1 min", m2: "Intervalles 2 min", m3: "Intervalles 3 min", m4: "Intervalles 4 min", rehit: "REHIT", tabata: "Tabata", sprints: "Sprints", t3030: "30/30", test: "Test 20 min", paliers: "Test par paliers", libre: "Libre" };
+var ECHO_TYPES = { endu: "Endurance", m1: "Intervalles 1 min", m2: "Intervalles 2 min", m3: "Intervalles 3 min", m4: "Intervalles 4 min", rehit: "REHIT", tabata: "Tabata", sprints: "Sprints", t3030: "30/30", kb: "Vélo + kettlebell", test: "Test 20 min", paliers: "Test par paliers", libre: "Libre" };
 var ECHO_ALLOUT = { rehit: 1, tabata: 1, sprints: 1 };
 
 /* ---- Puissance de référence : une seule valeur pour Live, Suivi et l'accueil ---- */
@@ -2366,15 +2369,21 @@ var ECHO_PROGS = {
   tabata6: ["Tabata court 6 × 20 s / 10 s", "Six efforts de 20 s très durs, 10 s de récupération."],
   tabata4: ["Tabata léger 4 × 20 s / 10 s", "Quatre efforts de 20 s seulement."],
   sprints: ["Sprints 10 × 15 s / 45 s", "Dix sprints de 15 s à fond, 45 s faciles. Échauffement 5 min, retour 3 min."],
+  mix1: ["Vélo + kettlebell, 22 min", "Six tours : 1 min de vélo soutenu, puis 40 s de kettlebell, avec 20 s pour descendre et 20 s pour remonter. Pose la kettlebell à côté du vélo, du côté où tu descends."],
+  mix2: ["Endurance + kettlebell, 28 min", "Quatre tours : 3 min de vélo à allure tenable, puis 1 min de kettlebell. Moins intense, pour varier une séance d’endurance."],
   bras: ["Essai bras / jambes (6 min)", "Pour apprendre au capteur à reconnaître le travail des bras. Garde la même cadence : deux fois 1 min 15 avec les bras, deux fois 1 min 15 jambes seules, mains posées sur les cuisses, loin des manches qui bougent."],
   paliers: ["Test par paliers (environ 12 min)", "Échauffement, puis 20 W de plus chaque minute. Arrête avec « Terminer » quand tu ne tiens plus la cible. Donne une estimation de ta référence."],
   test20: ["Test 20 min (référence mesurée)", "10 min d’échauffement, puis 20 min aussi régulières et fortes que possible. La moyenne devient ta référence."],
   perso: ["Séance personnalisée", "Choisis le nombre d’efforts, leur durée, la récupération et l’intensité."],
   libre: ["Libre (chrono)", "Pas de phases : chrono, tours manuels et courbe de puissance."]
 };
-var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
-var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", z2: "endu", z2l: "endu" };
+var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Vélo et kettlebell", ["mix1", "mix2"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
+var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", mix1: "kb", mix2: "kb", z2: "endu", z2l: "endu" };
 function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
+/* Exercices des séances mixtes : choisis par toi, sinon quatre gestes sans rien au-dessus de la tête */
+var ECHO_KB = ["Swing à deux mains", "Goblet squat", "Rowing kettlebell, change de bras à mi-temps", "Soulevé de terre"];
+function echoKb(txt) { var c = txt === undefined ? echoCfgGet().kb : txt, a = (Array.isArray(c) ? c : String(c || "").split(/[;\n]/)).map(function (x) { return String(x).trim().slice(0, 50); }).filter(Boolean).slice(0, 8); return a.length ? a : ECHO_KB.slice(); }
+function echoMix(P, n, bike, lo, hi, kb, tr) { var E = echoKb(); for (var i = 1; i <= n; i++) { var ex = E[(i - 1) % E.length]; P.push({ kind: "work", d: bike, lo: lo, hi: hi, rep: i, n: n }); P.push({ kind: "trans", d: tr, lo: 0, hi: null, free: true, rep: 0, n: 0, ex: "Descends : " + ex }); P.push({ kind: "kb", d: kb, lo: 0, hi: null, free: true, rep: i, n: n, ex: ex }); P.push({ kind: "trans", d: tr, lo: 0, hi: null, free: true, rep: 0, n: 0, ex: "Remonte sur le vélo" }); } }
 function echoBuild(id, ref) {
   var P = [], add = function (kind, d, lo, hi, rep, n) { P.push({ kind: kind, d: d, lo: lo, hi: hi, rep: rep || 0, n: n || 0 }); }, rep = function (n, wd, wlo, whi, rd, rlo, rhi) { for (var i = 1; i <= n; i++) { add("work", wd, wlo, whi, i, n); if (i < n || rd <= 60) add("rest", rd, rlo, rhi, i, n); } };
   ref = ref || echoRefGet();
@@ -2390,6 +2399,8 @@ function echoBuild(id, ref) {
   else if (id === "tabata" || id === "tabata6" || id === "tabata4") { add("warm", 180, 0.5, 0.65); rep(id === "tabata" ? 8 : id === "tabata6" ? 6 : 4, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "sprints") { add("warm", 300, 0.5, 0.65); rep(10, 15, 1.5, null, 45, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "test20") { add("warm", 600, 0.5, 0.7); P.push({ kind: "test", d: 1200, lo: 0, hi: null, rep: 0, n: 0, free: true }); add("cool", 300, 0.35, 0.5); }
+  else if (id === "mix1") { add("warm", 300, 0.5, 0.65); echoMix(P, 6, 60, 1, 1.15, 40, 20); add("cool", 180, 0.35, 0.5); }
+  else if (id === "mix2") { add("warm", 300, 0.5, 0.65); echoMix(P, 4, 180, 0.75, 0.9, 60, 20); add("cool", 240, 0.35, 0.5); }
   else if (id === "bras") { add("warm", 45, 0.4, 0.6); for (var b = 1; b <= 2; b++) { P.push({ kind: "mixte", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); P.push({ kind: "jambes", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); } add("cool", 15, 0.3, 0.5); }
   else if (id === "paliers") { add("warm", 180, 0.4, 0.55); for (var i = 0; i < 18; i++) { var w = Math.round((0.55 * ref + 20 * i) / 5) * 5; P.push({ kind: "pal", d: 60, lo: w / ref, hi: (w + 15) / ref, rep: i + 1, n: 18 }); } }
   else if (id === "perso") { var c = echoPerso(); add("warm", 300, 0.5, 0.65); rep(c.n, c.work, c.pct / 100, c.work <= 30 && c.pct >= 125 ? null : c.pct / 100 + 0.1, c.rest, 0.3, 0.55); add("cool", 180, 0.35, 0.5); }
@@ -2421,6 +2432,23 @@ function echoReco(c) {
 function echoKcal(joules, durS, pedS, kg) {
   if (!(joules > 0) || !(durS > 0) || !(kg >= 35 && kg <= 250)) return null;
   return Math.round((10.8 * joules / 60 + 3.5 * kg * Math.min(pedS, durS) / 60 + 3.5 * kg * durS / 60) * 0.0049);
+}
+
+/* Aperçu d'une séance en barres : largeur = durée, hauteur = puissance visée, trait = ta référence */
+var ECHO_COL = { warm: "#64748b", work: "#ef4444", rest: "#38bdf8", steady: "#84cc16", cool: "#64748b", test: "#f59e0b", pal: "#f59e0b", mixte: "#a78bfa", jambes: "#2dd4bf", kb: "#c084fc", trans: "#475569" };
+var ECHO_NOM = { warm: "échauffement", work: "effort", rest: "récupération", steady: "endurance", cool: "retour au calme", test: "test", pal: "palier", mixte: "bras et jambes", jambes: "jambes seules", kb: "kettlebell", trans: "transition" };
+function echoBars(P, ref, goal) {
+  if (!P.length) return ""; var tot = 0, seen = [], top = function (x) { var g = x.kind === "work" && goal ? goal : null, lo = g ? g.lo : x.lo * ref, hi = g ? g.hi : x.hi === null ? null : x.hi * ref; return x.kind === "kb" ? ref * 0.9 : x.kind === "trans" ? ref * 0.18 : x.kind === "test" ? ref : hi === null ? lo * 1.12 : (lo + hi) / 2; };
+  P.forEach(function (x) { tot += x.d; if (seen.indexOf(x.kind) < 0) seen.push(x.kind); }); var mx = Math.max.apply(null, P.map(top).concat([ref])) * 1.08, c = function (s) { return Math.floor(s / 60) + (s % 60 ? ":" + ("0" + s % 60).slice(-2) : " min"); };
+  var b = P.map(function (x) { return '<span style="flex:' + x.d + " 1 0;height:" + Math.max(5, Math.round(100 * top(x) / mx)) + "%;background:" + ECHO_COL[x.kind] + '" title="' + ECHO_NOM[x.kind] + " " + c(x.d) + '"></span>'; }).join("");
+  return '<div class="echo-prof" role="img" aria-label="Aperçu de la séance, ' + c(tot) + " : " + P.length + ' phases"><div class="ep-b">' + b + '<i style="bottom:' + Math.round(100 * ref / mx) + '%"><em>réf. ' + ref + ' W</em></i></div><div class="ep-x"><span>0</span><span>' + c(Math.round(tot / 2)) + "</span><span>" + c(tot) + '</span></div><div class="ep-l">' + seen.filter(function (k) { return k !== "trans" && k !== "cool"; }).map(function (k) { return '<span><b style="background:' + ECHO_COL[k] + '"></b>' + (k === "warm" ? "échauffement, retour au calme" : ECHO_NOM[k]) + "</span>"; }).join("") + "</div></div>";
+}
+
+/* Courbe de puissance : meilleure moyenne tenue sur chaque durée, d'après les courbes à 5 s des séances. De 10 s à 45 min : plus court, la console lisse trop. */
+var ECHO_CURVE = [10, 20, 30, 60, 120, 180, 300, 600, 1200, 1800, 2700];
+function echoCurve(list) { // [{series, date, b10}] -> [[durée, W, date]]
+  return ECHO_CURVE.map(function (d) {
+    var n = d / 5, m = 0, at = ""; list.forEach(function (v) { var s = v.series || [], run = 0, x = d === 10 && v.b10 ? v.b10 : 0; for (var i = 0; i < s.length; i++) { run += s[i] || 0; if (i >= n) run -= s[i - n] || 0; if (i >= n - 1) x = Math.max(x, run / n); } if (x > m + 0.49) { m = x; at = v.date; } }); return [d, Math.round(m), at]; }).filter(function (r) { return r[1] > 0; });
 }
 
 /* ===== Cartes : fond Plan IGN (Géoplateforme, libre et sans clé) + tracé coloré + profil d'altitude =====
@@ -3497,7 +3525,7 @@ cards.push(todayCard("↧","Allègement",dls.level,dlr.length?dlr.join(" ; ")+".
 var bk=null;try{bk=sget("suivi-last-backup")}catch (e) { quiet(e); }var bms=bk?Date.now()-new Date(bk).getTime():null,bh=bms==null?null:Math.floor(bms/36e5),bold=bms==null||bms/864e5>7,as=typeof App.autoBackupState==="function"?App.autoBackupState():null;
 if(!(as&&as.folder)&&(bms==null||bms/864e5>=3))cards.push(todayCard("⬇","Sauvegarde",bh==null?"Jamais":(bh<1?"À l’instant":bh<24?"Il y a "+bh+" h":"Il y a "+Math.floor(bh/24)+" j"),(bold?"<b>À refaire.</b> ":"")+(as&&as.folder?"Copie automatique dans le dossier « "+esc(as.folder)+" ».":"Fichier téléchargé à la demande."),'<button type="button" class="mini-button" data-bk-now="1">Sauvegarder maintenant</button>',bold?"act":"warn"));
 var dl=[];try{dl=typeof App.todayDials==="function"?App.todayDials():[]}catch(e){quiet(e)}dl=dl.filter(Modules.cardOk);cards=cards.filter(Modules.cardOk);
-var ECHO=en?'<div class="next-col"><div class="ov-value">'+esc(en.title)+'</div><div class="ov-sub">'+en.tag+'</div><ul class="today-list">'+en.items.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ul><span class="ov-link muted">À lancer depuis Live, onglet Echo Bike</span></div>':"";
+var ECHO=en?'<div class="next-col"><div class="ov-value">'+esc(en.title)+'</div><div class="ov-sub">'+en.tag+"</div>"+(en.prof||"")+'<ul class="today-list">'+en.items.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ul><span class="ov-link muted">À lancer depuis Live, Activités puis Echo Bike</span></div>':"";
 var head=dl.length?'<div class="overview-card tone-wide"><div class="ov-head"><span>Compteurs</span><span class="ov-icon" aria-hidden="true">◔</span></div><div class="gauge-row today n'+dl.length+'">'+dl.join("")+"</div></div>":"";
 var big=cards.filter(function(c){return c.indexOf("tone-wide")>=0}),sm=cards.filter(function(c){return c.indexOf("tone-wide")<0}),n=sm.length,cols=n<=5?Math.max(1,n):Math.ceil(n/Math.ceil(n/4));
 var coach='';try{if(Modules.on("muscu")||Modules.on("corps"))coach=coachCardHtml()}catch(e){quiet(e)}
@@ -4477,7 +4505,7 @@ refreshAll();
   App.veloGarmin=function(v){var id=pairs().v[v.id];return id?G.filter(function(g){return g.id===id})[0]||null:null};
   function kgAt(d){var w=null;series(W,"w").forEach(function(p){if(p[0]<=d||w===null)w=p[1]});return w||PROFILE.startWeight||null}
   /* Calories estimées avec la puissance et le poids du moment ; à défaut, celles de la console */
-  App.veloKcal=function(v){var s=v.series||[],j=0,ped=0;s.forEach(function(w){j+=w*5;if(w>10)ped+=5});return echoKcal(j,v.dur,ped,kgAt(v.date))||v.kcal||0};
+  App.veloKcal=function(v){var s=v.series||[],j=0,ped=0;s.forEach(function(w){j+=w*5;if(w>10)ped+=5});var k=echoKcal(j,v.dur,ped,kgAt(v.date)),kb=v.phases.reduce(function(a,p){return a+(p.k==="kb"?p.d:0)},0);/* kettlebell : 8 MET, dont 1 de repos déjà compté */return k?Math.round(k+7*3.5*kgAt(v.date)/200*kb/60):v.kcal||0};
   App.veloKcalText=function(v){var g=App.veloGarmin(v),k=App.veloKcal(v);return"≈ "+k+" kcal (console "+v.kcal+(g&&g.cal?", montre "+Math.round(g.cal):"")+")"};
   /* Lignes d'activité pour le tableau, les totaux et le graphique « Temps cardio par semaine » (même catégorie que les anciennes séances d'assault bike) */
   App.veloRows=function(){return load().filter(function(v){return !dupOf(v)}).map(function(v){var d=new Date(v.startMs);
@@ -4492,7 +4520,7 @@ refreshAll();
   function chart(v){var W=600,H=120,n=v.series.length,mx=Math.max(100,Math.max.apply(null,v.series))*1.1,X=function(i){return i/Math.max(1,n-1)*W},Y=function(x){return H-x/mx*H};
     var d=v.series.map(function(x,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(x).toFixed(1)}).join(""),ln=(v.markers||[]).map(function(i){return'<line x1="'+X(i).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y1="0" y2="'+H+'" stroke="currentColor" opacity=".25" stroke-dasharray="3 3"/>'}).join("");
     return'<svg viewBox="0 0 '+W+" "+H+'" preserveAspectRatio="none" style="width:100%;height:120px;display:block" role="img" aria-label="Puissance">'+ln+'<path d="'+d+'" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round"/></svg>'}
-  var KN={warm:"Échauffement",work:"Effort",rest:"Récupération",steady:"Endurance",cool:"Retour au calme",test:"Test 20 min",tour:"Tour",pal:"Palier",mixte:"Bras et jambes",jambes:"Jambes seules"};
+  var KN={warm:"Échauffement",work:"Effort",rest:"Récupération",steady:"Endurance",cool:"Retour au calme",test:"Test 20 min",tour:"Tour",pal:"Palier",mixte:"Bras et jambes",jambes:"Jambes seules",kb:"Kettlebell",trans:"Transition"};
   function clk(s){return Math.floor(s/60)+":"+("0"+Math.round(s%60)).slice(-2)}
   /* Records, progression, efficacité aérobie, plan de la semaine */
   function bestSeries(v,sec){var n=Math.round(sec/5),a=v.series||[];if(a.length<n)return 0;var run=0,m=0;for(var i=0;i<a.length;i++){run+=a[i];if(i>=n)run-=a[i-n];if(i>=n-1&&run/n>m)m=run/n}return Math.round(m)}
@@ -4513,21 +4541,22 @@ refreshAll();
   App.veloNeed=function(ws){var p=weekPlan(ws);return{inter:!p.inter,endu:!p.endu}};
   /* Première séance de vélo prévue cette semaine par le planning : la carte doit dire la même chose que lui */
   function planned(ws){try{if(!Modules.on("muscu"))return null;var x=planWeek(weekContext(coachDecide(coachContext()))).filter(function(q){return q.kind==="echo"&&q.echo&&blocMonday(q.d)===ws})[0];return x?x.echo:null}catch(e){quiet(e);return null}}
-  App.veloNext=function(){var L=load(),r=ref(),ws=weekStartIso(localDate()),p=weekPlan(ws),last=L.length?L[L.length-1]:null,H=echoHist(),R=echoReco({hist:H}),pl=planned(ws),rpm=function(a,b){return echoRpm(a)+(b?"–"+echoRpm(b):"")+" tr/min"},items=[],title,tag=App.veloWeekText(ws);
+  App.veloNext=function(){var L=load(),r=ref(),ws=weekStartIso(localDate()),p=weekPlan(ws),last=L.length?L[L.length-1]:null,H=echoHist(),R=echoReco({hist:H}),pl=planned(ws),rpm=function(a,b){return echoRpm(a)+(b?"–"+echoRpm(b):"")+" tr/min"},items=[],prof="",title,tag=App.veloWeekText(ws);
     if(pl&&pl!=="z2"&&pl!==R.id)R={id:pl,why:"comme dans ta semaine"};
     var kind=p.endu&&p.inter?"done":pl?(pl==="z2"?"endu":"inter"):R.id==="z2"?"endu":p.endu?"inter":p.inter?"endu":last&&isInter(last)?"endu":"inter";
-    if(kind==="endu"){title="Endurance 30 à 45 min";if(R.id==="z2")items.push("Récupération incomplète aujourd’hui : rien de plus dur");
+    if(kind==="endu"){title="Endurance 30 à 45 min";prof=echoBars(echoBuild("z2"),r);if(R.id==="z2")items.push("Récupération incomplète aujourd’hui : rien de plus dur");
       items.push("30 min : 20 min à <b>"+rpm(.65*r,.8*r)+"</b> ("+Math.round(.65*r)+"–"+Math.round(.8*r)+" W)");items.push("45 min à la place de la marche : 35 min à <b>"+rpm(.6*r,.75*r)+"</b>");items.push("Tu dois pouvoir parler ; FC en zone 2")}
-    else if(kind==="inter"){var g=echoGoal(R.id,H);title=ECHO_PROGS[R.id][0];tag=R.why+" · "+tag;
+    else if(kind==="inter"){var g=echoGoal(R.id,H);title=ECHO_PROGS[R.id][0];tag=R.why+" · "+tag;prof=echoBars(echoBuild(R.id),r,g);
       items.push("Efforts à <b>"+(g.hi?rpm(g.lo,g.hi):"≥ "+rpm(g.lo))+"</b> ("+(g.hi?g.lo+"–"+g.hi:"≥ "+g.lo)+" W)");items.push(esc(g.why.charAt(0).toUpperCase()+g.why.slice(1)));items.push("À au moins quelques heures de la musculation, pas juste avant")}
     else{title="Plan de la semaine fait";items.push("Rien de plus à ajouter côté vélo");items.push("Prochaine séance d’intervalles : "+esc(ECHO_PROGS[ECHO_BLOCK[echoStep(H)]][0]))}
     items.push("Référence : "+r+" W"+(echoRefKnown()?"":" (par défaut : fais un test, par paliers ou de 20 min)"));
-    return{title:title,tag:tag,items:items}};
+    return{title:title,tag:tag,items:items,prof:prof}};
   App.veloKcalDay=function(d){return load().filter(function(v){return v.date===d&&!dupOf(v)}).reduce(function(a,v){return a+App.veloKcal(v)},0)};
   App.veloAll=function(){return load().filter(function(v){return !dupOf(v)})};
   App.veloHas=function(d){if(!CACHE){CACHE={};load().forEach(function(v){CACHE[v.date]=1})}return!!CACHE[d]};
   function extras(L){
-    var h='<h4>Records de puissance</h4><div class="figs" style="display:flex;gap:6px 18px;flex-wrap:wrap;margin:6px 0">'+App.veloRecords().map(function(r){return'<div><b>'+(r.w==null?"--":r.w)+'</b> W · '+r.l+(r.date?' <span class="note">('+ds(r.date)+")</span>":"")+"</div>"}).join("")+"</div>";
+    var C=echoCurve(L),h='<h4>Courbe de puissance</h4><p class="note">La meilleure puissance que tu as tenue sur chaque durée. Elle ne montre que ce que tu as tenté : une durée jamais faite à fond reste basse.</p><div id="veloCurve"></div><div class="vc-leg"><span><i style="background:#f59e0b"></i>toutes tes séances</span><span><i style="background:#38bdf8"></i>30 derniers jours</span></div>'+
+      '<div class="vc-t">'+C.filter(function(r){return[10,60,300,1200].indexOf(r[0])>=0}).map(function(r){return"<div><b>"+r[1]+" W</b><span>"+durTxt(r[0])+" · "+echoRpm(r[1])+" tr/min</span><small>"+ds(r[2])+"</small></div>"}).join("")+"</div>";
     /* Par type : un Tabata ne se compare pas à un 4 × 4 min */
     var by={};L.forEach(function(v){var t=typeOf(v);if(t==="libre"||t==="test"||t==="paliers")return;(by[t]=by[t]||[]).push(v)});var K=Object.keys(ECHO_TYPES).filter(function(t){return by[t]});
     h+='<h4>Progression par type de séance</h4>';
@@ -4543,6 +4572,16 @@ refreshAll();
     else h+='<p class="note">Efficacité : elle se calcule sur les séances d’endurance avec une FC crédible. '+(ep.length?"Une séance pour l’instant ("+ep[0].y.toString().replace(".",",")+" W/bpm).":"Aucune séance exploitable pour l’instant.")+"</p>";
     if(dr)h+='<p class="note">Dernière dérive de la FC ('+ds(dr.date)+') : <b>'+driftTxt(dr.drift)+'</b>.</p>';
     return h}
+  function durTxt(s){return s<60?s+" s":s/60+" min"}
+  /* Axe des durées en logarithme ; deux courbes et la référence */
+  function curveSvg(W,L){
+    var A=echoCurve(L),lim=isoOf(new Date(Date.now()-30*864e5)),B=echoCurve(L.filter(function(v){return v.date>=lim}));if(A.length<2)return'<p class="note">Il faut au moins une séance de quelques minutes.</p>';
+    var H=210,l=46,r=14,t=12,b=26,r0=ref(),x0=Math.log(10),x1=Math.log(A[A.length-1][0]),top=Math.ceil(Math.max(r0,A[0][1])*1.08/50)*50,X=function(d){return l+(Math.log(d)-x0)/(x1-x0)*(W-l-r)},Y=function(w){return H-b-w/top*(H-t-b)},h='<svg class="vz" viewBox="0 0 '+W+" "+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="Courbe de puissance, de 10 s à '+durTxt(A[A.length-1][0])+'">',st=top>300?100:50,last=-99;
+    for(var w=0;w<=top;w+=st)h+='<line class="vz-g" x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(w).toFixed(1)+'" y2="'+Y(w).toFixed(1)+'"/><text class="vz-mute" x="'+(l-6)+'" y="'+(Y(w)+4).toFixed(1)+'" text-anchor="end">'+w+" W</text>";
+    A.forEach(function(p){var x=X(p[0]);if([10,30,60,300,1200,2700].indexOf(p[0])<0||x-last<46)return;last=x;h+='<text class="vz-mute" x="'+Math.min(W-20,x).toFixed(1)+'" y="'+(H-7)+'" text-anchor="middle">'+durTxt(p[0])+"</text>"});
+    h+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(r0).toFixed(1)+'" y2="'+Y(r0).toFixed(1)+'" stroke="currentColor" stroke-opacity=".55" stroke-dasharray="5 4"/><text class="vz-mute" x="'+(W-r)+'" y="'+(Y(r0)-5).toFixed(1)+'" text-anchor="end">référence '+r0+" W</text>";
+    [[A,"#f59e0b","toutes les séances"],[B,"#38bdf8","30 jours"]].forEach(function(s,i){if(!s[0].length)return;var d=s[0].map(function(p,j){return(j?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)}).join("");if(!i)h+='<path d="'+d+"L"+X(s[0][s[0].length-1][0]).toFixed(1)+" "+Y(0)+"L"+X(10)+" "+Y(0)+'Z" fill="'+s[1]+'" opacity=".13"/>';h+='<path d="'+d+'" fill="none" stroke="'+s[1]+'" stroke-width="'+(i?2:3)+'" stroke-linejoin="round"/>'+s[0].map(function(p){return'<circle cx="'+X(p[0]).toFixed(1)+'" cy="'+Y(p[1]).toFixed(1)+'" r="3" fill="'+s[1]+'"><title>'+durTxt(p[0])+" : "+p[1]+" W, le "+ds(p[2])+" ("+s[2]+")</title></circle>"}).join("")});
+    return h+"</svg>"}
   var VT="";
   function typeOf(v){return echoType(v.phases||[])}
   function pow(v){var w=v.phases.filter(function(p){return p.k==="work"});return w.length>=2?Math.round(mean(w.map(function(p){return p.w}))):v.steadyW||0}
@@ -4550,7 +4589,7 @@ refreshAll();
   function driftTxt(d){return(d>0?"+":"")+String(d).replace(".",",")+" % · "+(d<=5?"stable : ton allure était bien choisie":d<=10?"légère dérive : un peu trop fort, fatigue ou chaleur":"forte dérive : baisse la puissance la prochaine fois")}
   /* Minutes à 85 % de la FC max et plus */
   function hiMin(v){if(!v.hrs||suspect(v))return null;var m=0.85*hrBounds().max;return Math.round(v.hrs.filter(function(x){return x>=m}).length/6*10)/10}
-  function curves(L){var h1=document.getElementById("veloType"),h2=document.getElementById("veloEff"),X=Viz.dayX;
+  function curves(L){var hc=document.getElementById("veloCurve");if(hc)Viz.mount(hc,function(W){return curveSvg(W,L)});var h1=document.getElementById("veloType"),h2=document.getElementById("veloEff"),X=Viz.dayX;
     var one=function(host,pts,col,yf,lab){if(host)Viz.mount(host,function(W){return Viz.lines(W,{h:150,left:52,time:true,series:[{name:lab,color:col,pts:pts,dots:true}],yfmt:yf,vfmt:yf,label:lab})})};
     if(h1)one(h1,L.filter(function(v){return typeOf(v)===VT}).map(function(v){return[X(v.date),pow(v)]}),"#ef4444",function(y){return Math.round(y)+" W"},"Puissance moyenne, "+ECHO_TYPES[VT]);
     if(h2)one(h2,L.filter(effOf).map(function(v){return[X(v.date),effOf(v)]}),"#84cc16",function(y){return y.toFixed(2).replace(".",",")},"Efficacité en W/bpm")}
@@ -5364,7 +5403,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.22" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.23" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
