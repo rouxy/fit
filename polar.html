@@ -905,6 +905,7 @@ body.g-light #gBody img, body.g-light #gBody svg { filter: invert(1) hue-rotate(
 #echoLive.paused .echo-main,#echoLive.paused #echoDials{opacity:.4}
 @media (max-width:760px){body.e-run #echoPhase{margin-right:50px}}
 .echo-side{min-height:60px}
+#arcOv{position:fixed;inset:0;z-index:9999;background:#15121f}body.arc-on{overflow:hidden}
 
 /* ===== V5.30 : cibles tactiles et lisibilité ===== */
 body { font-size: 15px; }
@@ -1368,6 +1369,8 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <div class="actions echo-cfg" id="echoPersoBox" hidden><label class="field">Efforts <input id="echoPn" type="number" min="1" max="30" inputmode="numeric"></label><label class="field">Effort (s) <input id="echoPw" type="number" min="10" max="900" step="5" inputmode="numeric"></label><label class="field">Récupération (s) <input id="echoPr" type="number" min="5" max="600" step="5" inputmode="numeric"></label><label class="field">Intensité (% de la référence) <input id="echoPp" type="number" min="50" max="250" step="5" inputmode="numeric"></label></div>
       <p id="echoDesc" class="echo-cfg"></p><p class="muted echo-cfg" id="echoPlan"></p>
       <p class="muted echo-cfg">Référence = la puissance moyenne que tu tiendrais environ 20 min, la même que dans Suivi. Les cibles d’effort partent de ta dernière séance du même type, sinon d’un pourcentage de cette référence. Garde les mains sous la hauteur des épaules.</p>
+      <div class="actions echo-cfg"><label class="field">Mode arcade <select id="echoGame"><option value="">Sans jeu</option><option value="dirigeable">Dirigeable</option><option value="forge">Forge (intervalles)</option></select></label><button type="button" class="btn-outline" id="echoGameTry">Essayer sans vélo</button></div>
+      <p class="muted" id="echoGameTxt"></p>
       <div class="actions echo-cfg"><label class="field"><input type="checkbox" id="echoMus"> Musique générée selon la phase</label><label class="field">Style <select id="echoMusStyle"><option value="electro">Électro</option><option value="trap">Rap / trap</option></select></label><label class="field">Volume <input type="range" id="echoVol" min="10" max="100"></label><label class="field"><input type="checkbox" id="echoMusCad"> Tempo calé sur la cadence (endurance)</label><button class="btn-sm btn-outline" id="echoMusTest">Écouter un aperçu</button></div>
       <div class="actions" id="echoActs"><button class="btn-main" id="echoGo">▶ Démarrer</button><button class="btn-outline" id="echoLap" hidden>Tour</button></div>
       <div class="notice info" id="echoNoBike"><span>Vélo non connecté : utilise « Connecter le vélo » en haut de la page, puis reviens ici. Le Polar Sense donne la FC.</span></div>
@@ -1631,7 +1634,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.21";
+var APP_VERSION = "6.22";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2686,6 +2689,138 @@ function echoKcal(joules, durS, pedS, kg) {
   if (!(joules > 0) || !(durS > 0) || !(kg >= 35 && kg <= 250)) return null;
   return Math.round((10.8 * joules / 60 + 3.5 * kg * Math.min(pedS, durS) / 60 + 3.5 * kg * durS / 60) * 0.0049);
 }
+
+/* ===== Mode arcade Echo Bike : deux jeux posés sur les programmes existants (mêmes phases, mêmes cibles) =====
+   Règles (arcNew, arcStep, arcEnd) sans affichage, donc testables ; dessin dans ArcView ; arcSim pédale à ta place pour la démo.
+   La console affiche la puissance avec « lag » secondes de retard : chaque phase est donc jugée avec ce décalage. */
+var ARC_GAMES = { dirigeable: "Dirigeable", forge: "Forge" };
+function arcPhases(P, ref, goal) { var t = 0; return P.map(function (x) { var lo = x.kind === "work" && goal ? goal.lo : Math.round(x.lo * ref), hi = x.kind === "work" && goal ? goal.hi : x.hi === null ? null : Math.round(x.hi * ref), o = { kind: x.kind, d: x.d, lo: lo, hi: hi, rep: x.rep || 0, n: x.n || 0, t0: t }; t += x.d; return o; }); }
+function arcTotal(PH) { var l = PH[PH.length - 1]; return l ? l.t0 + l.d : 0; }
+function arcAt(PH, t) { for (var i = PH.length - 1; i > 0; i--) if (t >= PH[i].t0) return i; return 0; }
+function arcTop(p) { return p.hi === null ? Math.max(60, p.lo * 1.35) : p.hi; }
+function arcNew(game, PH, lag) {
+  var G = { game: game, ph: PH, lag: lag || 0, score: 0, mult: 1, streak: 0, best: 0, alt: 0, heat: 0, vent: 0, low: 0, inS: 0, allS: 0, rings: [], got: 0, seen: 0, ev: [], turn: 0, hits: 0, pieces: [], cur: null, glow: 0 }, tot = arcTotal(PH);
+  if (game === "dirigeable") for (var t = 8; t < tot - 6; t += 9) { var p = PH[arcAt(PH, t)]; if (t - p.t0 < 4 || p.t0 + p.d - t < 2) continue; var hi = arcTop(p); G.rings.push({ t: t, w: p.lo + (hi - p.lo) * (0.5 + 0.34 * Math.sin(t / 10)), tol: Math.max(9, (hi - p.lo) * 0.3), s: 0 }); }
+  return G;
+}
+function arcPts(G, n) { G.score += n * G.mult; }
+function arcStep(G, s, dt) { // s : { el, w (console), cad, hr }
+  var i, p, T = s.el - G.lag, w = s.w || 0; G.alt += (w - G.alt) * (1 - Math.exp(-dt / 0.9)); G.ev = [];
+  G.turn += (s.cad || 0) / 60 * dt; var hit = Math.floor(G.turn) > G.hits; if (hit) G.hits = Math.floor(G.turn);
+  if (G.game === "dirigeable") {
+    if (T < 0) return G; p = G.ph[arcAt(G.ph, T)]; var hi = arcTop(p), edge = T - p.t0 < 5 && T > 5, inn = w >= p.lo - 2 && (w <= hi + 2 || p.hi === null); G.allS += dt; if (inn || edge) G.inS += dt;
+    if (G.vent > 0) { G.vent -= dt; if (G.vent <= 0) G.heat = 0.3; }
+    else if (w > hi + 2 && p.hi !== null && !edge) { G.heat = Math.min(1, G.heat + dt / 7); if (G.heat >= 1) { G.vent = 3; G.streak = 0; G.mult = 1; G.ev.push("vent"); } } else G.heat = Math.max(0, G.heat - dt / 6);
+    if (inn) { G.low = 0; G.streak += dt; G.best = Math.max(G.best, G.streak); arcPts(G, 10 * dt); } else if (!edge) { G.low += dt; if (G.low > 2 && G.streak) { G.streak = 0; G.ev.push("lost"); } }
+    var m = Math.min(4, 1 + Math.floor(G.streak / 15)); if (m > G.mult) G.ev.push("mult"); G.mult = m;
+    for (i = 0; i < G.rings.length; i++) { var r = G.rings[i]; if (r.s || r.t > T) continue; G.seen++; if (Math.abs(G.alt - r.w) <= r.tol) { r.s = 1; G.got++; arcPts(G, 50); G.ev.push("ring"); } else r.s = -1; }
+    return G;
+  }
+  // Forge : un effort = une pièce ; l'avancement est le travail fourni, pas le nombre de coups
+  i = arcAt(G.ph, Math.max(0, T)); p = G.ph[i]; var now = G.ph[arcAt(G.ph, s.el)], need = p.kind === "work" ? p.lo : now.kind === "work" ? now.lo : Math.max(60, p.lo);
+  G.glow += ((Math.min(1.25, w / need)) - G.glow) * (1 - Math.exp(-dt / 1.5));
+  if (T >= 0 && p.kind === "work") {
+    if (!G.cur || G.cur.i !== i) { if (G.cur) arcForge(G); G.cur = { i: i, rep: p.rep, e: 0, need: p.lo * p.d, r: 0, peak: 0 }; }
+    G.cur.e += w * dt; G.cur.r = G.cur.e / G.cur.need; G.cur.peak = Math.max(G.cur.peak, s.hr || 0);
+  } else if (G.cur) arcForge(G);
+  var L = G.pieces[G.pieces.length - 1]; if (L && !G.cur && s.hr && L.peak) { var d = Math.max(0, Math.round(L.peak - s.hr)); if (d > L.drop) { G.score += 2 * (d - L.drop); L.drop = d; } }
+  if (hit && (p.kind === "work" || now.kind === "work")) { G.ev.push("hit"); G.score += Math.round(4 * Math.min(1.3, w / need)); }
+  return G;
+}
+function arcForge(G) { // pièce finie : étoiles pour la puissance tenue et la régularité
+  var c = G.cur, b = G.pieces.reduce(function (m, x) { return Math.max(m, x.r); }, c.r), dec = b ? 1 - c.r / b : 0; G.cur = null;
+  c.stars = c.r >= 0.98 && dec <= 0.06 ? 3 : c.r >= 0.88 && dec <= 0.13 ? 2 : c.r >= 0.6 ? 1 : 0; c.drop = 0; c.dec = dec; G.pieces.push(c); G.score += c.stars * 100 + Math.round(100 * Math.min(1.2, c.r)); G.ev.push("piece");
+}
+function arcEnd(G) {
+  if (G.game === "forge") { if (G.cur) arcForge(G); var n = G.pieces.length, st = G.pieces.reduce(function (a, x) { return a + x.stars; }, 0), rs = G.pieces.map(function (x) { return x.r; }), mx = Math.max.apply(null, rs.concat([0.001])), dc = n > 1 ? Math.round(1000 * (1 - rs.reduce(function (a, x) { return a + x; }, 0) / n / mx)) / 10 : null;
+    return { score: Math.round(G.score), stars: n ? Math.round(st / n) : 0, lines: [["Pièces forgées", n], ["Étoiles", st + " sur " + 3 * n], ["Baisse moyenne entre pièces", dc === null ? "—" : String(dc).replace(".", ",") + " %"]] }; }
+  var q = G.allS ? G.inS / G.allS : 0;
+  return { score: Math.round(G.score), stars: q >= 0.85 ? 3 : q >= 0.65 ? 2 : q >= 0.4 ? 1 : 0, lines: [["Temps dans le couloir", Math.round(q * 100) + " %"], ["Anneaux", G.got + " sur " + G.seen], ["Plus longue série", Math.floor(G.best / 60) + ":" + ("0" + Math.floor(G.best % 60)).slice(-2)]] };
+}
+/* Cycliste simulé : cadence visée → inertie du volant → puissance, puis retard de la console. auto : il suit les cibles, avec ses défauts. */
+function arcSim(PH, lag) { return { ph: PH, lag: lag, rpm: 0, want: 45, hr: 92, buf: [], t: 0, auto: true }; }
+function arcSimStep(S, el, dt) {
+  S.t += dt; var i = arcAt(S.ph, el), p = S.ph[i], K = 0.00361, rpm = function (w) { return Math.pow(Math.max(0, w) / K, 1 / 2.72); };
+  if (S.auto) { var hi = arcTop(p), f = p.kind === "work" && p.hi === null ? 0.18 - 0.035 * p.rep + 0.12 * Math.sin(p.rep * 2) : 0.5 + 0.34 * Math.sin(el / 10) + 0.16 * Math.sin(el / 3.1); S.want = rpm(p.lo + (hi - p.lo) * f); if (p.lo <= 0) S.want = rpm(hi * 0.5); }
+  S.rpm += (S.want - S.rpm) * (1 - Math.exp(-dt / (S.want > S.rpm ? 1.1 : 2))); var w = K * Math.pow(Math.max(0, S.rpm), 2.72) * (1 + 0.02 * Math.sin(S.t * 5)); S.hr += (Math.min(176, 88 + w * 0.28) - S.hr) * (1 - Math.exp(-dt / 32));
+  S.buf.push([S.t, w, S.rpm]); while (S.buf.length > 2 && S.buf[1][0] <= S.t - S.lag) S.buf.shift();
+  return { el: el, w: S.buf[0][0] <= S.t - S.lag + 0.1 ? S.buf[0][1] : 0, cad: S.rpm, hr: Math.round(S.hr) };
+}
+
+/* ---- Dessin ---- */
+var ARC_CSS = ".arc{position:relative;width:100%;height:100%;overflow:hidden;background:#15121f;color:#fff;font-family:inherit;user-select:none;-webkit-user-select:none}.arc canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.arc-top{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:stretch}.arc-ph{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-radius:14px;background:rgba(12,10,20,.72)}.arc-ph b{font-size:17px;line-height:1.15}.arc-ph small{display:block;font-size:13px;font-weight:400;opacity:.85}.arc-ph strong{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}.arc-btn{flex:none;width:56px;min-height:56px;border:0;border-radius:14px;background:rgba(12,10,20,.72);color:#fff;font-size:18px;cursor:pointer}.arc-btn:focus-visible{outline:3px solid #ffd45e}.arc-bot{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.arc-bot div{padding:8px 10px;border-radius:14px;background:rgba(12,10,20,.72);text-align:center;font-size:13px}.arc-bot b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.arc-bot .ok b{color:#8ef0a6}.arc-bot .no b{color:#ffb08a}.arc-msg{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:30px;font-weight:800;text-shadow:0 2px 10px #000;pointer-events:none;opacity:0;transition:opacity .25s}.arc-msg.on{opacity:1}.arc-end{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,8,18,.82);padding:20px;text-align:center}.arc-end[hidden]{display:none}.arc-end h3{font-size:30px;margin:0 0 4px}.arc-end .sc{font-size:60px;font-weight:800;line-height:1.05}.arc-end dl{display:grid;grid-template-columns:auto auto;gap:6px 18px;text-align:left;margin:16px auto;justify-content:center}.arc-end dd{margin:0;font-weight:700;text-align:right}.arc-end button{min-height:52px;padding:0 24px;border:0;border-radius:14px;background:#ffd45e;color:#1b1520;font-size:17px;font-weight:700;cursor:pointer}.arc-stars{font-size:38px;letter-spacing:6px;color:#ffd45e}";
+var ARC_LABEL = { warm: "Échauffement", work: "Effort", rest: "Récupération", steady: "Endurance", cool: "Retour au calme", test: "Test", pal: "Palier", mixte: "Bras et jambes", jambes: "Jambes seules" };
+// Objets forgés : contours de −1 à 1, tous échantillonnés pareil pour passer du lingot à la pièce
+var ARC_SHAPES = [["Fer à cheval", [[-.62, -.8], [-.3, -.8], [-.36, 0], [-.22, .42], [0, .54], [.22, .42], [.36, 0], [.3, -.8], [.62, -.8], [.72, 0], [.5, .68], [0, .92], [-.5, .68], [-.72, 0]]], ["Épée", [[-1, 0], [-.55, -.13], [.42, -.13], [.42, -.42], [.54, -.42], [.54, -.1], [.9, -.1], [.98, 0], [.9, .1], [.54, .1], [.54, .42], [.42, .42], [.42, .13], [-.55, .13]]], ["Hache", [[-.9, -.1], [.1, -.1], [.1, -.34], [-.02, -.72], [.5, -.86], [.72, -.5], [.66, -.1], [.95, -.1], [.95, .1], [-.9, .1]]], ["Étoile", [[0, -1], [.24, -.32], [.95, -.3], [.38, .13], [.58, .82], [0, .4], [-.58, .82], [-.38, .13], [-.95, -.3], [-.24, -.32]]], ["Marteau", [[-.95, -.1], [.3, -.1], [.3, -.5], [.44, -.62], [.84, -.62], [.84, .5], [.3, .5], [.3, .1], [-.95, .1]]], ["Bouclier", [[-.7, -.74], [0, -.9], [.7, -.74], [.68, .1], [.42, .6], [0, .95], [-.42, .6], [-.68, .1]]], ["Ancre", [[-.1, -.9], [.1, -.9], [.1, -.5], [.42, -.5], [.42, -.34], [.1, -.34], [.1, .6], [.52, .4], [.5, .12], [.86, .42], [.6, .78], [0, .95], [-.6, .78], [-.86, .42], [-.5, .12], [-.52, .4], [-.1, .6], [-.1, -.34], [-.42, -.34], [-.42, -.5], [-.1, -.5]]], ["Couronne", [[-.85, .6], [-.95, -.5], [-.46, .02], [0, -.8], [.46, .02], [.95, -.5], [.85, .6]]]];
+function arcSample(P, n) { var k = 0, L = [0], i, o = []; P.forEach(function (p, j) { if (p[0] < P[k][0] || (p[0] === P[k][0] && p[1] < P[k][1])) k = j; }); P = P.slice(k).concat(P.slice(0, k)); P.push(P[0]); for (i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); for (i = 0, k = 1; i < n; i++) { var d = L[L.length - 1] * i / n; while (L[k] < d) k++; var f = (d - L[k - 1]) / (L[k] - L[k - 1] || 1); o.push([P[k - 1][0] + f * (P[k][0] - P[k - 1][0]), P[k - 1][1] + f * (P[k][1] - P[k - 1][1])]); } return o; }
+var ARC_INGOT = arcSample([[-.62, -.3], [.62, -.3], [.62, .3], [-.62, .3]], 72);
+function ArcView(root, o) {
+  this.o = o = o || {}; this.root = root; root.innerHTML = "<style>" + ARC_CSS + '</style><div class="arc"><canvas role="img"></canvas><div class="arc-top"><div class="arc-ph"><span><b></b><small></small></span><strong></strong></div><button type="button" class="arc-btn" data-a="pause" aria-label="Pause">❚❚</button>' + (o.onQuit ? '<button type="button" class="arc-btn" data-a="quit" aria-label="Fermer le jeu">✕</button>' : "") + '</div><div class="arc-msg" aria-live="polite"></div><div class="arc-bot"><div><b></b><span></span></div><div><b></b><span></span></div><div><b></b><span></span></div></div><div class="arc-end" hidden></div></div>';
+  var q = function (s) { return root.querySelector(s); }, me = this; this.cv = q("canvas"); this.cx = this.cv.getContext("2d"); this.name = q(".arc-ph b"); this.next = q(".arc-ph small"); this.time = q(".arc-ph strong"); this.msg = q(".arc-msg"); this.fig = root.querySelectorAll(".arc-bot div"); this.end = q(".arc-end"); this.parts = []; this.swing = 0; this.x0 = 0;
+  this.pb = q('[data-a="pause"]'); this.pb.onclick = function () { if (o.onPause) o.onPause(); }; if (o.onQuit) q('[data-a="quit"]').onclick = o.onQuit; this.calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); this.set = function (e, v) { if (e.textContent !== v) e.textContent = v; }; me.size();
+}
+ArcView.prototype.size = function () { var r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); this.W = Math.max(200, r.width); this.H = Math.max(260, r.height); if (this.cv.width !== Math.round(this.W * d)) this.cv.width = Math.round(this.W * d); if (this.cv.height !== Math.round(this.H * d)) this.cv.height = Math.round(this.H * d); this.cx.setTransform(d, 0, 0, d, 0, 0); };
+ArcView.prototype.say = function (t) { var m = this.msg; m.textContent = t; m.classList.add("on"); clearTimeout(this.mt); this.mt = setTimeout(function () { m.classList.remove("on"); }, 1300); };
+ArcView.prototype.spark = function (x, y, n, c, v) { for (var i = 0; i < n && this.parts.length < 160; i++) { var a = -Math.PI * Math.random(), s = (v || 200) * (0.3 + Math.random()); this.parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 0.5 + Math.random() * 0.5, c: c, g: 520, r: 1.5 + Math.random() * 2 }); } };
+ArcView.prototype.dust = function (dt) { var c = this.cx, k = this; this.parts = this.parts.filter(function (p) { p.l -= dt; if (p.l <= 0) return false; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; c.globalAlpha = Math.min(1, p.l * 2); c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r * (p.g < 0 ? 2.2 - p.l : 1), 0, 7); c.fill(); return true; }); k.cx.globalAlpha = 1; };
+function arcMix(a, b, f) { f = Math.max(0, Math.min(1, f)); return "rgb(" + [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * f); }).join(",") + ")"; }
+ArcView.prototype.hills = function (y, amp, step, off, col) { var c = this.cx, W = this.W, H = this.H, x; c.fillStyle = col; c.beginPath(); c.moveTo(0, H); for (x = 0; x <= W + 12; x += 12) { var u = (x + off) / step; c.lineTo(x, y - amp * (0.55 * Math.sin(u) + 0.3 * Math.sin(u * 2.3 + 1) + 0.15 * Math.sin(u * 5.1))); } c.lineTo(W, H); c.fill(); };
+ArcView.prototype.draw = function (G, s, dt, paused) {
+  this.size(); var c = this.cx, W = this.W, H = this.H, tot = arcTotal(G.ph), i = arcAt(G.ph, s.el), p = G.ph[i], n = G.ph[i + 1], left = Math.max(0, p.t0 + p.d - s.el), me = this, cap = function (v) { return Math.floor(v / 60) + ":" + ("0" + Math.floor(v % 60)).slice(-2); };
+  c.clearRect(0, 0, W, H); if (G.game === "forge") this.forge(G, s, dt, p); else this.sky(G, s, dt, tot);
+  this.dust(paused ? 0 : dt);
+  this.set(this.name, paused ? "En pause" : ARC_LABEL[p.kind] + (p.rep ? " " + p.rep + "/" + p.n : "")); this.set(this.next, n ? "Ensuite : " + ARC_LABEL[n.kind].toLowerCase() + " " + cap(n.d) : "Dernière phase"); this.set(this.time, cap(Math.ceil(left))); this.set(this.pb, paused ? "▶" : "❚❚");
+  var J = G.ph[arcAt(G.ph, Math.max(0, s.el - G.lag))], ok = s.w >= J.lo - 2 && (J.hi === null || s.w <= J.hi + 2), f = this.fig, tx = function (k, a, b, cl) { me.set(f[k].children[0], a); me.set(f[k].children[1], b); if (f[k].className !== cl) f[k].className = cl; };
+  tx(0, String(Math.round(s.w)), "W · " + (p.hi === null ? "≥ " + p.lo : p.lo + "–" + p.hi), ok ? "ok" : "no"); tx(1, String(Math.round(G.score)), G.mult > 1 ? "points, × " + G.mult : "points", ""); tx(2, s.hr ? String(s.hr) : "--", "bpm", "");
+  if (!paused) G.ev.forEach(function (e) { if (e === "mult") me.say("Série × " + G.mult); if (e === "vent") me.say("Surchauffe !"); if (e === "lost") me.say("Remonte !"); if (e === "ring") { var y = me.y(G, G.alt); me.spark(W * 0.24, y, 14, "#ffe08a", 190); } if (e === "piece") { var l = G.pieces[G.pieces.length - 1]; me.say(ARC_SHAPES[(G.pieces.length - 1) % ARC_SHAPES.length][0] + " " + "★★★☆☆☆".slice(3 - l.stars, 6 - l.stars)); } if (e === "hit") me.swing = 1; if (me.o.sound) me.o.sound(e, G); });
+};
+ArcView.prototype.y = function (G, w) { var top = G.ymax || (G.ymax = 1.22 * Math.max.apply(null, G.ph.map(arcTop))); return this.H * 0.8 - this.H * 0.6 * Math.max(0, Math.min(1.08, w / top)); };
+ArcView.prototype.sky = function (G, s, dt, tot) {
+  var c = this.cx, W = this.W, H = this.H, f = tot ? s.el / tot : 0, me = this, N = [[36, 28, 74], [84, 150, 214], [244, 132, 92]], M = [[238, 122, 110], [190, 226, 238], [255, 208, 128]], k = f < 0.5 ? 0 : 1, u = f < 0.5 ? f * 2 : f * 2 - 1, g = c.createLinearGradient(0, 0, 0, H * 0.85); g.addColorStop(0, arcMix(N[k], N[k + 1], u)); g.addColorStop(1, arcMix(M[k], M[k + 1], u)); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  var PX = W / 16, T = s.el - G.lag, sx = W * 0.24, off = s.el * PX, X = function (t) { return sx + (t - T) * PX; }, j, y;
+  c.fillStyle = "#fff3cf"; c.beginPath(); c.arc(W * (0.12 + 0.76 * f), H * (0.5 - 0.3 * Math.sin(Math.PI * f)), 30, 0, 7); c.fill();
+  this.hills(H * 0.66, 34, 150, off * 0.12, "rgba(92,92,150,.45)"); this.hills(H * 0.74, 30, 110, off * 0.3, "rgba(58,66,118,.7)");
+  for (j = 0; j < 7; j++) { var cw = 40 + j * 9, x = (j * 173 - off * 0.4) % (W + 200); if (x < -100) x += W + 200; y = H * (0.2 + 0.075 * ((j * 5) % 7)); c.fillStyle = "rgba(255,255,255,.34)"; c.beginPath(); c.ellipse(x, y, cw, 12, 0, 0, 7); c.ellipse(x - cw * 0.3, y - 9, cw * 0.4, 13, 0, 0, 7); c.ellipse(x + cw * 0.25, y - 7, cw * 0.35, 10, 0, 0, 7); c.fill(); }
+  // Couloir : la séance elle-même, qui défile vers toi
+  c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); var P = []; for (x = -10; x <= W + 10; x += 5) { var t = T + (x - sx) / PX, a = arcAt(G.ph, t), q = G.ph[a], b = G.ph[a + 1], lo = q.lo, hi = arcTop(q); if (b && q.t0 + q.d - t < 1.2) { var e = 1 - (q.t0 + q.d - t) / 1.2; lo += (b.lo - lo) * e; hi += (arcTop(b) - hi) * e; } P.push([x, me.y(G, lo), me.y(G, hi)]); }
+  c.fillStyle = "rgba(255,255,255,.26)"; c.beginPath(); P.forEach(function (v, z) { if (z) c.lineTo(v[0], v[2]); else c.moveTo(v[0], v[2]); }); P.slice().reverse().forEach(function (v) { c.lineTo(v[0], v[1]); }); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 3; [1, 2].forEach(function (d) { c.beginPath(); P.forEach(function (v, z) { if (z) c.lineTo(v[0], v[d]); else c.moveTo(v[0], v[d]); }); c.stroke(); }); c.restore();
+  if (G.lag >= 2) { x = sx + G.lag * PX; c.setLineDash([6, 7]); c.strokeStyle = "#ffe08a"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, H * 0.2); c.lineTo(x, H * 0.8); c.stroke(); c.setLineDash([]); c.fillStyle = "#ffe08a"; c.font = "600 13px system-ui,sans-serif"; c.textAlign = "center"; c.strokeStyle = "rgba(20,14,40,.75)"; c.lineWidth = 4; c.strokeText("change d’allure ici", x, H * 0.185); c.fillText("change d’allure ici", x, H * 0.185); }
+  G.rings.forEach(function (r) { var rx = X(r.t); if (rx < -30 || rx > W + 30 || r.s > 0) return; c.lineWidth = 6; c.strokeStyle = r.s < 0 ? "rgba(80,70,110,.5)" : "#ffc93c"; c.beginPath(); c.ellipse(rx, me.y(G, r.w), 9, 24, 0, 0, 7); c.stroke(); if (!r.s) { c.lineWidth = 2; c.strokeStyle = "#fff3b8"; c.beginPath(); c.ellipse(rx - 2, me.y(G, r.w), 9, 24, 0, 2, 4.4); c.stroke(); } });
+  this.hills(H * 0.88, 20, 70, off * 0.8, "#2d3b52"); this.hills(H * 0.95, 14, 45, off * 1.1, "#1c2436");
+  this.ship(sx, this.y(G, G.alt) + (this.calm ? 0 : Math.sin(s.el * 1.7) * 2), s, G);
+};
+ArcView.prototype.ship = function (x, y, s, G) {
+  var c = this.cx, k = Math.max(0.8, Math.min(1.25, this.W / 380)); c.save(); c.translate(x, y); c.scale(k, k); c.rotate(Math.max(-0.16, Math.min(0.16, (G.pv === undefined ? 0 : G.pv - G.alt) * 0.05))); G.pv = G.pv === undefined ? G.alt : G.pv + (G.alt - G.pv) * 0.1;
+  c.fillStyle = "#c8402f"; c.beginPath(); c.moveTo(-44, -16); c.lineTo(-66, -34); c.lineTo(-58, -8); c.lineTo(-66, 16); c.lineTo(-42, 2); c.fill();
+  var g = c.createLinearGradient(0, -32, 0, 18); g.addColorStop(0, arcMix([255, 246, 222], [255, 190, 150], G.heat)); g.addColorStop(1, arcMix([226, 190, 140], [226, 90, 60], G.heat)); c.fillStyle = g; c.beginPath(); c.ellipse(0, -7, 54, 25, 0, 0, 7); c.fill(); c.save(); c.clip(); c.fillStyle = "#d94f3a"; [-30, 2, 34].forEach(function (v) { c.beginPath(); c.ellipse(v, -7, 8, 30, 0, 0, 7); c.fill(); }); c.fillStyle = "rgba(60,20,50,.22)"; c.beginPath(); c.ellipse(4, 14, 62, 20, 0, 0, 7); c.fill(); c.restore();
+  c.strokeStyle = "#4a2f2a"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-14, 16); c.lineTo(-11, 27); c.moveTo(16, 16); c.lineTo(13, 27); c.stroke(); c.fillStyle = "#7a4a2c"; c.beginPath(); c.roundRect ? c.roundRect(-16, 26, 34, 13, 5) : c.rect(-16, 26, 34, 13); c.fill(); c.fillStyle = "#ffe9a8"; c.fillRect(-9, 29, 6, 5); c.fillRect(2, 29, 6, 5);
+  this.prop = (this.prop || 0) + (s.cad || 0) * 0.006; c.fillStyle = "rgba(40,30,40,.85)"; c.beginPath(); c.ellipse(-20, 32, 2.5, 12 * Math.abs(Math.cos(this.prop)) + 2, 0, 0, 7); c.fill(); c.restore();
+  if (G.vent > 0) this.parts.push({ x: x, y: y - 24, vx: (Math.random() - 0.5) * 60, vy: -60, l: 0.9, c: "rgba(255,255,255,.7)", g: -30, r: 5 });
+};
+ArcView.prototype.metal = function (sh, pr, glow, x, y, R, cold) { var c = this.cx, A = sh.pts || (sh.pts = arcSample(sh[1], 72)), e = Math.min(1, pr), col = cold ? "#9fb0c4" : arcMix([120, 40, 34], [255, 214, 120], glow); c.save(); c.translate(x, y); if (!cold && glow > 0.35) { c.shadowColor = "rgba(255,140,50,.9)"; c.shadowBlur = 24 * glow; } c.fillStyle = col; c.beginPath(); A.forEach(function (p, i) { var q = ARC_INGOT[i], a = (q[0] + (p[0] - q[0]) * e) * R, b = (q[1] + (p[1] - q[1]) * e) * R * 0.9; if (i) c.lineTo(a, b); else c.moveTo(a, b); }); c.closePath(); c.fill(); c.shadowBlur = 0; c.lineWidth = Math.max(1, R * 0.035); c.strokeStyle = cold ? "#e6eef7" : "rgba(255,248,214,.75)"; c.stroke(); c.restore(); };
+ArcView.prototype.forge = function (G, s, dt, p) {
+  var c = this.cx, W = this.W, H = this.H, cx = W * 0.53, ay = H * 0.66, me = this, i, gl = Math.max(0, Math.min(1, G.glow)), g = c.createRadialGradient(W * 0.1, H * 0.62, 10, W * 0.1, H * 0.62, H * 0.75); g.addColorStop(0, arcMix([120, 44, 24], [236, 110, 40], gl)); g.addColorStop(0.45, "#4b2430"); g.addColorStop(1, "#1d1626"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = "rgba(0,0,0,.16)"; for (i = 0; i < 60; i++) { var bx = (i % 6) * W / 5.4 - ((i / 6 | 0) % 2) * 34, by = (i / 6 | 0) * 46; c.fillRect(bx, H * 0.16 + by, W / 5.4 - 5, 41); }
+  c.fillStyle = "#2a1c22"; c.fillRect(0, H * 0.8, W, H * 0.2); c.fillStyle = "#3b272c"; c.fillRect(0, H * 0.8, W, 5);
+  // Foyer
+  c.fillStyle = "#33232b"; c.beginPath(); c.moveTo(-10, H * 0.8); c.lineTo(-10, H * 0.43); c.lineTo(W * 0.13, H * 0.43); c.quadraticCurveTo(W * 0.27, H * 0.5, W * 0.27, H * 0.8); c.fill(); c.fillStyle = "#150d12"; c.beginPath(); c.moveTo(0, H * 0.77); c.lineTo(0, H * 0.53); c.quadraticCurveTo(W * 0.19, H * 0.53, W * 0.2, H * 0.77); c.fill();
+  for (i = 0; i < 5; i++) { var fh = H * (0.05 + 0.15 * gl) * (0.75 + 0.25 * Math.sin(s.el * (6 + i) + i * 2)), fx = W * (0.02 + 0.035 * i); c.fillStyle = ["#ff7a2e", "#ffb13c", "#ff9a35", "#ffd76a", "#ff7a2e"][i]; c.beginPath(); c.moveTo(fx - 10, H * 0.77); c.quadraticCurveTo(fx - 9, H * 0.77 - fh * 0.6, fx, H * 0.77 - fh); c.quadraticCurveTo(fx + 10, H * 0.77 - fh * 0.5, fx + 11, H * 0.77); c.fill(); }
+  // Étagère : pièces finies
+  var tot = G.ph.filter(function (x) { return x.kind === "work"; }).length, nb = Math.min(8, Math.max(1, tot)), cell = (W - 28) / nb; c.fillStyle = "#6b452c"; c.fillRect(10, H * 0.315, W - 20, 8); c.fillStyle = "#452a1d"; c.fillRect(10, H * 0.315 + 8, W - 20, 4);
+  for (i = 0; i < nb; i++) { var k = Math.max(0, G.pieces.length - nb) + i, X = 14 + cell * (i + 0.5), Z = G.pieces[k], R = Math.min(22, cell * 0.38); if (Z) { this.metal(ARC_SHAPES[k % 8], Math.min(1, Z.r), 0, X, H * 0.315 - R - 3, R, true); c.fillStyle = "#ffd45e"; c.font = "13px system-ui,sans-serif"; c.textAlign = "center"; c.fillText("★★★".slice(0, Z.stars), X, H * 0.315 + 28); } else { c.fillStyle = "rgba(255,255,255,.12)"; c.beginPath(); c.arc(X, H * 0.315 - 14, 4, 0, 7); c.fill(); } }
+  // Enclume et pièce
+  c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(cx, H * 0.805, W * 0.25, 12, 0, 0, 7); c.fill(); c.fillStyle = "#6e4329"; c.beginPath(); c.moveTo(cx - W * 0.13, H * 0.8); c.lineTo(cx - W * 0.11, ay + 52); c.lineTo(cx + W * 0.11, ay + 52); c.lineTo(cx + W * 0.13, H * 0.8); c.fill();
+  c.fillStyle = "#525d70"; c.beginPath(); c.moveTo(cx - W * 0.33, ay + 2); c.quadraticCurveTo(cx - W * 0.2, ay + 20, cx - W * 0.1, ay + 24); c.lineTo(cx - W * 0.07, ay + 38); c.lineTo(cx - W * 0.13, ay + 54); c.lineTo(cx + W * 0.13, ay + 54); c.lineTo(cx + W * 0.07, ay + 38); c.lineTo(cx + W * 0.1, ay + 24); c.lineTo(cx + W * 0.21, ay + 22); c.lineTo(cx + W * 0.21, ay); c.fill(); c.fillStyle = "#93a2b8"; c.fillRect(cx - W * 0.31, ay, W * 0.52, 5);
+  var on = !!G.cur || p.kind === "work", idx = G.pieces.length, last = G.pieces[idx - 1], R2 = Math.min(W * 0.17, H * 0.1);
+  if (on) this.metal(ARC_SHAPES[idx % 8], G.cur ? G.cur.r : 0, 0.25 + 0.75 * gl, cx - 4, ay - R2 * 0.3, R2);
+  else if (last) { var bk = W * 0.85; c.fillStyle = "#5d4030"; c.beginPath(); c.moveTo(bk - 44, H * 0.69); c.lineTo(bk + 44, H * 0.69); c.lineTo(bk + 36, H * 0.8); c.lineTo(bk - 36, H * 0.8); c.fill(); c.fillStyle = "#5fb4d6"; c.beginPath(); c.ellipse(bk, H * 0.69, 42, 9, 0, 0, 7); c.fill(); this.metal(ARC_SHAPES[(idx - 1) % 8], Math.min(1, last.r), 0.4, bk, H * 0.67, 24); if (!this.calm && Math.random() < 0.4) this.parts.push({ x: bk + (Math.random() - 0.5) * 50, y: H * 0.68, vx: 0, vy: -50, l: 0.9, c: "rgba(230,240,250,.5)", g: -20, r: 6 }); if (last.drop) { c.fillStyle = "#bfe8f7"; c.font = "700 15px system-ui,sans-serif"; c.textAlign = "center"; c.fillText("FC −" + last.drop, bk, H * 0.6); } }
+  else { c.fillStyle = "#ffe0b0"; c.font = "600 17px system-ui,sans-serif"; c.textAlign = "center"; c.fillText("La forge chauffe…", cx, ay - 30); }
+  // Marteau : un coup par tour de manche
+  var was = this.swing; this.swing = Math.max(0, this.swing - dt * 4.2); var z = on ? (was > 0.5 ? (1 - was) * 2 : was * 2) : 1, ang = -1.05 * z; if (was > 0.5 && this.swing <= 0.5) { /* rebond */ } if (was === 1) { this.spark(cx - 4, ay - R2 * 0.7, this.calm ? 4 : Math.round(6 + 18 * gl), gl > 0.8 ? "#ffe9a0" : "#ff9a3c", 160 + 190 * gl); }
+  c.save(); c.translate(cx + W * 0.34, ay - R2 * 0.9); c.rotate(-ang); c.fillStyle = "#a8713f"; c.fillRect(-W * 0.34, -5, W * 0.36, 10); c.fillStyle = "#39404e"; c.fillRect(-W * 0.34 - 15, -30, 32, 56); c.fillStyle = "#8b98ad"; c.fillRect(-W * 0.34 - 15, 18, 32, 8); c.restore();
+  if (on) { var pr = G.cur ? Math.min(1.15, G.cur.r) : 0, bw = W * 0.52, bx2 = cx - bw / 2 - 4, yy = H * 0.415; c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(bx2, yy, bw, 12); c.fillStyle = pr >= 0.98 ? "#8ef0a6" : "#ffb13c"; c.fillRect(bx2, yy, bw * Math.min(1, pr), 12); c.fillStyle = "#ffe9c9"; c.font = "700 15px system-ui,sans-serif"; c.textAlign = "center"; c.fillText(ARC_SHAPES[idx % 8][0], cx - 4, yy - 8); }
+};
+ArcView.prototype.finish = function (G, again, label) { var r = arcEnd(G), e = this.end; e.hidden = false; e.innerHTML = "<div><h3>" + ARC_GAMES[G.game] + '</h3><div class="arc-stars" aria-label="' + r.stars + ' étoiles sur 3">' + "★★★".slice(0, r.stars) + "☆☆☆".slice(r.stars) + '</div><div class="sc">' + r.score + '</div><div>points' + (this.o.record ? this.o.record(r.score) : "") + '</div><dl>' + r.lines.map(function (l) { return "<dt>" + l[0] + "</dt><dd>" + l[1] + "</dd>"; }).join("") + '</dl><button type="button">' + (label || "Rejouer") + "</button></div>"; e.querySelector("button").onclick = again; return r; };
 
 /* ===== Cartes : fond Plan IGN (Géoplateforme, libre et sans clé) + tracé coloré + profil d'altitude =====
    Points attendus : {lat, lon, alt|ele, hr, t} (t en secondes). Dépend de Leaflet (src/shared/vendor/leaflet.js). */
@@ -8314,6 +8449,38 @@ function renderRunBar() {
   set("runPause", r.pause ? "▶" : "❚❚"); $("runPause").className = "echo-pause" + (r.pause ? " on" : ""); $("runPause").setAttribute("aria-label", r.pause ? "Reprendre" : "Mettre en pause");
 }
 $("runPause").onclick = runPause; setInterval(renderRunBar, 250);
+
+// ================= Mode arcade : un jeu affiché par-dessus la séance Echo Bike (même programme, même enregistrement, même bilan) =================
+var arc = { box: null, V: null, G: null, sim: null, el: 0, last: 0, paused: false, over: false, raf: 0, s: null };
+var ARC_TXT = { "": "Un jeu s’affiche par-dessus la séance ; les cibles, l’enregistrement et le bilan ne changent pas.", dirigeable: "Ta puissance règle l’altitude. Reste dans le couloir, passe dans les anneaux ; trop fort, le ballon surchauffe.", forge: "Un effort forge une pièce : trois étoiles si tu tiens la cible sans faiblir d’un effort à l’autre. Pour les programmes à intervalles." };
+function arcGame() { var g = echoCfgGet().game; return ARC_GAMES[g] ? g : ""; }
+function arcFits(g, P) { return !!g && P.length > 0 && (g !== "forge" || P.some(function (x) { return x.kind === "work"; })); }
+function arcRecord(demo, G) { return function (score) { if (demo) return " · essai"; var c = echoCfgGet().arc || {}, k = G.game + ":" + echo.prog, old = c[k] || 0; if (score > old) { c[k] = score; echoSave({ arc: c }); } return old ? (score > old ? " · nouveau record (avant : " + old + ")" : " · record : " + old) : " · premier score"; }; }
+function arcOpen(game, demo) { // demo : cycliste simulé, rien n'est enregistré
+  arcClose(); var P = demo ? echoBuild(echo.prog) : echo.run.phases, PH = arcPhases(P, echo.ref, demo ? echoGoal(echo.prog) : echo.goal);
+  arc.box = document.createElement("div"); arc.box.id = "arcOv"; arc.box.setAttribute("role", "dialog"); arc.box.setAttribute("aria-label", "Jeu " + ARC_GAMES[game]); document.body.appendChild(arc.box); document.body.classList.add("arc-on");
+  arc.G = arcNew(game, PH, 5); arc.sim = demo ? arcSim(PH, 5) : null; arc.el = 0; arc.last = Date.now(); arc.paused = false; arc.over = false; arc.s = { el: 0, w: 0, cad: 0, hr: null };
+  arc.V = new ArcView(arc.box, { onPause: function () { if (arc.sim) arc.paused = !arc.paused; else echoPause(); }, onQuit: arcClose, record: arcRecord(demo, arc.G) }); arc.raf = requestAnimationFrame(arcLoop);
+}
+function arcClose() { if (!arc.box) return; cancelAnimationFrame(arc.raf); arc.box.remove(); arc.box = arc.V = arc.G = arc.sim = null; document.body.classList.remove("arc-on"); }
+function arcLoop() {
+  if (!arc.box) return; var now = Date.now(), dt = Math.min(1, (now - arc.last) / 1000), G = arc.G, r = echo.run, pause = arc.sim ? arc.paused : !!(r && r.pause), tot = arcTotal(G.ph); arc.last = now; arc.raf = requestAnimationFrame(arcLoop); if (arc.over) return;
+  if (!pause) {
+    if (arc.sim) { arc.el += dt; arc.s = arcSimStep(arc.sim, Math.min(arc.el, tot - 0.01), dt); }
+    else if (r) { arc.el = echoElapsed(); var w = echoPower3(), p = bike.last && Date.now() - bike.last.now < 6000 ? bike.last.p : {}; arc.s = { el: arc.el, w: w === null ? 0 : w, cad: p.cad || 0, hr: echoHr() }; }
+    else arc.el = Infinity; // séance terminée
+    if (arc.el >= tot) { arc.over = true; arc.V.draw(G, Object.assign({}, arc.s, { el: Math.min(arc.s.el, tot - 0.01) }), dt, false); arc.V.finish(G, arcClose, arc.sim ? "Fermer" : "Voir le bilan"); return; }
+    arcStep(G, arc.s, dt);
+  }
+  arc.V.draw(G, arc.s, pause ? 0 : dt, pause);
+}
+(function () {
+  if (!$("echoGame")) return; var txt = function () { var g = $("echoGame").value, P = echoBuild(echo.prog); $("echoGameTxt").textContent = g && !arcFits(g, P) ? (P.length ? "Ce programme n’a pas d’intervalles : choisis Dirigeable, ou un programme avec efforts." : "La séance libre n’a pas de cible : choisis un programme pour jouer.") : ARC_TXT[g]; $("echoGameTry").hidden = !arcFits(g, P); };
+  $("echoGame").value = arcGame(); $("echoGame").onchange = function () { echoSave({ game: this.value }); txt(); }; $("echoGameTry").onclick = function () { arcOpen($("echoGame").value, true); };
+  var _pt = echoPlanText; echoPlanText = function () { _pt(); txt(); }; txt();
+  var _es = echoStart; echoStart = function () { var on = !!echo.run, q = _es(); return Promise.resolve(q).then(function () { var g = arcGame(); if (!on && echo.run && arcFits(g, echo.run.phases)) arcOpen(g, false); }); };
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") arcClose(); });
+})();
 
 // ================= Bilan unifié : la séance Live face à l'activité Garmin du même moment =================
 // Lit les activités du Suivi (même appareil, même origine). Aucune donnée n'est envoyée ni écrite.
