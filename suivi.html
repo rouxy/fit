@@ -1291,7 +1291,7 @@ header .toolbar .more .menu{left:auto;right:0}
 <h3>Qualité des données et réglages</h3>
 <div class="panel" id="qualityPanel"></div>
 <textarea id="manualout" rows="5" hidden readonly style="width:100%"></textarea>
-<label class="note" for="restoreFile">Restaurer une sauvegarde JSON (remplace les données locales du tableau) :</label>
+<label class="note" for="restoreFile">Vérifier ou restaurer une sauvegarde JSON (son contenu est affiché avant toute restauration) :</label>
 <input type="file" id="restoreFile" accept=".json,application/json" style="width:100%">
 <p class="note" id="dataMsg" aria-live="polite"></p>
 <h2 id="help">Aide</h2>
@@ -1320,7 +1320,7 @@ header .toolbar .more .menu{left:auto;right:0}
 <script src="historique_perso.js"></script>
 <script>(function(){try{window.__bundleFile=!!window.GARMIN_BUNDLE;if(!window.GARMIN_BUNDLE){var s=localStorage.getItem("suivi-sync-bundle");if(s)window.GARMIN_BUNDLE=JSON.parse(s)}}catch(e){window.__bundleErr=1}})();</script>
 <script src="garmin_traces.js"></script>
-<script>(function(){try{window.__tracesFile=!!window.GARMIN_TRACES;if(!window.GARMIN_TRACES){var s=localStorage.getItem("suivi-sync-traces");if(s)window.GARMIN_TRACES=JSON.parse(s)}}catch(e){window.__tracesErr=1}})();</script>
+<script>(function(){try{window.__tracesFile=!!window.GARMIN_TRACES}catch(e){window.__tracesErr=1}})();</script>
 <script>
 /* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -1331,11 +1331,11 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.08";
+var APP_VERSION = "6.09";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-function dayFr(iso) { iso = String(iso); return esc(iso.slice(8, 10) + "/" + iso.slice(5, 7)); } // échappé : la date peut venir d'un fichier importé
+function dayFr(iso) { iso = String(iso); var j = (Date.now() - Date.parse(iso.slice(0, 10) + "T12:00:00")) / 864e5; return esc(iso.slice(8, 10) + "/" + iso.slice(5, 7) + (j > 300 || j < -60 ? "/" + iso.slice(2, 4) : "")); } // année ajoutée dès que le jour seul serait ambigu ; échappé : la date peut venir d'un fichier importé
 function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
 function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { if (typeof Journal !== "undefined") Journal.add("stockage", "écriture impossible : " + k + " (" + (e && e.name) + ")"); return false; } }
 function readArr(k) { var a = jget(k, []); return Array.isArray(a) ? a : []; }
@@ -1413,6 +1413,40 @@ var Journal = (function () {
   }
   return { add: add, load: load, clear: clear, report: report, render: render, sizes: sizes };
 })();
+
+/* Réserve : grosses données relisibles (traces GPS, copies de secours) dans IndexedDB, au lieu du stockage de la page (≈ 5 Mo pour tout).
+   Textes seulement. Une ancienne valeur restée dans le stockage de la page est encore lue, et n'est effacée qu'une fois la copie relue. Sans IndexedDB : stockage de la page. */
+var Reserve = (function () {
+  var dbp = null;
+  function open() {
+    if (!dbp) dbp = new Promise(function (ok, ko) {
+      if (typeof indexedDB === "undefined" || !indexedDB) return ko(new Error("IndexedDB absent"));
+      var t = setTimeout(function () { ko(new Error("IndexedDB ne répond pas")); }, 5000), q = indexedDB.open("perflab-reserve", 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore("kv"); };
+      q.onsuccess = function () { clearTimeout(t); q.result.onversionchange = function () { q.result.close(); dbp = null; }; ok(q.result); };
+      q.onerror = function () { clearTimeout(t); ko(q.error); };
+    }).catch(function (e) { dbp = null; throw e; });
+    return dbp;
+  }
+  function tx(mode, fn) { return open().then(function (db) { return new Promise(function (ok, ko) { var t = db.transaction("kv", mode), r = fn(t.objectStore("kv")); t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { ko(t.error || new Error("écriture annulée")); }; }); }); }
+  async function get(k) {
+    var old = sget(k); if (old !== null) return old; // valeur de repli ou pas encore déplacée : c'est toujours la plus récente (set l'efface après relecture)
+    try { var v = await tx("readonly", function (s) { return s.get(k); }); return typeof v === "string" ? v : null; } catch (e) { quiet(e); return null; }
+  }
+  async function set(k, v) {
+    v = String(v);
+    try {
+      await tx("readwrite", function (s) { return s.put(v, k); });
+      if ((await tx("readonly", function (s) { return s.get(k); })) !== v) throw new Error("relecture différente");
+      sdel(k); return true;
+    } catch (e) { quiet(e); if (typeof Journal !== "undefined" && typeof indexedDB !== "undefined") Journal.add("stockage", "réserve indisponible pour " + k + " : " + (e && e.message)); return sset(k, v); }
+  }
+  async function move(k) { var old = sget(k); return old === null ? true : set(k, old); }
+  return { get: get, set: set, move: move };
+})();
+/* Place occupée dans le stockage de la page : tous les navigateurs s'arrêtent vers 5,2 millions de caractères par site */
+var STORE_MAX = 5242880;
+function storeUse() { var n = 0, i, k; try { for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || "").length; } } catch (e) { quiet(e); } return { used: n, pct: Math.round(n / STORE_MAX * 100) }; }
 
 /* ===== Synchronisation chiffrée entre appareils via un dépôt GitHub privé =====
    Moteur sans interface : chiffrement (PBKDF2 + AES-GCM), fusion à trois voies par enregistrement, client GitHub.
@@ -1583,6 +1617,14 @@ var Sync = (function () {
     else { var rr = await fetch(ghUrl(cfg, path) + "?ref=" + encodeURIComponent(cfg.branch || "main"), { headers: ghHeaders(cfg, true), cache: "no-store" }); if (!rr.ok) return ghFail(rr, "Lecture"); text = await rr.text(); }
     return { sha: j.sha, text: text };
   }
+  // Versions successives d'un fichier, de la plus récente à la plus ancienne : [{sha, at}] (100 par page)
+  async function ghCommits(cfg, path, pages) {
+    var out = [], p; for (p = 1; p <= (pages || 1); p++) {
+      var r = await fetch("https://api.github.com/repos/" + cfg.repo + "/commits?path=" + encodeURIComponent(path) + "&sha=" + encodeURIComponent(cfg.branch || "main") + "&per_page=100&page=" + p, { headers: ghHeaders(cfg, false), cache: "no-store" });
+      if (!r.ok) return ghFail(r, "Historique"); var j = await r.json(); if (!Array.isArray(j)) break;
+      j.forEach(function (c) { var d = c && c.commit && ((c.commit.committer || {}).date || (c.commit.author || {}).date); if (c && /^[0-9a-f]{7,64}$/i.test(c.sha) && d) out.push({ sha: c.sha, at: d }); }); if (j.length < 100) break;
+    } return out;
+  }
   // Retourne "ok" ou "conflict" (le fichier a changé depuis la lecture)
   async function ghPut(cfg, path, text, sha, message) {
     var body = { message: message, content: b64(enc.encode(text)), branch: cfg.branch || "main" }; if (sha) body.sha = sha;
@@ -1597,7 +1639,7 @@ var Sync = (function () {
     if (/^[\w.-]+$/.test(v)) return v + "/fit-data";
     return /^[\w.-]+\/[\w.-]+$/.test(v) ? v : "";
   }
-  return { repoOf: repoOf, cfgLoad: cfgLoad, cfgSave: cfgSave, SCHEMA: SCHEMA, stable: stable, encrypt: encrypt, decrypt: decrypt, hashOf: hashOf, mergeRecords: mergeRecords, mergeAll: mergeAll, plan: plan, commit: commit, toRecords: toRecords, ghGet: ghGet, ghPut: ghPut, b64: b64, ITER: ITER };
+  return { repoOf: repoOf, cfgLoad: cfgLoad, cfgSave: cfgSave, SCHEMA: SCHEMA, stable: stable, encrypt: encrypt, decrypt: decrypt, hashOf: hashOf, mergeRecords: mergeRecords, mergeAll: mergeAll, plan: plan, commit: commit, toRecords: toRecords, ghCommits: ghCommits, ghGet: ghGet, ghPut: ghPut, b64: b64, ITER: ITER };
 })();
 
 /* Modules activables (« Mes fonctions ») : l'utilisateur choisit ce qu'il veut voir. Masquer ne supprime ni ne désynchronise rien : les données restent enregistrées.
@@ -2769,11 +2811,11 @@ function showImportPreview(){var el=document.getElementById("importPreview");if(
 document.getElementById("confirmImport").addEventListener("click",function(){var results=pendingImports.map(function(x){return x.name+" : "+(x.info.kind==="activities"?gimport(x.raw):(x.info.kind==="sets"?setsImport(x.raw):simport(x.raw)))});pendingImports=[];showImportPreview();grender();srender();render();lrender();renderCross();renderV3();document.getElementById("gm").textContent=results.join("\n")});document.getElementById("cancelImport").addEventListener("click",function(){pendingImports=[];showImportPreview();document.getElementById("gm").textContent="Import annulé : aucune donnée modifiée."})}
 var lastBundleAt="";
 function bundleList(b){lastBundleAt=b.generated_at||"";sset("suivi-bundle-stamp",lastBundleAt);return Object.keys(b.files).map(function(k){return{name:k,raw:b.files[k]}})}
-function applyImports(list){var results=[],known=0;list.forEach(function(x){var info=detectImport(x.raw);if(!info||!info.rows){results.push(x.name+" : fichier non reconnu ou vide");return}known++;if(info.kind==="activities")gimport(x.raw);else if(info.kind==="sets")setsImport(x.raw);else simport(x.raw)});
+function applyImports(list){var results=[],known=0,bad=0;list.forEach(function(x){var info=detectImport(x.raw);if(!info||!info.rows){results.push(x.name+" : fichier non reconnu ou vide");return}known++;var msg=String(info.kind==="activities"?gimport(x.raw):info.kind==="sets"?setsImport(x.raw):simport(x.raw));if(/enregistrement impossible/.test(msg)){bad++;results.push(x.name+" : "+msg)}});
 refreshAll();renderReadiness();
 if(lastBundleAt){sset("suivi-last-import",lastBundleAt);lastBundleAt="";updateSyncPill()}
 var ids={};GS.forEach(function(q){ids[q.a]=1});
-return{known:known,results:results,text:known?(S.length+" jours de santé · "+G.length+" activités · "+Object.keys(ids).length+" séances de musculation détaillées"):"Aucun fichier Garmin reconnu."}}
+return{known:known,bad:bad,results:results,text:known?(S.length+" jours de santé · "+G.length+" activités · "+Object.keys(ids).length+" séances de musculation détaillées"):"Aucun fichier Garmin reconnu."}}
 document.getElementById("gf").addEventListener("change",function(){var fs=Array.prototype.slice.call(this.files),left=fs.length,list=[],pm=[],input=this;if(!left)return;document.getElementById("gm").textContent="Lecture des fichiers…";
 fs.forEach(function(f){var rd=new FileReader();rd.onload=function(){var raw=String(rd.result),b=null;if(/\.(json|js)$/i.test(f.name)||raw.charAt(0)==="{"){try{b=JSON.parse(raw.replace(/^window\.GARMIN_BUNDLE\s*=\s*/,"").replace(/;\s*$/,""))}catch (e) { quiet(e); }}
 if(b&&b.format==="suivi-fitness-garmin"&&b.files)list=list.concat(bundleList(b));else if(b&&b.format==="suivi-fitness-backup")list.push({name:f.name+" (sauvegarde : utilise « Restaurer » dans Profil et sauvegarde)",raw:""});else if(b&&b.format==="polar-seance-guidee")pm.push(App.polarImport(b,f.name));else if(b&&b.format==="polar-sense-session")pm.push(b.seance&&b.seance.activity==="raquette"&&App.raquetteImport?App.raquetteImport(b,f.name):b.seance&&b.seance.activity==="nordique"&&App.nordiqueImport?App.nordiqueImport(b,f.name):App.veloImport(b,f.name));else list.push({name:f.name,raw:raw});
@@ -2784,10 +2826,17 @@ var STORE_KEYS=["suivi-seed","suivi-extra","suivi-seances","suivi-tractions","su
 function storeBad(k,v){return STORE_OBJ.indexOf(k)>=0?v!==null&&typeof v!=="object":!Array.isArray(v)}
 function backupPack(){var data={};STORE_KEYS.forEach(function(k){data[k]=k==="suivi-velo-ref"?(Number(sget(k))>0?[Number(sget(k))]:[]):STORE_OBJ.indexOf(k)>=0?jget(k,null):readArr(k)});return{format:"suivi-fitness-backup",version:2,created_at:new Date().toISOString(),profile:PROFILE,last_import:(function(){try{return sget("suivi-last-import")}catch(e){return null}})(),data:data}}
 function markBackup(){sset("suivi-last-backup",new Date().toISOString());setTimeout(function(){renderBackupNote();if(typeof renderToday==="function")renderToday()},50)}
-function backupNow(){var blob=new Blob([JSON.stringify(backupPack(),null,2)],{type:"application/json"});download(blob,"sauvegarde-suivi-fitness-"+localDate()+".json");markBackup();var m=document.getElementById("dataMsg");if(m)m.textContent="Sauvegarde préparée. Conserve le fichier hors de cet appareil."}
+/* Contenu d'une sauvegarde, relu depuis le texte du fichier ; une liste vide dans le fichier alors que l'appareil a des données est signalée */
+var BACKUP_LBL=[["suivi-extra","pesée ou mesure","pesées et mesures"],["suivi-seances","série saisie","séries saisies"],["suivi-tractions","tractions","tractions"],["suivi-garmin-series","série Garmin","séries Garmin"],["suivi-garmin","activité","activités"],["suivi-sante","jour de santé","jours de santé"],["suivi-nutri","aliment noté","aliments notés"],["suivi-polar","séance guidée","séances guidées"],["suivi-velo","séance Echo Bike","séances Echo Bike"]];
+function backupCheck(text){var p=JSON.parse(text);if(!p||p.format!=="suivi-fitness-backup"||!p.data||STORE_KEYS.some(function(k){return p.data[k]!==undefined&&storeBad(k,p.data[k])}))throw new Error("Structure de sauvegarde invalide.");
+var parts=[],lost=[];BACKUP_LBL.forEach(function(b){var n=Array.isArray(p.data[b[0]])?p.data[b[0]].length:0,here=readArr(b[0]).length;if(n)parts.push(n+" "+b[n>1?2:1]);if(n<here)lost.push(b[2]+" ("+n+" dans le fichier, "+here+" ici)")});
+var sd=p.data["suivi-seed"],hist=sd&&Array.isArray(sd.W)?sd.W.length+(sd.L||[]).length:0;if(hist)parts.push("historique d’origine ("+hist+" lignes)");
+return{pack:p,text:parts.join(", ")||"aucune donnée",lost:lost,at:p.created_at?new Date(p.created_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):""}}
+function backupNow(){var m=document.getElementById("dataMsg"),text=JSON.stringify(backupPack(),null,2),c;try{c=backupCheck(text)}catch(e){if(m)m.textContent="Sauvegarde non faite : "+e.message;return}
+download(new Blob([text],{type:"application/json"}),"sauvegarde-suivi-fitness-"+localDate()+".json");markBackup();if(m)m.textContent="Sauvegarde préparée et relue : "+c.text+". Conserve le fichier hors de cet appareil."}
 document.getElementById("backup").addEventListener("click",backupNow);
 document.getElementById("copydata").addEventListener("click",function(){var o=document.getElementById("manualout");o.hidden=false;o.value=JSON.stringify({profil:PROFILE,mesures:extra,seances:lx,tractions:tx},null,2);o.focus();o.select()});
-document.getElementById("restoreFile").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;var rd=new FileReader();rd.onload=function(){try{var p=JSON.parse(String(rd.result));if(p.format!=="suivi-fitness-backup"||!p.data||STORE_KEYS.some(function(k){return p.data[k]!==undefined&&storeBad(k,p.data[k])}))throw new Error("Structure de sauvegarde invalide.");if(!confirm("Restaurer cette sauvegarde ? Les données locales du tableau seront remplacées."))return;var restoreKeys=STORE_KEYS.concat(["suivi-profil","suivi-last-import"]),previous={};restoreKeys.forEach(function(k){previous[k]=sget(k)});try{STORE_KEYS.forEach(function(k){if(k==="suivi-velo-ref"){var rv=(p.data[k]||[])[0];if(Number(rv)>0)localStorage.setItem(k,String(Number(rv)));else localStorage.removeItem(k)}else if(STORE_OBJ.indexOf(k)>=0){var ov=p.data[k];if(ov&&!Array.isArray(ov)&&Object.keys(ov).length)localStorage.setItem(k,JSON.stringify(ov))/* absent ou vide (sauvegardes V6.00) : l’historique en place est gardé */}else if(p.data[k]!==undefined)localStorage.setItem(k,JSON.stringify(p.data[k]))});if(sget("suivi-seed")!==previous["suivi-seed"]&&!window.__syncNoReload)setTimeout(function(){location.reload()},1500);localStorage.removeItem("suivi-sync-base");/* la prochaine synchro réunit la sauvegarde et le dépôt au lieu de propager des suppressions */if(p.profile){PROFILE={startWeight:profileNumber(p.profile.startWeight,PROFILE_DEFAULT.startWeight),targetWeight:profileNumber(p.profile.targetWeight,PROFILE_DEFAULT.targetWeight),heightCm:profileNumber(p.profile.heightCm,PROFILE_DEFAULT.heightCm)};localStorage.setItem("suivi-profil",JSON.stringify(PROFILE))}if(p.last_import)localStorage.setItem("suivi-last-import",p.last_import);else localStorage.removeItem("suivi-last-import")}catch(writeError){restoreKeys.forEach(function(k){try{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])}catch (ignored) { quiet(ignored); }});try{PROFILE=JSON.parse(previous["suivi-profil"]||"null")||Object.assign({},PROFILE_DEFAULT)}catch(ignored){PROFILE=Object.assign({},PROFILE_DEFAULT)}syncProfileForm();throw writeError}extra=JSON.parse(sget("suivi-extra")||"[]");lx=JSON.parse(sget("suivi-seances")||"[]");tx=JSON.parse(sget("suivi-tractions")||"[]");G=JSON.parse(sget("suivi-garmin")||"[]");S=JSON.parse(sget("suivi-sante")||"[]");GS=readArr("suivi-garmin-series");CFG=Object.assign({alias:{},hide:{},skip:{},rir:1,snap:true},(readArr("suivi-config")[0]||{}));loadRir();syncProfileForm();updateSyncPill();refreshAll();document.getElementById("dataMsg").textContent="Sauvegarde restaurée ("+(p.created_at||"date inconnue")+")."}catch(e){document.getElementById("dataMsg").textContent="Restauration impossible : "+e.message}};rd.readAsText(file,"utf-8");this.value=""});
+document.getElementById("restoreFile").addEventListener("change",function(){var input=this,file=this.files&&this.files[0];if(!file)return;var rd=new FileReader();rd.onload=function(){try{var bc=backupCheck(String(rd.result)),p=bc.pack;if(!confirm("Sauvegarde du "+(bc.at||"(date inconnue)")+"\n\nContenu : "+bc.text+"."+(bc.lost.length?"\n\nMoins que sur cet appareil : "+bc.lost.join(", ")+".":"")+"\n\nOK : restaurer (remplace les données du tableau sur cet appareil).\nAnnuler : simple vérification, rien ne change.")){document.getElementById("dataMsg").textContent="Fichier lisible et complet : "+bc.text+". Rien n’a été modifié.";input.value="";return}var restoreKeys=STORE_KEYS.concat(["suivi-profil","suivi-last-import"]),previous={};restoreKeys.forEach(function(k){previous[k]=sget(k)});try{STORE_KEYS.forEach(function(k){if(k==="suivi-velo-ref"){var rv=(p.data[k]||[])[0];if(Number(rv)>0)localStorage.setItem(k,String(Number(rv)));else localStorage.removeItem(k)}else if(STORE_OBJ.indexOf(k)>=0){var ov=p.data[k];if(ov&&!Array.isArray(ov)&&Object.keys(ov).length)localStorage.setItem(k,JSON.stringify(ov))/* absent ou vide (sauvegardes V6.00) : l’historique en place est gardé */}else if(p.data[k]!==undefined)localStorage.setItem(k,JSON.stringify(p.data[k]))});if(sget("suivi-seed")!==previous["suivi-seed"]&&!window.__syncNoReload)setTimeout(function(){location.reload()},1500);localStorage.removeItem("suivi-sync-base");sdel("suivi-sync-bundle-stamp");sdel("suivi-bundle-stamp");/* données Garmin reprises à neuf ; la prochaine synchro réunit la sauvegarde et le dépôt au lieu de propager des suppressions */if(p.profile){PROFILE={startWeight:profileNumber(p.profile.startWeight,PROFILE_DEFAULT.startWeight),targetWeight:profileNumber(p.profile.targetWeight,PROFILE_DEFAULT.targetWeight),heightCm:profileNumber(p.profile.heightCm,PROFILE_DEFAULT.heightCm)};localStorage.setItem("suivi-profil",JSON.stringify(PROFILE))}if(p.last_import)localStorage.setItem("suivi-last-import",p.last_import);else localStorage.removeItem("suivi-last-import")}catch(writeError){restoreKeys.forEach(function(k){try{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])}catch (ignored) { quiet(ignored); }});try{PROFILE=JSON.parse(previous["suivi-profil"]||"null")||Object.assign({},PROFILE_DEFAULT)}catch(ignored){PROFILE=Object.assign({},PROFILE_DEFAULT)}syncProfileForm();throw writeError}extra=JSON.parse(sget("suivi-extra")||"[]");lx=JSON.parse(sget("suivi-seances")||"[]");tx=JSON.parse(sget("suivi-tractions")||"[]");G=JSON.parse(sget("suivi-garmin")||"[]");S=JSON.parse(sget("suivi-sante")||"[]");GS=readArr("suivi-garmin-series");CFG=Object.assign({alias:{},hide:{},skip:{},rir:1,snap:true},(readArr("suivi-config")[0]||{}));loadRir();syncProfileForm();updateSyncPill();refreshAll();document.getElementById("dataMsg").textContent="Sauvegarde restaurée ("+(p.created_at||"date inconnue")+")."}catch(e){document.getElementById("dataMsg").textContent="Restauration impossible : "+e.message}};rd.readAsText(file,"utf-8");this.value=""});
 syncProfileForm();updateSyncPill();document.getElementById("profileForm").addEventListener("submit",function(e){e.preventDefault();var next={startWeight:profileNumber(document.getElementById("profileStart").value,PROFILE_DEFAULT.startWeight),targetWeight:profileNumber(document.getElementById("profileTarget").value,PROFILE_DEFAULT.targetWeight),heightCm:profileNumber(document.getElementById("profileHeight").value,PROFILE_DEFAULT.heightCm)};try{localStorage.setItem("suivi-profil",JSON.stringify(next));PROFILE=next;render();document.getElementById("dataMsg").textContent="Profil et objectifs enregistrés."}catch(err){document.getElementById("dataMsg").textContent="Profil non enregistré : stockage indisponible."}});
 
 var GS=[];
@@ -2924,10 +2973,17 @@ if(/^(crunch (leste|lestes|avec poids|avec charge|avec lest)( \d+([.,]\d+)? ?kg)
 function an(n){return CFG.alias[n]||autoAlias(n)}
 function names(){var o={},a=[];names0().forEach(function(n){var m=an(n);if(CFG.hide[m]||o[m])return;o[m]=1;a.push(m)});var gb={};a.slice().forEach(function(n){var b=baseName(n);(gb[b]=gb[b]||[]).push(n)});Object.keys(gb).forEach(function(b){if(gb[b].length>1)a.push(b+COMB)});return a}
 function rows(n){var a=[];if(n.slice(-COMB.length)===COMB){var bs=n.slice(0,-COMB.length);names().forEach(function(m){if(m.slice(-COMB.length)!==COMB&&baseName(m)===bs)a=a.concat(rows(m).map(function(x){return Object.assign({},x,{variant:m})}))});return a.sort(function(p,q){return p.d===q.d?0:(p.d<q.d?-1:1)})}names0().forEach(function(o){if(an(o)===n)a=a.concat(rows0(o))});return a.sort(function(p,q){return p.d===q.d?0:(p.d<q.d?-1:1)})}
-function isoD(t){return new Date(t).toISOString().slice(0,10)}
+function isoD(t){return isoOf(new Date(t))}
 function setsOf(x){return x.hold||x.work?liftStats(x).setCount:parseSets(x.sr).reduce(function(a,q){return a+q.sets},0)}
-function takeSnapshot(){if(!CFG.snap)return;try{var today=isoD(Date.now()),arr=JSON.parse(sget("suivi-snapshots")||"[]");if(!Array.isArray(arr))arr=[];if(arr.length&&arr[arr.length-1].d===today)return;var d={};STORE_KEYS.forEach(function(k){try{var v=JSON.parse(sget(k)||"null");if(v!==null)d[k]=v}catch(e){/* clé illisible : absente de l’instantané plutôt que vide */}});arr.push({d:today,data:d});while(arr.length>3)arr.shift();localStorage.setItem("suivi-snapshots",JSON.stringify(arr))}catch (e) { quiet(e); }}
-function snaps(){try{var a=JSON.parse(sget("suivi-snapshots")||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+/* Copies de secours : une par jour à l'ouverture, 7 gardées, dans la réserve (IndexedDB) */
+var SNAPS=[],SNAPERR="",SNAP_MAX=7;
+function snapData(){var d={};STORE_KEYS.forEach(function(k){try{var v=JSON.parse(sget(k)||"null");if(v!==null)d[k]=v}catch(e){/* clé illisible : absente de la copie plutôt que vide */}});return d}
+function snapLoad(){return Reserve.get("suivi-snapshots").then(function(t){var a=null;try{a=JSON.parse(t||"[]")}catch(e){quiet(e)}SNAPS=Array.isArray(a)?a:[];return SNAPS})}
+function snapAdd(x){return snapLoad().then(async function(a){a=a.concat([x]);while(a.length>SNAP_MAX)a.shift();var ok=await Reserve.set("suivi-snapshots",JSON.stringify(a));while(!ok&&a.length>1){a.shift();ok=await Reserve.set("suivi-snapshots",JSON.stringify(a))}
+if(ok){SNAPS=a;SNAPERR=""}else{SNAPERR="La copie de secours n’a pas pu être enregistrée : stockage plein ou refusé.";Journal.add("stockage",SNAPERR)}return ok})}
+App.snapNow=function(why){return snapAdd({d:localDate(),h:new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}),t:why||"",data:snapData()})};
+function takeSnapshot(){var d=CFG.snap?snapData():null,today=isoOf(new Date());return Reserve.move("suivi-snapshots").then(snapLoad).then(function(a){if(d&&!a.some(function(x){return x.d===today&&!x.t}))return snapAdd({d:today,data:d})}).catch(quiet).then(renderQuality)}
+function snaps(){return SNAPS}
 function renderBackupNote(){var el=document.getElementById("backupNote");if(!el)return;var t=null;try{t=sget("suivi-last-backup")}catch (e) { quiet(e); }
 if(!t){el.innerHTML='<b class="st-mid">Aucune sauvegarde téléchargée pour l’instant.</b> Les données sont dans ce navigateur : télécharge une sauvegarde pour ne pas les perdre.';return}
 var n=Math.floor((Date.now()-new Date(t).getTime())/864e5);el.innerHTML=(n>7?'<b class="st-mid">Sauvegarde ancienne</b> : ':"Dernière sauvegarde téléchargée : ")+(n<=0?"aujourd’hui":"il y a "+n+" jour"+(n>1?"s":""))+(n>7?". Pense à en refaire une.":".")}
@@ -2940,8 +2996,8 @@ host.innerHTML='<div class="qrow"><label>RIR supposé pour les séries Garmin <i
 '<h4>Fusionner ou renommer un exercice</h4><div class="qrow"><select id="aliasFrom" aria-label="Exercice à renommer">'+opt(o0)+'</select><input id="aliasTo" list="nl" placeholder="Nouveau nom ou exercice existant"><button type="button" id="aliasAdd">Appliquer</button></div>'+(al?"<ul>"+al+"</ul>":"")+
 '<h4>Masquer un exercice (valeurs aberrantes, exercice ignoré)</h4><div class="qrow"><select id="hideSel" aria-label="Exercice à masquer">'+opt(names())+'</select><button type="button" id="hideAdd">Masquer</button></div>'+(hd?"<ul>"+hd+"</ul>":"")+
 '<p class="note">Séances Garmin masquées une à une (bouton « Masquer » dans le tableau des séances) : '+nk+(nk?' <button type="button" class="mini-button" id="skipClear">Tout rétablir</button>':"")+'</p>'+
-'<h4>Instantanés automatiques</h4><label><input type="checkbox" id="snapChk"'+(CFG.snap?" checked":"")+'> Garder un instantané par jour à l’ouverture (3 derniers, dans ce navigateur)</label>'+
-(ss.length?"<ul>"+ss.map(function(x,i){return"<li>"+ds(x.d)+' <button type="button" class="mini-button" data-snap="'+i+'">Restaurer</button></li>'}).join("")+"</ul>":'<p class="note">Aucun instantané pour l’instant.</p>')+'<p class="note">Un instantané ne remplace pas la sauvegarde téléchargée : il disparaît avec les données du navigateur.</p>'}
+'<h4>Copies de secours automatiques</h4><label><input type="checkbox" id="snapChk"'+(CFG.snap?" checked":"")+'> Garder une copie par jour à l’ouverture (7 dernières, dans ce navigateur)</label>'+
+(ss.length?"<ul>"+ss.map(function(x,i){return"<li>"+ds(x.d)+(x.h?" "+esc(x.h):"")+(x.t?" ("+esc(x.t)+")":"")+' <button type="button" class="mini-button" data-snap="'+i+'">Restaurer</button></li>'}).join("")+"</ul>":'<p class="note">Aucune copie pour l’instant.</p>')+(SNAPERR?'<p class="note bad">'+esc(SNAPERR)+"</p>":"")+'<p class="note">Ces copies ne remplacent pas la sauvegarde téléchargée : elles disparaissent avec les données du navigateur.</p>'}
 function weekAdd(k,n){var t=new Date(k+"T12:00:00");t.setDate(t.getDate()+7*n);return weekStartIso(t.getFullYear()+"-"+("0"+(t.getMonth()+1)).slice(-2)+"-"+("0"+t.getDate()).slice(-2))}
 function pullupEntries(){return mergedPullups().map(function(x){return{d:x[1],sets:x[6]||4}})}
 function groupWeeks(){var m={};function add(w,g,v){if(!g)return;m[w]=m[w]||{};m[w][g]=(m[w][g]||0)+v}
@@ -3017,7 +3073,7 @@ document.addEventListener("click",function(e){var el=e.target,b;if(!el||!el.clos
 if(b=el.closest("[data-skip]")){CFG.skip[b.getAttribute("data-skip")]=1;cfgSave();lrender();renderV3();return}
 if(b=el.closest("[data-unalias]")){delete CFG.alias[b.getAttribute("data-unalias")];cfgSave();lrender();renderV3();return}
 if(b=el.closest("[data-unhide]")){delete CFG.hide[b.getAttribute("data-unhide")];cfgSave();lrender();renderV3();return}
-if(b=el.closest("[data-snap]")){var sn=snaps()[parseInt(b.getAttribute("data-snap"),10)];if(sn&&window.confirm("Restaurer l’instantané du "+ds(sn.d)+" ? Les données actuelles seront remplacées."))try{STORE_KEYS.forEach(function(k){var v=sn.data[k];if(v===undefined||v===null||(STORE_OBJ.indexOf(k)>=0&&Array.isArray(v)))return;localStorage.setItem(k,JSON.stringify(v))});localStorage.removeItem("suivi-sync-base");location.reload()}catch (err) { quiet(err); }return}
+if(b=el.closest("[data-snap]")){var sn=snaps()[parseInt(b.getAttribute("data-snap"),10)];if(sn&&window.confirm("Restaurer la copie du "+ds(sn.d)+" ? Les données actuelles seront remplacées."))try{STORE_KEYS.forEach(function(k){var v=sn.data[k];if(v===undefined||v===null||(STORE_OBJ.indexOf(k)>=0&&Array.isArray(v)))return;localStorage.setItem(k,JSON.stringify(v))});localStorage.removeItem("suivi-sync-base");sdel("suivi-sync-bundle-stamp");sdel("suivi-bundle-stamp");location.reload()}catch (err) { quiet(err); }return}
 var id=el.id;
 if(id==="aliasAdd"){var fr=document.getElementById("aliasFrom").value,to=document.getElementById("aliasTo").value.trim();if(fr&&to&&fr!==to){CFG.alias[fr]=to;cfgSave();lrender();renderV3()}return}
 if(id==="hideAdd"){var h=document.getElementById("hideSel").value;if(h){CFG.hide[h]=1;cfgSave();lrender();renderV3()}return}
@@ -3232,7 +3288,8 @@ var tg=(typeof GS!=="undefined"&&GS.length)?"ok":"warn";
 h.innerHTML='<div class="wrap"><table class="sync-table">'
 +row("Garmin (séries, activités, santé)",stamp?"données du "+new Date(stamp).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+" · "+((typeof GS!=="undefined")?GS.length:0)+" séries":(b?"fichier présent, pas encore chargé":"aucune donnée"),stamp?"ok":"warn",'<label class="mini-button" for="gf">Importer</label>')
 +row("Séances guidées Polar",pol.length?pol.length+" séance(s) · dernière : "+ds(lastP.date)+" "+esc(lastP.seance||""):"aucune importée",pol.length?"ok":"warn",'<a class="mini-button" href="#polarPanel">Voir la comparaison</a>')
-+row("Dossier polar_guidees",b&&Array.isArray(b.polar)?b.polar.length+" séance(s) lue(s) par garmin_sync.py":"vide ou non lancé",b&&b.polar&&b.polar.length?"ok":"warn","")
++row("Dossier polar_guidees",b&&Array.isArray(b.polar)?(b.nPolar||b.polar.length)+" séance(s) lue(s) par garmin_sync.py":"vide ou non lancé",b&&(b.nPolar||b.polar&&b.polar.length)?"ok":"warn","")
++(function(){var u=storeUse();return row("Espace sur cet appareil",u.pct+" % utilisé"+(u.pct>=80?" : bientôt plein, fais une sauvegarde et préviens Claude":""),u.pct>=80?"act":"ok","")})()
 +row("Sauvegarde du Suivi",bk?ago(bk)+(as&&as.folder?" · copie auto dans « "+esc(as.folder)+" »":""):"jamais",bk&&(Date.now()-new Date(bk).getTime())/864e5<3?"ok":"act",'<button type="button" class="mini-button" data-bk-now="1">Sauvegarder maintenant</button>')
 +'</table></div><p class="note">'+(/Android|iPhone/i.test(navigator.userAgent)?'Pour mettre à jour : ouvre Suivi sur le Mac, puis touche ↻ ici.':'Pour mettre à jour : lance <code>garmin_sync.py</code> (Garmin et dossier polar_guidees), puis rouvre cette page depuis le dossier garmin_data.')+'</p>'}
 onRefresh(renderSync);renderModules();
@@ -3773,10 +3830,13 @@ function renderGsNote(){var host=document.getElementById("qualityPanel");if(!hos
 if(!GSBAD.length){host.insertAdjacentHTML("beforeend",'<p class="note">Aucune série Garmin écartée automatiquement.</p>');return}
 host.insertAdjacentHTML("beforeend",'<h4>Séries écartées automatiquement</h4><p class="note">Charge identique à la série précédente d’un autre exercice et très différente des autres séries du même exercice (charge reportée par la montre) : '+GSBAD.map(function(x){return esc(ds(x.d)+" "+x.n+" "+f1(x.k)+" kg × "+(x.r==null?"?":x.r))}).join(" · ")+'.</p>')}
 takeSnapshot();
-(function(){var b=window.GARMIN_BUNDLE;if(!b||b.format!=="suivi-fitness-garmin"||!b.files)return;var stamp="";try{stamp=sget("suivi-bundle-stamp")||""}catch (e) { quiet(e); }
+App.bundleApply=function(b){var r=applyImports(bundleList(b));if(r.bad)sdel("suivi-bundle-stamp");/* enregistrement incomplet : sera refait */else sset("suivi-gs-schema","2");return r};
+(function(){var b=window.GARMIN_BUNDLE;if(!b||b.format!=="suivi-fitness-garmin")return;
+if(b.slim){if((!S.length&&!G.length)||sget("suivi-gs-schema")!=="2")sdel("suivi-sync-bundle-stamp");/* données absentes : la prochaine synchro reprend le bloc complet */document.getElementById("gm").textContent="Données Garmin du "+new Date(b.generated_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+" déjà chargées.";return}
+if(!b.files)return;var stamp="";try{stamp=sget("suivi-bundle-stamp")||""}catch (e) { quiet(e); }
 var schema="";try{schema=sget("suivi-gs-schema")||""}catch (e) { quiet(e); }
 if(stamp&&stamp===b.generated_at&&(S.length||G.length)&&schema==="2"){document.getElementById("gm").textContent="Données Garmin du "+new Date(b.generated_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+" déjà chargées. Relance garmin_sync.py pour les mettre à jour.";return}
-var r=applyImports(bundleList(b));sset("suivi-gs-schema","2");document.getElementById("gm").textContent="Données Garmin du "+new Date(b.generated_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+" chargées automatiquement : "+r.text+"."})();
+var r=App.bundleApply(b);document.getElementById("gm").textContent="Données Garmin du "+new Date(b.generated_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+(r.bad?" : enregistrement incomplet, stockage plein. ":" chargées automatiquement : ")+r.text+"."})();
 refreshAll();
 </script>
 <script>
@@ -4360,10 +4420,14 @@ refreshAll();
     if (window.__bundleFile && b && b.generated_at) {
       if (b.generated_at > remStamp) { var e = await Sync.encrypt({ v: 1, generated_at: b.generated_at, bundle: b }, pass, salt), r = await Sync.ghPut(g, BFILE, e.text, rem && rem.sha, "données Garmin " + device()); if (r === "ok") pushed = true; }
     } else if (remStamp && remStamp > (sget(BUNSTAMP) || "")) {
-      if (sset(BUNK, JSON.stringify(remDoc.bundle)) && sset(BUNSTAMP, remStamp)) applied = true;
+      /* importé tout de suite, puis seul un repère est gardé : le bloc complet ferait double emploi avec les données importées */
+      await calm(); var nb = remDoc.bundle, r2 = nb && nb.files && App.bundleApply ? App.bundleApply(nb) : { bad: 1 }; if (r2.bad) throw new Error("reçu mais non enregistré, stockage plein.");
+      bundleExtras(nb); window.GARMIN_BUNDLE = slim(nb); sset(BUNK, JSON.stringify(window.GARMIN_BUNDLE)); sset(BUNSTAMP, remStamp); refreshAll(); applied = true;
     }
     return { applied: applied, pushed: pushed };
   }
+  function slim(b) { return { format: b.format, generated_at: b.generated_at, slim: 1, nPolar: (b.polar || []).length, polar: [], velo: [], raquette: [] }; }
+  function bundleExtras(b) { try { if ((b.polar || []).length) App.polarImport({ seances: b.polar }, "Dossier polar_guidees"); (b.velo || []).forEach(function (x) { App.veloImport(x, "Dossier polar_seances"); }); if ((b.raquette || []).length) App.raquetteImport({ format: "polar-seance-raquette", seances: b.raquette }, "Dossier polar_seances"); } catch (e) { quiet(e); } }
   /* Traces GPS : chiffrées comme le reste ; le Mac (qui a garmin_traces.js) les dépose, les autres appareils les reprennent. Désactivable. */
   async function syncTraces(c, pass) {
     if (c.traces === false) return { applied: false, pushed: false };
@@ -4375,8 +4439,8 @@ refreshAll();
       Object.keys(T).forEach(function (k) { if (!(k in remote) || Sync.hashOf(remote[k]) !== Sync.hashOf(T[k])) { out[k] = T[k]; changed = true; } });
       if (changed) { var e = await Sync.encrypt({ v: 1, traces: out }, pass, salt), r = await Sync.ghPut(g, TFILE, e.text, rem && rem.sha, "traces GPS " + device()); if (r === "ok") pushed = true; }
     } else if (rem) {
-      var txt = JSON.stringify(remote), old = sget(TKEY) || "";
-      if (txt !== old && sset(TKEY, txt)) applied = true;
+      var txt = JSON.stringify(remote), old = (await Reserve.get(TKEY)) || "";
+      if (txt !== old) { if (!(await Reserve.set(TKEY, txt))) throw new Error("reçues mais non enregistrées, stockage plein."); window.GARMIN_TRACES = remote; calm().then(refreshAll).catch(quiet); applied = true; }
     }
     return { applied: applied, pushed: pushed };
   }
@@ -4402,12 +4466,12 @@ refreshAll();
     if (busy) return; var c = cfg(); if (!ready(c)) { if (mode === "manual") setStatus("Renseigne le dépôt, le jeton et le mot de passe.", true); return; }
     busy = true; var pass = c.pass || mem.pass; setStatus("Synchronisation…");
     try {
-      var g = gh(c), res = null, doc = null, salt = null, rem = null, ok = false, att, snap = {}, skipped = [], failed = [], asked;
+      var warn = [], g = gh(c), res = null, doc = null, salt = null, rem = null, ok = false, att, snap = {}, skipped = [], failed = [], asked;
       for (att = 0; att < 4 && !ok; att++) {
         rem = await Sync.ghGet(g, FILE); doc = { v: 1, keys: {} }; salt = null;
         if (rem) { var d = await Sync.decrypt(rem.text, pass); doc = d.obj; salt = d.salt; }
         snap = {}; SPECS.forEach(function (sp) { snap[sp.key] = Sync.stable(readKey(sp.key)); });
-        res = Sync.plan(SPECS, readKey, jget(BASEK, {}), doc, Date.now(), asked === undefined ? (mode === "manual" ? function (al) { asked = askLoss(al); return asked; } : null) : function () { return asked; });
+        res = Sync.plan(SPECS, readKey, jget(BASEK, {}), doc, Date.now(), asked === undefined ? (mode === "restore" ? function () { return true; } : mode === "manual" ? function (al) { asked = askLoss(al); return asked; } : null) : function () { return asked; });
         Object.keys(doc.keys || {}).forEach(function (k) { if (!(k in res.doc.keys)) res.doc.keys[k] = doc.keys[k]; });
         if (mode === "background" && Object.keys(res.writes).length) { pending = true; showBanner(true, res.stats.keys); setStatus("Des données plus récentes attendent : touche « Mettre à jour »."); return; }
         if (Sync.stable(res.doc.keys) !== Sync.stable(doc.keys || {})) {
@@ -4422,16 +4486,18 @@ refreshAll();
       if (skipped.length) Journal.add("synchro", "saisie modifiée pendant la synchronisation, non écrasée : " + skipped.join(", "));
       try { if (typeof corrLoad === "function") { var cb = JSON.stringify(CORR); corrLoad(); if (JSON.stringify(CORR) !== cb && typeof refreshAll === "function") refreshAll(); } } catch (e) { quiet(e); } // corrections reçues : recalcule records, 1RM et tableaux sans attendre un rechargement
       sset(BASEK, JSON.stringify(res.base));
-      var bu = { applied: false, pushed: false }; try { bu = await syncBundle(c, pass); } catch (be) { setStatus("Données de saisie synchronisées ; bloc Garmin : " + be.message, true); }
+      var bu = { applied: false, pushed: false }; try { bu = await syncBundle(c, pass); } catch (be) { warn.push("bloc Garmin : " + be.message); }
       var po = { n: 0 }; try { po = await syncPolar(cfg(), pass); } catch (pe) { quiet(pe); }
-      var tr = { applied: false, pushed: false }; try { tr = await syncTraces(cfg(), pass); } catch (te) { setStatus("Saisies synchronisées ; traces GPS : " + te.message, true); }
+      var tr = { applied: false, pushed: false }; try { tr = await syncTraces(cfg(), pass); } catch (te) { warn.push("traces GPS : " + te.message); }
       await patchCfg({ last: Date.now() }); pending = false; showBanner(false);
       var s = res.stats, msg = "Synchronisé à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + " : " + s.applied + " reçu(s), " + s.pushed + " envoyé(s)" + (s.conflicts ? ", " + s.conflicts + " conflit(s) résolus en gardant cet appareil" : "") + (s.keys ? " [" + keysText(s.keys) + "]" : "") + (bu.pushed ? " · données Garmin envoyées" : "") + (bu.applied ? " · données Garmin reçues" : "") + (tr.pushed ? " · traces GPS envoyées" : "") + (tr.applied ? " · traces GPS reçues" : "") + (po.n ? " · " + po.n + " séance(s) Polar reprise(s)" : "") + (polarSeen ? " · côté Polar : " + polarSeen.guided + " séance(s) guidée(s)" + (polarSeen.bad > 0 ? " (" + polarSeen.bad + " déjà présente(s) ou illisible(s))" : "") + ", " + polarSeen.raq + " de raquette, " + polarSeen.echo + " Echo Bike" : "") + ".";
       if (failed.length) setStatus("Stockage plein : " + failed.map(function (k) { return k.replace("suivi-", ""); }).join(", ") + " reçu(s) mais non enregistré(s). Rien n’a été supprimé ; libère de la place puis resynchronise.", true);
       else if (res.held.length) setStatus("Synchro partielle : " + res.held.map(function (a) { return a.n + " élément(s) de « " + a.key.replace("suivi-", "") + " »"; }).join(", ") + " ont disparu de cet appareil. Touche « Synchroniser » pour choisir : récupérer ou supprimer partout.", true);
+      else if (warn.length) setStatus("Saisies synchronisées ; " + warn.join(" ; "), true);
       else setStatus(msg + (res.recovered.length ? " Récupéré depuis le dépôt : " + res.recovered.map(function (k) { return k.replace("suivi-", ""); }).join(", ") + "." : ""));
-      if ((Object.keys(res.writes).length || bu.applied || tr.applied) && !window.__syncNoReload) { var last = Number(sessionStorage.getItem("suivi-sync-reload") || 0); if (Date.now() - last > 20000) { sessionStorage.setItem("suivi-sync-reload", String(Date.now())); location.reload(); } }
-      renderPanel();
+      if (Object.keys(res.writes).length && holdReload) owed = true;
+      if (Object.keys(res.writes).length && mode !== "restore" && !holdReload && !window.__syncNoReload) { var last = Number(sessionStorage.getItem("suivi-sync-reload") || 0); if (Date.now() - last > 20000) { sessionStorage.setItem("suivi-sync-reload", String(Date.now())); if (!staleT) staleT = setTimeout(reloadStale, 50); } }
+      renderPanel(); return !failed.length && !res.held.length;
     } catch (e) { setStatus(e.message || String(e), true); } finally { busy = false; }
   }
   function schedule() { if (!ready() || timer) return; timer = setTimeout(function () { timer = null; run("background"); }, 30000); }
@@ -4444,7 +4510,7 @@ refreshAll();
     h.innerHTML = '<p class="note">Connecté à <b>' + esc2(c.repo) + "</b>" + (c.last ? " · dernière synchronisation le " + new Date(c.last).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "") + ".</p>" +
       (!c.pass && !mem.pass ? '<div class="profile-grid"><label>Mot de passe de chiffrement<input id="syPassNow" type="password" autocomplete="current-password"></label></div>' : "") +
       '<label class="note"><input type="checkbox" id="syTr"' + (c.traces === false ? "" : " checked") + '> Synchroniser aussi les traces GPS (chiffrées) pour voir les cartes sur tous les appareils</label>' +
-      '<div class="toolbar"><button type="button" id="syNow">Synchroniser maintenant</button><button type="button" class="alt" id="syOff">Déconnecter cet appareil</button></div><p id="syncStatus" class="note" aria-live="polite"></p>' + steps;
+      '<div class="toolbar"><button type="button" id="syNow">Synchroniser maintenant</button><button type="button" class="alt" id="syOff">Déconnecter cet appareil</button></div><p id="syncStatus" class="note" aria-live="polite"></p><div id="syVers"></div>' + steps; if (App.versionsDraw) App.versionsDraw();
     document.getElementById("syTr").onchange = function () { patchCfg({ traces: this.checked }); };
     document.getElementById("syNow").onclick = function () { var p = document.getElementById("syPassNow"); if (p && p.value) mem.pass = p.value; run("manual"); };
     document.getElementById("syOff").onclick = function () { if (!confirm("Déconnecter cet appareil ? Tes données locales restent ici, rien n’est supprimé dans le dépôt.")) return; try { localStorage.removeItem(CFGK); localStorage.removeItem(BASEK); } catch (e) { quiet(e); } CM = {}; mem.pass = ""; renderPanel(); };
@@ -4463,18 +4529,89 @@ refreshAll();
     } catch (e) { setStatus(e.message, true); }
   }
   try { if (location.protocol !== "file:") { ["homeLink", "modeSw"].forEach(function (i) { var x = document.getElementById(i); if (x) x.hidden = false; }); } } catch (e) { quiet(e); }
+  App.syncApi = { specs: SPECS, file: FILE, read: readKey, write: writeKey, gh: function () { return gh(cfg()); }, pass: function () { return cfg().pass || mem.pass; }, run: async function (m) { for (var i = 0; i < 60 && busy; i++) await new Promise(function (r) { setTimeout(r, 500); }); holdReload = true; try { return await run(m); } finally { holdReload = false; } }, release: function () { if (owed && !staleT && !window.__syncNoReload) { owed = false; staleT = setTimeout(reloadStale, 50); } } };
+  /* Ancien stockage : le bloc Garmin déjà importé est réduit à un repère ; les traces passent dans la réserve, puis les cartes se dessinent */
+  try { var fb = window.GARMIN_BUNDLE; if (!window.__bundleFile && fb && fb.files && sget("suivi-bundle-stamp") === fb.generated_at) { window.GARMIN_BUNDLE = slim(fb); sset(BUNK, JSON.stringify(window.GARMIN_BUNDLE)); } } catch (e) { quiet(e); }
+  if (!window.__tracesFile) Reserve.move(TKEY).then(function () { return Reserve.get(TKEY); }).then(function (t) { if (!t || window.GARMIN_TRACES) return; window.GARMIN_TRACES = JSON.parse(t); etat(); return calm().catch(quiet).then(refreshAll); }).catch(function (e) { window.__tracesErr = 1; quiet(e); });
   App.syncRun = run; App.etatRender = etat; etat(); App.syncSpecs = SPECS;
   var oldReset = memoReset; memoReset = function () { oldReset(); schedule(); };
   /* Deux onglets ouverts : dès qu'un autre onglet écrit, celui-ci se recharge pour ne pas réécrire une liste périmée (reporté tant qu'une saisie est en cours) */
   var staleT = null;
-  function typing() { var e = document.activeElement; return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|button|submit|file)$/.test(e.type) && e.value !== e.defaultValue); }
+  var lastKey = { el: null, at: 0 }, holdReload = false, owed = false; document.addEventListener("input", function (e) { lastKey = { el: e.target, at: Date.now() }; }, true);
+  /* saisie en cours : champ actif modifié, ou champ rempli il y a moins de 30 s (on passe d'un champ à l'autre, le clavier se ferme) */
+  function typing() { var l = lastKey.el; if (l && l.isConnected && l.value && /^(INPUT|TEXTAREA)$/.test(l.tagName) && !/^(checkbox|radio|file|range)$/.test(l.type) && Date.now() - lastKey.at < 30000) return true; var e = document.activeElement; return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|button|submit|file)$/.test(e.type) && e.value !== e.defaultValue); }
   function reloadStale() { staleT = null; if (typing() || busy) { staleT = setTimeout(reloadStale, 1500); return; } if (!window.__syncNoReload) location.reload(); }
+  async function calm() { for (var i = 0; i < 40 && typing(); i++) await new Promise(function (r) { setTimeout(r, 1500); }); if (typing()) throw new Error("reporté, saisie en cours."); }
   window.addEventListener("storage", function (e) { if (!staleT && e.key && e.newValue !== e.oldValue && SPECS.some(function (sp) { return sp.key === e.key; })) staleT = setTimeout(reloadStale, 150); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden && ready() && !busy) run("background"); });
   Sync.cfgLoad(CFGK).then(function (c) { CM = c; }, function (e) { Journal.add("coffre", "lecture de la configuration impossible : " + (e && e.message)); CM = jget(CFGK, {}); }).then(function () {
     renderPanel(); pillIdle(); if (CM.vaultLost) setStatus("Le coffre de cet appareil est illisible (données du navigateur effacées ?) : reconnecte l’appareil.", true);
     if (ready()) setTimeout(function () { run("load"); }, 300);
   });
+})();
+
+'use strict';
+/* ===== Revenir à une version précédente =====
+   Chaque synchronisation laisse une version chiffrée dans l'historique du dépôt privé. Ici : choisir un jour, voir ce qu'il contient, puis
+   récupérer ce qui manque (rien n'est supprimé) ou revenir exactement à cette version. Une copie de secours est gardée avant toute écriture. */
+(function () {
+  var A = App.syncApi, LABELS = { "suivi-extra": "pesées et mesures", "suivi-seances": "séries saisies", "suivi-tractions": "tractions", "suivi-rir": "RIR", "suivi-polar": "séances guidées", "suivi-nutri": "aliments notés", "suivi-aliments": "aliments enregistrés", "suivi-ingredients": "ingrédients", "suivi-repas-types": "repas types", "suivi-eau": "jours d’eau", "suivi-velo": "séances Echo Bike", "suivi-corrections": "corrections", "suivi-seed": "historique d’origine" };
+  var list = [], sel = "", busy = false, msg = "", err = false, open = false;
+  function host() { return document.getElementById("syVers"); }
+  function say(t, e) { msg = t; err = !!e; draw(); }
+  function day(at) { return new Date(at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  /* Une version par jour (la dernière), et toutes celles des deux derniers jours */
+  function pick(all) { var seen = {}, lim = all.length ? Date.parse(all[0].at) - 2 * 864e5 : 0; return all.filter(function (c, i) { var d = isoOf(new Date(c.at)), first = !seen[d]; seen[d] = 1; return i > 0 && (first || Date.parse(c.at) > lim); }); }
+  function size(v) { return Array.isArray(v) ? v.length : v && typeof v === "object" ? (Array.isArray(v.W) ? v.W.length + (v.L || []).length : Object.keys(v).length ? 1 : 0) : 0; }
+  App.versionPick = pick;
+  /* État des données dans la version choisie : ce que recevrait un appareil neuf */
+  function values(doc) {
+    var specs = A.specs.filter(function (sp) { return doc.keys && doc.keys[sp.key]; });
+    return Sync.plan(specs, function (k) { return specs.filter(function (x) { return x.key === k; })[0].kind === "blob" ? null : []; }, {}, doc, Date.now(), null).writes;
+  }
+  function missing(now, old) { // éléments de l'ancienne version absents aujourd'hui
+    var out = {}; A.specs.forEach(function (sp) { if (!(sp.key in old)) return; var cur = now(sp.key);
+      if (sp.kind === "blob") { if (!size(cur) && size(old[sp.key])) out[sp.key] = old[sp.key]; return; }
+      var have = {}; Sync.toRecords(sp, cur).forEach(function (r) { have[r.id] = 1; }); var add = Sync.toRecords(sp, old[sp.key]).filter(function (r) { return !have[r.id]; }).map(function (r) { return r.rec; }); if (add.length) out[sp.key] = cur.concat(add); });
+    return out;
+  }
+  function write(vals) { // tout ou rien
+    var keys = Object.keys(vals), prev = {}, ok = true; keys.forEach(function (k) { prev[k] = sget(k); });
+    keys.forEach(function (k) { if (ok) ok = A.write(k, vals[k]); });
+    if (!ok) keys.forEach(function (k) { if (prev[k] === null) sdel(k); else sset(k, prev[k]); });
+    return ok;
+  }
+  async function load() {
+    busy = true; say("Lecture de l’historique…");
+    try { list = pick(await Sync.ghCommits(A.gh(), A.file, 5)); sel = ""; say(list.length ? "" : "Une seule version existe pour l’instant."); } catch (e) { say(e.message, true); }
+    busy = false; draw();
+  }
+  async function back(exact) {
+    if (busy || !sel) return; busy = true; var c = list.filter(function (x) { return x.sha === sel; })[0];
+    try {
+      say("Synchronisation avant le retour…"); if (!(await A.run("manual"))) throw new Error("Synchronisation impossible : rien n’a été modifié. Le message de la synchro indique pourquoi.");
+      say("Lecture de la version du " + day(c.at) + "…"); var g = A.gh(); g.branch = c.sha; var f = await Sync.ghGet(g, A.file); if (!f) throw new Error("Version introuvable.");
+      var old = values((await Sync.decrypt(f.text, A.pass())).obj || {}), add = missing(A.read, old), lines = [], vals = exact ? old : add;
+      A.specs.forEach(function (sp) { if (!(sp.key in old)) return; var a = size(A.read(sp.key)), b = exact ? size(old[sp.key]) : size(sp.key in add ? add[sp.key] : A.read(sp.key)); if (a !== b) lines.push("• " + (LABELS[sp.key] || sp.key.replace("suivi-", "")) + " : " + a + " → " + b); });
+      if (!Object.keys(vals).length) { say("Rien ne manque par rapport à cette version."); return; }
+      if (!confirm((exact ? "Revenir exactement à la version du " : "Récupérer ce qui manque depuis la version du ") + day(c.at) + " ?\n\n" + (lines.length ? lines.join("\n") : "Mêmes nombres d’éléments ; les contenus modifiés depuis reprennent leur ancienne valeur.") + "\n\n" + (exact ? "Ce qui a été ajouté ou modifié depuis disparaît, ici et sur tes autres appareils." : "Rien n’est supprimé ni modifié.") + "\nL’état actuel est gardé dans les copies de secours.")) { say("Annulé : rien n’a été modifié."); return; }
+      if (!(await App.snapNow("avant retour"))) throw new Error("Copie de secours impossible : rien n’a été modifié.");
+      if (!write(vals)) throw new Error("Stockage plein : rien n’a été modifié.");
+      var sent = await A.run("restore"); msg = "Version du " + day(c.at) + (exact ? " restaurée" : " : éléments manquants récupérés") + (sent ? "." : " ici ; l’envoi aux autres appareils se fera à la prochaine synchro."); Journal.add("synchro-ok", msg);
+      if (!window.__syncNoReload) { toastMsg(msg); setTimeout(function () { location.reload(); }, 1200); }
+    } catch (e) { msg = e.message || String(e); err = true; } finally { busy = false; draw(); A.release(); }
+  }
+  function draw() {
+    var h = host(); if (!h) return;
+    h.innerHTML = '<details' + (open ? " open" : "") + '><summary>Revenir à une version précédente</summary><p class="note">Une donnée effacée par erreur ? Chaque synchronisation garde une version chiffrée dans ton dépôt privé.</p>' +
+      (list.length ? '<label>Version<select id="vSel"' + (busy ? " disabled" : "") + '><option value="">Choisir un jour</option>' + list.map(function (c) { return '<option value="' + esc(c.sha) + '"' + (c.sha === sel ? " selected" : "") + ">" + esc(day(c.at)) + "</option>"; }).join("") + "</select></label>" : "") +
+      '<div class="toolbar">' + (list.length ? '<button type="button" id="vAdd"' + (busy || !sel ? " disabled" : "") + '>Récupérer ce qui manque</button><button type="button" class="alt" id="vExact"' + (busy || !sel ? " disabled" : "") + ">Revenir exactement à cette version</button>" : '<button type="button" id="vLoad"' + (busy ? " disabled" : "") + ">Voir les versions</button>") + "</div>" +
+      '<p class="note' + (err ? " bad" : "") + '" aria-live="polite">' + esc(msg) + "</p></details>";
+    h.querySelector("details").ontoggle = function () { open = this.open; };
+    var b = document.getElementById("vLoad"); if (b) b.onclick = load; if (!list.length) return;
+    document.getElementById("vSel").onchange = function () { sel = this.value; msg = ""; err = false; draw(); }; document.getElementById("vAdd").onclick = function () { back(false); }; document.getElementById("vExact").onclick = function () { back(true); };
+  }
+  App.versionsDraw = draw; App.versionsLoad = load; App.versionsBack = back; App.versionsSelect = function (s) { sel = s; }; App.versionsState = function () { return { list: list, msg: msg, err: err }; }; draw();
 })();
 
 </script>
@@ -4855,7 +4992,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.08" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.09" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
@@ -5120,7 +5257,7 @@ refreshAll();
   function perm(ask){if(!handle)return Promise.resolve(false);var o={mode:"readwrite"};
     return handle.queryPermission(o).then(function(p){return p==="granted"?true:ask?handle.requestPermission(o).then(function(q){return q==="granted"}):false}).catch(function(){return false})}
   function write(){return perm(false).then(function(ok){if(!ok)return false;var text=JSON.stringify(backupPack(),function(k,v){return k==="created_at"?undefined:v},2);if(text===last)return true;
-    return handle.getFileHandle(FILE,{create:true}).then(function(f){return f.createWritable()}).then(function(w){return w.write(JSON.stringify(backupPack(),null,2)).then(function(){return w.close()})}).then(function(){last=text;sset("suivi-last-backup",new Date().toISOString());if(typeof renderToday==="function")setTimeout(renderToday,0);msg="Dernière écriture : "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+".";return true})}).catch(function(e){msg="Écriture impossible : "+e.message+".";return false})}
+    return handle.getFileHandle(FILE,{create:true}).then(function(f){return f.createWritable()}).then(function(w){return w.write(JSON.stringify(backupPack(),null,2)).then(function(){return w.close()})}).then(function(){return handle.getFileHandle(FILE)}).then(function(f){return f.getFile()}).then(function(f){return f.text()}).then(function(t){backupCheck(t);last=text;sset("suivi-last-backup",new Date().toISOString());if(typeof renderToday==="function")setTimeout(renderToday,0);msg="Dernière écriture : "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+".";return true})}).catch(function(e){msg="Écriture impossible : "+e.message+".";return false})}
   function schedule(){if(!handle)return;clearTimeout(timer);timer=setTimeout(function(){write().then(draw)},4000)}
   function draw(){var h=$("autoBackup");if(!h)return;
     if(!can){h.innerHTML="<b>Sauvegarde automatique</b><p class=\"note\">Ce navigateur ne permet pas de choisir un dossier (cas de Chrome sur Android). Utilise « Télécharger une sauvegarde complète » : la carte « Aujourd’hui » te rappelle de le faire chaque semaine.</p>";return}

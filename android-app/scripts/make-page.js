@@ -20,6 +20,6 @@ fs.writeFileSync(path.join(www, "shim.js"), shim);
 const loader = fs.readFileSync(path.join(root, "src", "loader.js"), "utf8").replace(/<\/script/gi, "<\\/script");
 for (const page of ["index.html", "suivi.html", "polar.html"]) {
   const code = loader.replace("__PAGE__", page).replace("__BUNDLED__", bundled).replace("__APK__", String(apk));
-  fs.writeFileSync(path.join(www, page), '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Performance Lab</title><style>html{background:#0f172a}</style><script>' + code + "</script></head><body></body></html>");
+  fs.writeFileSync(path.join(www, page), '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Performance Lab</title><style>html{background:#1e1f1c}</style><script>/* fond du thème choisi pendant le chargement */try{var t=localStorage.getItem("suivi-theme");document.documentElement.style.background=t==="light"?"#f4f7fb":t==="dark"?"#0a1020":"#1e1f1c"}catch(e){/* stockage indisponible */}</script><script>' + code + "</script></head><body></body></html>");
 }
 console.log("pages : version", bundled, "· APK", apk, "· polar", Math.round(polar.length / 1024), "Ko");

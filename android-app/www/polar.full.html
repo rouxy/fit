@@ -197,6 +197,7 @@
 <meta name="theme-color" content="#1e1f1c">
 <title>Live · Performance Lab</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2096%2096'%3E%3Crect%20width='96'%20height='96'%20rx='22'%20fill='%231E1F1C'/%3E%3Cg%20transform='translate%2848%2048%29%20scale%28.82%29%20translate%28-48%20-48%29'%3E%3Ccircle%20cx='48'%20cy='48'%20r='34'%20fill='none'%20stroke='%2366D9EF'%20stroke-width='7'/%3E%3Cpath%20d='M8%2052H31L40%2030L54%2072L63%2046H88'%20fill='none'%20stroke='%231E1F1C'%20stroke-width='15'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Cpath%20d='M8%2052H31L40%2030L54%2072L63%2046H88'%20fill='none'%20stroke='%23F92672'%20stroke-width='7'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='80'%20cy='16'%20r='7'%20fill='%23FD971F'/%3E%3C/g%3E%3C/svg%3E">
+<script>/* thème choisi, appliqué avant le premier affichage (sinon la page clignote en mode sombre) */(function(){var t="monokai";try{t=localStorage.getItem("suivi-theme")||localStorage.getItem("polar-theme")||"monokai"}catch(e){/* stockage indisponible */}var r=document.documentElement;r.setAttribute("data-theme",t==="light"?"light":t==="dark"||t==="nuit"?"nuit":"monokai")})();</script>
 <style>
 /* required styles */
 
@@ -927,6 +928,9 @@ html.carte-plein-on, html.carte-plein-on body { overflow: hidden; }
 .fs-close{position:fixed;top:8px;right:8px;z-index:100001;min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--line,#4446);background:var(--panel,#222);color:var(--ink,#eee);font-size:22px;cursor:pointer}
 .fs-stage.rot .fs-head{padding-left:60px;padding-right:0}
 .fs-wrap{position:relative}
+
+/* séance en cours : pas de bouton plein écran sur des courbes redessinées en continu */
+body.g-run .fs-btn,body.e-run .fs-btn,.g-hrspark .fs-btn{display:none!important}
 
 /* Thèmes : chaque couleur est une variable, redéfinie par le thème Monokai */
 :root { --on-main: #071b20; --c-00a888: #00a888; --c-064e3b: #064e3b; --c-065f46: #065f46; --c-0b1220: #0a1020; --c-0f172a: #0a1020; --c-162033: #0d1526; --c-172554: #123a3a; --c-1d4ed8: #2aa897; --c-1e293b: #111a2e; --c-1e3a8a: #17504c; --c-1e40af: #2a9b8b; --c-2563eb: #2dd4bf; --c-334155: #22304a; --c-338ced: #338ced; --c-34d399: #34d399; --c-3b82f6: #2dd4bf; --c-451a03: #3a2810; --c-475569: #5c7080; --c-6ee7b7: #6ee7b7; --c-78350f: #6a4a1c; --c-7f1d1d: #5c2a20; --c-93c5fd: #8ce7c9; --c-94a3b8: #a9b7cc; --c-991b1b: #7c3a2c; --c-bfdbfe: #bdf3e5; --c-cbd5e1: #d6e2e8; --c-e2e8f0: #e6ecf5; --c-e76624: #e76624; --c-ef4444: #ff927e; --c-f1f5f9: #e6ecf5; --c-f87171: #ff927e; --c-fbbf24: #f0b45e; --c-fca5a5: #ffc0b3; --c-fcd34d: #f5c98a; --c-fee2e2: #ffe6e0; }
@@ -1733,11 +1737,11 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.05";
+var APP_VERSION = "6.09";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-function dayFr(iso) { iso = String(iso); return esc(iso.slice(8, 10) + "/" + iso.slice(5, 7)); } // échappé : la date peut venir d'un fichier importé
+function dayFr(iso) { iso = String(iso); var j = (Date.now() - Date.parse(iso.slice(0, 10) + "T12:00:00")) / 864e5; return esc(iso.slice(8, 10) + "/" + iso.slice(5, 7) + (j > 300 || j < -60 ? "/" + iso.slice(2, 4) : "")); } // année ajoutée dès que le jour seul serait ambigu ; échappé : la date peut venir d'un fichier importé
 function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
 function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { if (typeof Journal !== "undefined") Journal.add("stockage", "écriture impossible : " + k + " (" + (e && e.name) + ")"); return false; } }
 function readArr(k) { var a = jget(k, []); return Array.isArray(a) ? a : []; }
@@ -1815,6 +1819,40 @@ var Journal = (function () {
   }
   return { add: add, load: load, clear: clear, report: report, render: render, sizes: sizes };
 })();
+
+/* Réserve : grosses données relisibles (traces GPS, copies de secours) dans IndexedDB, au lieu du stockage de la page (≈ 5 Mo pour tout).
+   Textes seulement. Une ancienne valeur restée dans le stockage de la page est encore lue, et n'est effacée qu'une fois la copie relue. Sans IndexedDB : stockage de la page. */
+var Reserve = (function () {
+  var dbp = null;
+  function open() {
+    if (!dbp) dbp = new Promise(function (ok, ko) {
+      if (typeof indexedDB === "undefined" || !indexedDB) return ko(new Error("IndexedDB absent"));
+      var t = setTimeout(function () { ko(new Error("IndexedDB ne répond pas")); }, 5000), q = indexedDB.open("perflab-reserve", 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore("kv"); };
+      q.onsuccess = function () { clearTimeout(t); q.result.onversionchange = function () { q.result.close(); dbp = null; }; ok(q.result); };
+      q.onerror = function () { clearTimeout(t); ko(q.error); };
+    }).catch(function (e) { dbp = null; throw e; });
+    return dbp;
+  }
+  function tx(mode, fn) { return open().then(function (db) { return new Promise(function (ok, ko) { var t = db.transaction("kv", mode), r = fn(t.objectStore("kv")); t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { ko(t.error || new Error("écriture annulée")); }; }); }); }
+  async function get(k) {
+    var old = sget(k); if (old !== null) return old; // valeur de repli ou pas encore déplacée : c'est toujours la plus récente (set l'efface après relecture)
+    try { var v = await tx("readonly", function (s) { return s.get(k); }); return typeof v === "string" ? v : null; } catch (e) { quiet(e); return null; }
+  }
+  async function set(k, v) {
+    v = String(v);
+    try {
+      await tx("readwrite", function (s) { return s.put(v, k); });
+      if ((await tx("readonly", function (s) { return s.get(k); })) !== v) throw new Error("relecture différente");
+      sdel(k); return true;
+    } catch (e) { quiet(e); if (typeof Journal !== "undefined" && typeof indexedDB !== "undefined") Journal.add("stockage", "réserve indisponible pour " + k + " : " + (e && e.message)); return sset(k, v); }
+  }
+  async function move(k) { var old = sget(k); return old === null ? true : set(k, old); }
+  return { get: get, set: set, move: move };
+})();
+/* Place occupée dans le stockage de la page : tous les navigateurs s'arrêtent vers 5,2 millions de caractères par site */
+var STORE_MAX = 5242880;
+function storeUse() { var n = 0, i, k; try { for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || "").length; } } catch (e) { quiet(e); } return { used: n, pct: Math.round(n / STORE_MAX * 100) }; }
 
 /* ===== Synchronisation chiffrée entre appareils via un dépôt GitHub privé =====
    Moteur sans interface : chiffrement (PBKDF2 + AES-GCM), fusion à trois voies par enregistrement, client GitHub.
@@ -1985,6 +2023,14 @@ var Sync = (function () {
     else { var rr = await fetch(ghUrl(cfg, path) + "?ref=" + encodeURIComponent(cfg.branch || "main"), { headers: ghHeaders(cfg, true), cache: "no-store" }); if (!rr.ok) return ghFail(rr, "Lecture"); text = await rr.text(); }
     return { sha: j.sha, text: text };
   }
+  // Versions successives d'un fichier, de la plus récente à la plus ancienne : [{sha, at}] (100 par page)
+  async function ghCommits(cfg, path, pages) {
+    var out = [], p; for (p = 1; p <= (pages || 1); p++) {
+      var r = await fetch("https://api.github.com/repos/" + cfg.repo + "/commits?path=" + encodeURIComponent(path) + "&sha=" + encodeURIComponent(cfg.branch || "main") + "&per_page=100&page=" + p, { headers: ghHeaders(cfg, false), cache: "no-store" });
+      if (!r.ok) return ghFail(r, "Historique"); var j = await r.json(); if (!Array.isArray(j)) break;
+      j.forEach(function (c) { var d = c && c.commit && ((c.commit.committer || {}).date || (c.commit.author || {}).date); if (c && /^[0-9a-f]{7,64}$/i.test(c.sha) && d) out.push({ sha: c.sha, at: d }); }); if (j.length < 100) break;
+    } return out;
+  }
   // Retourne "ok" ou "conflict" (le fichier a changé depuis la lecture)
   async function ghPut(cfg, path, text, sha, message) {
     var body = { message: message, content: b64(enc.encode(text)), branch: cfg.branch || "main" }; if (sha) body.sha = sha;
@@ -1999,7 +2045,7 @@ var Sync = (function () {
     if (/^[\w.-]+$/.test(v)) return v + "/fit-data";
     return /^[\w.-]+\/[\w.-]+$/.test(v) ? v : "";
   }
-  return { repoOf: repoOf, cfgLoad: cfgLoad, cfgSave: cfgSave, SCHEMA: SCHEMA, stable: stable, encrypt: encrypt, decrypt: decrypt, hashOf: hashOf, mergeRecords: mergeRecords, mergeAll: mergeAll, plan: plan, commit: commit, toRecords: toRecords, ghGet: ghGet, ghPut: ghPut, b64: b64, ITER: ITER };
+  return { repoOf: repoOf, cfgLoad: cfgLoad, cfgSave: cfgSave, SCHEMA: SCHEMA, stable: stable, encrypt: encrypt, decrypt: decrypt, hashOf: hashOf, mergeRecords: mergeRecords, mergeAll: mergeAll, plan: plan, commit: commit, toRecords: toRecords, ghCommits: ghCommits, ghGet: ghGet, ghPut: ghPut, b64: b64, ITER: ITER };
 })();
 
 /* Modules activables (« Mes fonctions ») : l'utilisateur choisit ce qu'il veut voir. Masquer ne supprime ni ne désynchronise rien : les données restent enregistrées.
@@ -2233,7 +2279,8 @@ function plotWidth(def) { var w = window.innerWidth || def; return w <= 760 ? Ma
   var ov = null, opener = null, lastScan = 0, timer = null;
   var NOLAYOUT = null;
   function wide(el) {
-    if (el.closest(".fs-ov, .mk, .gauge, .gauge-row, button, summary, a") || el.getAttribute("data-nofs") !== null) return false;
+    if (/\b[ge]-run\b/.test(document.body.className)) return false; // séance en cours : les courbes se redessinent sans arrêt, le bouton clignoterait
+    if (el.closest(".fs-ov, .g-hrspark, .mk, .gauge, .gauge-row, button, summary, a") || el.getAttribute("data-nofs") !== null) return false;
     if (NOLAYOUT === null) NOLAYOUT = document.body.getBoundingClientRect().width === 0;
     var r = el.getBoundingClientRect(), w = r.width, h = r.height;
     if (NOLAYOUT && !w) { var vb = (el.getAttribute("viewBox") || "").split(/[ ,]+/); w = +vb[2] || 0; h = +vb[3] || 0; }
@@ -2323,7 +2370,7 @@ var PROGRAMME = (function () {
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] },
     pushB: { name: "Push B", tag: "hypertrophie", abs: "C", ex: [
       { id: "bench_barre", name: "Développé couché", re: "^developpe couche", sets: 5, lo: 8, hi: 10, load: 58, step: 2, rest: 120, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
-      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Par jambe, descente en 3 s" },
+      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre, descente en 3 s" },
       { id: "pompes_lest", name: "Pompes lestées", re: "^pompes", sets: 3, lo: 12, hi: 15, load: 10, step: 2.5, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
@@ -2368,10 +2415,16 @@ var PROGRAMME = (function () {
 /* ---- Règles de charge communes (Polar : séance guidée ; Suivi : cibles) ---- */
 // 1RM estimé (Epley) à partir d'une charge et du nombre de répétitions possibles (répétitions faites + répétitions en réserve)
 function epley(load, repsPossible) { return load * (1 + repsPossible / 30); }
-// Semaine d'allègement : 1 série de moins (minimum 1), 90 % de la charge (au 0,5 kg), RIR 3 à 4. Renvoie les champs modifiés d'un exercice.
+// Semaine d'allègement : 1 série de moins (minimum 1), environ 90 % de la charge (au palier du matériel), RIR 3 à 4. Renvoie les champs modifiés d'un exercice.
+// Charge réduite réellement chargeable : on descend d'un nombre entier de paliers du matériel (58 kg −5 % = 56 kg par pas de 2, pas 55).
+// Si la baisse est plus petite qu'un demi-palier, la charge ne change pas : c'est la réserve (RIR) qui allège.
+function gridLoad(base, factor, step) {
+  if (!(step > 0)) return Math.round(base * factor * 2) / 2;
+  return Math.max(0, Math.round((base - Math.round(base * (1 - factor) / step + 1e-6) * step) * 100) / 100);
+}
 function deloadOf(ex) {
   var out = { sets: Math.max(1, ex.sets - 1), rir: "3–4", rirMin: 3 };
-  if (ex.load > 0) out.load = Math.round(ex.load * 0.9 * 2) / 2;
+  if (ex.load > 0) out.load = gridLoad(ex.load, 0.9, ex.step);
   return out;
 }
 
@@ -2403,12 +2456,63 @@ function adaptLevel(c) {
   return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why };
 }
 function adaptEx(x, ad) {
-  var o = Object.assign({}, x), r5 = function (v) { return Math.round(v * 2) / 2; };
+  var o = Object.assign({}, x);
   if (ad.level === "low") Object.assign(o, deloadOf(o));
-  else if (ad.level === "mid") { if (o.load > 0 && o.step > 0) o.load = r5(o.load * 0.95); o.rirMin = Math.max(o.rirMin || 1, 2); o.rir = "2–3"; }
-  if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = r5(o.load * 0.9);
+  else if (ad.level === "mid") { if (o.load > 0 && o.step > 0) o.load = gridLoad(o.load, 0.95, o.step); o.rirMin = Math.max(o.rirMin || 1, 2); o.rir = "2–3"; }
+  if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = gridLoad(o.load, 0.9, o.step);
   return o;
 }
+
+/* ===== Bloc de programme (6 semaines) : partagé par Suivi (réglage, bilan) et Live (séance guidée) =====
+   État « suivi-bloc » (synchronisé, chiffré) : { v:1, n, start: lundi ISO, vars:[{k,id,v,from}], hist:[{n,start,end}] }.
+   Le bloc ne touche ni aux charges de base ni au nombre de séries hors semaine allégée : il règle la réserve (RIR) et donc le moment où l'on monte. */
+var BLOC_KEY = "suivi-bloc", BLOC_WEEKS = 6;
+var BLOC_PHASES = [
+  { t: "Reprise", rir: "2–3", min: 2, s: "Garde 2 à 3 répétitions en réserve et soigne le geste." },
+  { t: "Construction", rir: "2", min: 2, s: "Garde 2 répétitions en réserve ; ajoute des répétitions avant la charge." },
+  { t: "Construction", rir: "2", min: 2, s: "Garde 2 répétitions en réserve ; monte la charge quand toutes les séries sont en haut de la fourchette." },
+  { t: "Intensification", rir: "1–2", min: 1, s: "Tu peux finir à 1 répétition en réserve sur la dernière série." },
+  { t: "Intensification", rir: "1–2", min: 1, s: "Semaine la plus exigeante : dors et mange assez, 1 répétition en réserve suffit." },
+  { t: "Semaine allégée", rir: "3–4", min: 3, deload: true, s: "Une série de moins et environ 10 % de charge en moins. C’est prévu, pas un recul." }
+];
+/* Variantes d'un bloc à l'autre : exercices secondaires seulement, aucun mouvement au-dessus de la tête. Le couché, les tractions, le rowing et le RDL restent, pour mesurer la force. */
+var BLOC_VARIANTS = [
+  { k: "pushB", id: "bulgarian", ex: { id: "fentes_ar", name: "Fentes arrière", re: "^fentes arriere", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 20, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre ; plus facile à équilibrer" } },
+  { k: "pullA", id: "curl_ez", ex: { id: "curl_marteau", name: "Curl marteau", re: "^curl marteau", sets: 3, lo: 10, hi: 12, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Pouces vers le haut, charge par haltère" } },
+  { k: "pullB", id: "curl_alt", ex: { id: "curl_mart_alt", name: "Curl marteau alterné", re: "^curl marteau", alt: 1, sets: 3, lo: 12, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras, pouces vers le haut" } }
+];
+function blocAdd(iso, n) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoDay(d.getTime()); }
+function blocDiff(a, b) { return Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5); }
+function blocMonday(iso) { return blocAdd(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7)); }
+function blocIso(s) { return /^\d{4}-\d\d-\d\d$/.test(String(s)); }
+function blocState() {
+  var o = jget(BLOC_KEY, null); if (!o || typeof o !== "object" || Array.isArray(o)) o = {};
+  return { v: 1, n: Number(o.n) || 0, start: blocIso(o.start) ? o.start : "", vars: (Array.isArray(o.vars) ? o.vars : []).filter(function (x) { return x && blocIso(x.from); }), hist: (Array.isArray(o.hist) ? o.hist : []).filter(function (x) { return x && blocIso(x.start) && blocIso(x.end); }) };
+}
+/* Semaine du bloc à une date : null (pas de bloc, ou pas commencé), { over:true } après la 6e semaine, sinon { i:1..6, t, rir, min, deload, s } */
+function blocWeek(iso, st) {
+  st = st || blocState(); if (!st.start || iso < st.start) return null;
+  var i = Math.floor(blocDiff(st.start, iso) / 7); if (i >= BLOC_WEEKS) return { over: true };
+  return Object.assign({ i: i + 1, n: st.n }, BLOC_PHASES[i]);
+}
+/* Dates (7 jours) des semaines allégées passées, en cours ou prévues : { "2027-02-08": 1, … } */
+function blocDeloadDates(st) {
+  st = st || blocState(); var m = {}, add = function (start, end) { for (var i = 35; i < 42; i++) { var d = blocAdd(start, i); if (!end || d < end) m[d] = 1; } };
+  st.hist.forEach(function (h) { add(h.start, h.end); }); if (st.start) add(st.start); return m;
+}
+/* Variante en service pour un exercice à une date : la dernière décision prise à cette date ou avant */
+function blocVariant(key, id, iso, st) {
+  st = st || blocState(); var best = null; st.vars.forEach(function (x) { if (x.k === key && x.id === id && x.from <= iso && (!best || x.from >= best.from)) best = x; });
+  if (!best || !best.v) return null; var V = BLOC_VARIANTS.filter(function (x) { return x.k === key && x.id === id && x.ex.id === best.v; })[0]; return V ? V.ex : null;
+}
+/* Exercices d'une séance à une date, variantes comprises */
+function blocEx(key, iso, st) { st = st || blocState(); return PROGRAMME.SESSIONS[key].ex.map(function (e) { return blocVariant(key, e.id, iso, st) || e; }); }
+/* Réserve demandée par la semaine du bloc ; un exercice prudent (RIR minimal 2 : rowing, RDL) ne descend jamais dessous */
+function blocTune(ex, wk) {
+  if (!wk || wk.over || wk.deload) return ex; var o = Object.assign({}, ex), base = ex.rirMin || 1, m = Math.max(base, wk.min);
+  o.rirMin = m; o.rir = base >= 2 && wk.min < 2 ? ex.rir : wk.rir; return o;
+}
+function blocLabel(wk) { return !wk || wk.over ? "" : "Bloc " + wk.n + " · semaine " + wk.i + "/" + BLOC_WEEKS + " · " + wk.t; }
 
 /* ===== Cartes : fond Plan IGN (Géoplateforme, libre et sans clé) + tracé coloré + profil d'altitude =====
    Points attendus : {lat, lon, alt|ele, hr, t} (t en secondes). Dépend de Leaflet (src/shared/vendor/leaflet.js). */
@@ -6645,9 +6749,10 @@ function pcInfo() {
   $("pcClear").hidden = !r;
 }
 // Sorties Garmin avec trace (celles des cartes du Suivi) : lues dans le stockage de la page Suivi, si elle est sur la même origine
-var pcG = { key: "", list: [], tr: null };
+var pcG = { key: "", list: [], tr: null }, pcT = "";
+function pcTraces() { return Reserve.get("suivi-sync-traces").then(function (t) { pcT = t || ""; }); }
 function pcGarmin() {
-  var g = sget("suivi-garmin") || "", t = sget("suivi-sync-traces") || "", key = g.length + ":" + t.length; if (key === pcG.key) return pcG;
+  var g = sget("suivi-garmin") || "", t = pcT, key = g.length + ":" + t.length; if (key === pcG.key) return pcG;
   pcG = { key: key, list: [], tr: null };
   try {
     var G = JSON.parse(g || "[]"), T = t ? JSON.parse(t) : (window.GARMIN_TRACES || null); pcG.tr = T;
@@ -6661,7 +6766,7 @@ function pcFromGarmin(id) {
   if (!r.total) throw new Error("trace trop courte"); return r;
 }
 async function pcFillList() {
-  var sel = $("pcSel"); if (!sel || !Store.db) return; var all = await Store.list();
+  var sel = $("pcSel"); if (!sel || !Store.db) return; await pcTraces(); var all = await Store.list();
   var ok = all.filter(function (m) { return m.counts && m.counts.gps >= 20 && m.status !== "en cours" && m.activity !== "velo"; }).sort(function (a, b) { return b.startMs - a.startMs; }).slice(0, 40), gl = pcGarmin().list;
   sel.innerHTML = '<option value="">Aucun</option>' + (pc.route && pc.route.src === "fichier" ? '<option value="_cur" selected>' + esc(pc.route.name) + " (fichier)</option>" : "") +
     (gl.length ? '<optgroup label="Sorties de la montre (Garmin)">' + gl.map(function (x) { return '<option value="g:' + esc(String(x.id)) + '">' + esc(x.d + " · " + (x.n || x.t || "Activité") + (x.km ? " · " + fr(x.km, 1) + " km" : "")) + "</option>"; }).join("") + "</optgroup>" : "") +
@@ -7657,14 +7762,14 @@ function salleDraw() {
   if (G.phase === "rest") {
     var left = Math.max(0, Math.ceil((G.restUntil - Date.now()) / 1000));
     h += '<div class="salle-lbl">Repos</div><div class="salle-clock">' + clock(left) + "</div>";
-    var next = it ? (it.sets.length > 0 && it.sets.length < (it.def.sets + it.extra) * (it.def.alt ? 2 : 1) ? "Prochaine série · " : "Exercice suivant · ") + esc(e.name) : "";
+    var next = it ? (it.sets.length > 0 && it.sets.length < window.guided.totalSets(it) ? "Prochaine : série " + window.guided.serieTxt(it, it.sets.length + 1) + " · " : "Exercice suivant · ") + esc(e.name) : "";
     h += '<div class="salle-next">' + next + (G.cur ? "<br><b>" + fr(G.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" : "") + "</div>";
     ctl = '<div class="salle-act"><button data-s="r30">+30 s</button><button data-s="skiprest" class="main">Repartir</button></div>';
   } else if (G.phase === "abs") {
     h += '<div class="salle-lbl">Abdos</div>';
   } else if (e) {
-    var N = (e.sets + it.extra) * (e.alt ? 2 : 1), j = it.sets.length + 1;
-    h += '<div class="salle-lbl">' + esc(e.name) + '</div><div class="salle-clock">' + j + "/" + N + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" + (e.alt ? " · bras " + (j % 2 ? "gauche" : "droit") : "") + "</div>";
+    var j = it.sets.length + 1, st = window.guided.serieTxt(it, j).split(" · ");
+    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>";
     if (G.phase === "warm") ctl = '<div class="salle-act"><button data-s="warmdone" class="main">Échauffement fait</button></div>';
     else if (G.cur) {
       saisie = true; var pm = function (id, v, lab) { return '<div class="salle-pm"><button data-s="' + id + '-" aria-label="Moins de ' + id + '">−</button><span>' + v + "<small>" + lab + '</small></span><button data-s="' + id + '+" aria-label="Plus de ' + id + '">+</button></div>'; };
@@ -7756,7 +7861,7 @@ function bilanShare() {
     { id: "rowing_barre", name: "Rowing barre", kind: "halteres", n: 1 }, { id: "rdl", name: "RDL", kind: "halteres", n: 1 },
     { id: "curl_ez", name: "Curl barre EZ", kind: "halteres", n: 1 }, { id: "curl_alt", name: "Curl haltères alternés", kind: "halteres", n: 1 },
     { id: "swings", name: "Kettlebell swings", kind: "halteres", n: 1 }
-  ];
+  ].concat(BLOC_VARIANTS.map(function (V) { return { id: V.ex.id, name: V.ex.name, kind: "halteres", n: 1 }; }));
   NEW_EX.forEach(function (e) { if (!EXERCISES.some(function (x) { return x.id === e.id; })) EXERCISES.push(e); });
   EXERCISES.forEach(function (e) { if (e.id === "dev_ep" || e.id === "dips") e.avoid = true; });
   exercises = function () { return EXERCISES.filter(function (e) { return !e.avoid; }).concat(liftCfg.custom); };
@@ -7785,8 +7890,8 @@ function bilanShare() {
   // Séance avec les ajustements de l'utilisateur appliqués
   // Semaine d'allègement : 1 série de moins par exercice, 90 % des charges (au 0,5 kg), RIR 3 à 4 ; « raw » = programme sans allègement (écran d'ajustement)
   function sessionDef(key, raw) {
-    var d = DEF[key], o = P.over[key] || {}, dl = P.deload && !raw, ai = adaptInfo(), ad = !raw && !dl && ai.on && (ai.level !== "ok" || ai.shoulder) ? ai : null;
-    return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, ex: d.ex.map(function (e) { var x = Object.assign({}, e, o[e.id] || {}); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
+    var d = DEF[key], o = P.over[key] || {}, wk = raw ? null : blocWeek(isoDay(Date.now())), dl = !raw && (P.deload || !!(wk && wk.deload)), ai = adaptInfo(), ad = !raw && !dl && ai.on && (ai.level !== "ok" || ai.shoulder) ? ai : null;
+    return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, bloc: blocLabel(wk), blocTxt: wk && !wk.over ? wk.s : "", ex: blocEx(key, isoDay(Date.now())).map(function (e) { var x = blocTune(Object.assign({}, e, o[e.id] || {}), wk); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
       if (dl) Object.assign(x, deloadOf(x)); else if (ad) x = adaptEx(x, ad); return x; }) };
   }
   // Forme du jour : récupération publiée par le Suivi (perflab-ready) et ressenti saisi aujourd'hui (perflab-feel)
@@ -7817,6 +7922,9 @@ function bilanShare() {
   }
   function curItem() { return g && g.items[g.i]; }
   // Exercice alterné (curl) : « 3 séries » = 3 tours gauche + droite, soit 6 séries enregistrées, sans repos entre les deux bras.
+  // Exercice d'un côté puis de l'autre (alt) : une série = gauche puis droite, enchaînées sans repos
+  function sideTxt(e, n) { return e.limb === "jambe" ? (n % 2 ? "jambe gauche" : "jambe droite") : "bras " + (n % 2 ? "gauche" : "droit"); }
+  function serieTxt(it, n) { return it.def.alt ? Math.ceil(n / 2) + "/" + (it.def.sets + it.extra) + " · " + sideTxt(it.def, n) : n + "/" + totalSets(it); }
   function totalSets(it) { return (it.def.sets + it.extra) * (it.def.alt ? 2 : 1); }
   function needWarm(it) { return !!(it && it.def.warm && !it.sets.length && !P.noWarm); }
   // Le détecteur de séries du Polar ne démarre une série que pendant la phase « série » : repos, échauffement et abdos ne créent plus de fausses séries.
@@ -7903,7 +8011,7 @@ function bilanShare() {
   function editSave() {
     var R = gView.R, l = done(), i = l.findIndex(function (x) { return x.id === R.id; }); if (i < 0) { gView = null; return render(); }
     var adv = {}, key = DEF[R.key] ? R.key : null;
-    if (key && !R.deload && !R.adapt) DEF[key].ex.forEach(function (d) { var o = (P.over[key] || {})[d.id] || {}, def = Object.assign({}, d, { lo: d.lo, hi: d.hi }, { step: d.step }), ss = R.sets.filter(function (x) { return x.ex === d.id; }); if (ss.length) { var a = advice(def, ss); if (a) adv[d.id] = a; } });
+    if (key && !R.deload && !R.adapt) blocEx(key, R.date).forEach(function (d) { var o = (P.over[key] || {})[d.id] || {}, def = Object.assign({}, d, { lo: d.lo, hi: d.hi }, { step: d.step }), ss = R.sets.filter(function (x) { return x.ex === d.id; }); if (ss.length) { var a = advice(def, ss); if (a) adv[d.id] = a; } });
     R.advice = adv; R.edite = true; delete R.savedMs; l[i] = R; jset(KEY_DONE, l);
     gView = { R: R, adv: adv }; render();
   }
@@ -8056,9 +8164,10 @@ function bilanShare() {
     if (!absSel) absSel = P.absPending || sd.abs;
     h += '<div class="card"><div class="section-head"><h2>Séance guidée</h2>' + polarBadge() + '</div><div class="opts"><label>Séance<select id="gSel">' + ORDER.map(function (k) { return '<option value="' + k + '"' + (k === key ? " selected" : "") + ">" + DEF[k].name + " (" + DEF[k].tag + ") + abdos " + DEF[k].abs + "</option>"; }).join("") + "</select></label></div>";
     h += '<p class="muted" style="margin:8px 0">Prochaine du cycle : <b>' + DEF[P.next].name + "</b>." + (sd.deload ? " <b>Semaine d’allègement active.</b>" : "") + " Charges du programme, modifiables dans « Ajuster le programme ».</p>";
+    if (sd.bloc) h += '<div class="notice info"><span><b>' + esc(sd.bloc) + "</b><br>" + esc(sd.blocTxt) + "</span></div>";
     h += adaptHtml(sd);
     h += '<div class="scroll"><table class="sets"><tr><th style="text-align:left">Exercice</th><th>Séries</th><th>Répét.</th><th>Charge</th></tr>' + sd.ex.map(function (e) {
-      return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">comptage Polar ' + (relOf(e) === "non" ? "non fiable" : relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? " × 2 bras" : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + (e.load ? nf(e.load) + " kg" : "élastique") + "</td></tr>"; }).join("") + "</table></div>";
+      return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">comptage Polar ' + (relOf(e) === "non" ? "non fiable" : relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? (e.limb === "jambe" ? " × 2 jambes" : " × 2 bras") : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + (e.load ? nf(e.load) + " kg" : "élastique") + "</td></tr>"; }).join("") + "</table></div>";
     h += '<details class="g-opts"' + (P.deload ? " open" : "") + '><summary>Options de la séance · capteur : ' + esc(P.sensor || "non précisé") + (P.deload ? " · allègement" : "") + (P.noWarm ? " · sans échauffement" : "") + (P.noAbs ? " · abdos à part" : "") + (P.quiet ? " · silencieux" : "") + (P.light ? " · écran clair" : "") + '</summary>' +
       '<div class="opts" style="margin-top:10px"><label>Capteur Polar porté<select id="gSensor"><option value="">Non précisé</option>' + SENSORS.map(function (v) { return "<option" + (P.sensor === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label></div>" +
       '<label class="muted g-chk"><input type="checkbox" id="gDeload"' + (P.deload ? " checked" : "") + '> Semaine d’allègement (−1 série, 90 % des charges, RIR 3–4)</label>' +
@@ -8087,7 +8196,7 @@ function bilanShare() {
     var next = g.items[g.i];
     if (g.phase === "rest") {
       var n = it.sets.length + 1, same = it.sets.length > 0 && it.sets.length < totalSets(it);
-      h += '<div class="card g-rest"><div class="muted">Repos</div><div class="g-clock" id="gRest">0:00</div><div class="muted" id="gRestHr" aria-live="polite"></div><div class="muted">Détection des séries en pause pendant le repos.</div><div class="g-next">' + (same ? "Prochaine : série " + n + "/" + totalSets(it) + (e.alt ? " · bras " + (n % 2 ? "gauche" : "droit") : "") + " · " + esc(e.name) : "Exercice suivant : " + esc(e.name)) + "<br><b>" + nf(g.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" +
+      h += '<div class="card g-rest"><div class="muted">Repos</div><div class="g-clock" id="gRest">0:00</div><div class="muted" id="gRestHr" aria-live="polite"></div><div class="muted">Détection des séries en pause pendant le repos.</div><div class="g-next">' + (same ? "Prochaine : série " + serieTxt(it, n) + " · " + esc(e.name) : "Exercice suivant : " + esc(e.name)) + "<br><b>" + nf(g.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" +
         '<div class="actions" style="justify-content:center;margin-top:14px"><button class="btn-outline" data-g="r30">+30 s</button><button class="btn-main" data-g="skiprest">Passer le repos</button>' + musBtn(g.key + "_repos", "Musique repos") + '</div>' +
         '<div class="actions" style="justify-content:center;margin-top:10px"><button class="btn-sm btn-outline" data-g="undo">Annuler la dernière série</button><button class="btn-sm btn-outline" data-g="more">Une série de plus</button></div></div>';
       return h;
@@ -8097,8 +8206,8 @@ function bilanShare() {
       return h + hrCardHtml();
     }
     var j = it.sets.length + 1, N = totalSets(it), c = g.cur, live = lift && lift.det.cur ? liftCount() : null;
-    h += '<div class="card"><div class="g-banner">' + (g.i + 1) + "/" + g.items.length + " · série " + j + "/" + N + (e.alt ? " · bras " + (j % 2 ? "gauche" : "droit") : "") + " · " + nf(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + '</div><div class="g-title">' + esc(e.name) + "</div>" +
-      (e.alt ? '<div class="muted">Bras gauche puis bras droit sans repos entre les deux.</div>' : "") +
+    h += '<div class="card"><div class="g-banner">' + (g.i + 1) + "/" + g.items.length + " · série " + serieTxt(it, j) + " · " + nf(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + '</div><div class="g-title">' + esc(e.name) + "</div>" +
+      (e.alt ? '<div class="muted">' + (e.limb === "jambe" ? "Jambe gauche puis jambe droite" : "Bras gauche puis bras droit") + " sans repos entre les deux. Valide chaque côté.</div>" : "") +
       '<details class="g-tips"><summary>Conseils · RIR visé ' + esc(e.rir) + "</summary>" + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, g.key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, g.key)) + "</div>" : "") + "<div>" + sensorHint(e) + "</div></details>" +
       '<div class="g-polar" id="gPolar">' + polarLine0(e, c, live) + "</div>" +
       '<div class="g-row">' + repsBox(nf(c.load), "charge") + repsBox(c.reps, "reps") + "</div>" +
@@ -8247,7 +8356,7 @@ function bilanShare() {
   var _rd = restDone; restDone = function (w) { return g ? false : _rd(w); }; // le repos est géré par la séance guidée
   document.addEventListener("visibilitychange", function () { if (g && document.visibilityState === "visible") wake(); });
   var host = $g("gBody"); host.addEventListener("click", onClick); host.addEventListener("change", onChange);
-  window.guided = { DEF: DEF, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
+  window.guided = { DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* refusé : sans conséquence */ }
   render();
 })();

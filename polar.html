@@ -1549,11 +1549,11 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.08";
+var APP_VERSION = "6.09";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-function dayFr(iso) { iso = String(iso); return esc(iso.slice(8, 10) + "/" + iso.slice(5, 7)); } // échappé : la date peut venir d'un fichier importé
+function dayFr(iso) { iso = String(iso); var j = (Date.now() - Date.parse(iso.slice(0, 10) + "T12:00:00")) / 864e5; return esc(iso.slice(8, 10) + "/" + iso.slice(5, 7) + (j > 300 || j < -60 ? "/" + iso.slice(2, 4) : "")); } // année ajoutée dès que le jour seul serait ambigu ; échappé : la date peut venir d'un fichier importé
 function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
 function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { if (typeof Journal !== "undefined") Journal.add("stockage", "écriture impossible : " + k + " (" + (e && e.name) + ")"); return false; } }
 function readArr(k) { var a = jget(k, []); return Array.isArray(a) ? a : []; }
@@ -1631,6 +1631,40 @@ var Journal = (function () {
   }
   return { add: add, load: load, clear: clear, report: report, render: render, sizes: sizes };
 })();
+
+/* Réserve : grosses données relisibles (traces GPS, copies de secours) dans IndexedDB, au lieu du stockage de la page (≈ 5 Mo pour tout).
+   Textes seulement. Une ancienne valeur restée dans le stockage de la page est encore lue, et n'est effacée qu'une fois la copie relue. Sans IndexedDB : stockage de la page. */
+var Reserve = (function () {
+  var dbp = null;
+  function open() {
+    if (!dbp) dbp = new Promise(function (ok, ko) {
+      if (typeof indexedDB === "undefined" || !indexedDB) return ko(new Error("IndexedDB absent"));
+      var t = setTimeout(function () { ko(new Error("IndexedDB ne répond pas")); }, 5000), q = indexedDB.open("perflab-reserve", 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore("kv"); };
+      q.onsuccess = function () { clearTimeout(t); q.result.onversionchange = function () { q.result.close(); dbp = null; }; ok(q.result); };
+      q.onerror = function () { clearTimeout(t); ko(q.error); };
+    }).catch(function (e) { dbp = null; throw e; });
+    return dbp;
+  }
+  function tx(mode, fn) { return open().then(function (db) { return new Promise(function (ok, ko) { var t = db.transaction("kv", mode), r = fn(t.objectStore("kv")); t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { ko(t.error || new Error("écriture annulée")); }; }); }); }
+  async function get(k) {
+    var old = sget(k); if (old !== null) return old; // valeur de repli ou pas encore déplacée : c'est toujours la plus récente (set l'efface après relecture)
+    try { var v = await tx("readonly", function (s) { return s.get(k); }); return typeof v === "string" ? v : null; } catch (e) { quiet(e); return null; }
+  }
+  async function set(k, v) {
+    v = String(v);
+    try {
+      await tx("readwrite", function (s) { return s.put(v, k); });
+      if ((await tx("readonly", function (s) { return s.get(k); })) !== v) throw new Error("relecture différente");
+      sdel(k); return true;
+    } catch (e) { quiet(e); if (typeof Journal !== "undefined" && typeof indexedDB !== "undefined") Journal.add("stockage", "réserve indisponible pour " + k + " : " + (e && e.message)); return sset(k, v); }
+  }
+  async function move(k) { var old = sget(k); return old === null ? true : set(k, old); }
+  return { get: get, set: set, move: move };
+})();
+/* Place occupée dans le stockage de la page : tous les navigateurs s'arrêtent vers 5,2 millions de caractères par site */
+var STORE_MAX = 5242880;
+function storeUse() { var n = 0, i, k; try { for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || "").length; } } catch (e) { quiet(e); } return { used: n, pct: Math.round(n / STORE_MAX * 100) }; }
 
 /* ===== Synchronisation chiffrée entre appareils via un dépôt GitHub privé =====
    Moteur sans interface : chiffrement (PBKDF2 + AES-GCM), fusion à trois voies par enregistrement, client GitHub.
@@ -1801,6 +1835,14 @@ var Sync = (function () {
     else { var rr = await fetch(ghUrl(cfg, path) + "?ref=" + encodeURIComponent(cfg.branch || "main"), { headers: ghHeaders(cfg, true), cache: "no-store" }); if (!rr.ok) return ghFail(rr, "Lecture"); text = await rr.text(); }
     return { sha: j.sha, text: text };
   }
+  // Versions successives d'un fichier, de la plus récente à la plus ancienne : [{sha, at}] (100 par page)
+  async function ghCommits(cfg, path, pages) {
+    var out = [], p; for (p = 1; p <= (pages || 1); p++) {
+      var r = await fetch("https://api.github.com/repos/" + cfg.repo + "/commits?path=" + encodeURIComponent(path) + "&sha=" + encodeURIComponent(cfg.branch || "main") + "&per_page=100&page=" + p, { headers: ghHeaders(cfg, false), cache: "no-store" });
+      if (!r.ok) return ghFail(r, "Historique"); var j = await r.json(); if (!Array.isArray(j)) break;
+      j.forEach(function (c) { var d = c && c.commit && ((c.commit.committer || {}).date || (c.commit.author || {}).date); if (c && /^[0-9a-f]{7,64}$/i.test(c.sha) && d) out.push({ sha: c.sha, at: d }); }); if (j.length < 100) break;
+    } return out;
+  }
   // Retourne "ok" ou "conflict" (le fichier a changé depuis la lecture)
   async function ghPut(cfg, path, text, sha, message) {
     var body = { message: message, content: b64(enc.encode(text)), branch: cfg.branch || "main" }; if (sha) body.sha = sha;
@@ -1815,7 +1857,7 @@ var Sync = (function () {
     if (/^[\w.-]+$/.test(v)) return v + "/fit-data";
     return /^[\w.-]+\/[\w.-]+$/.test(v) ? v : "";
   }
-  return { repoOf: repoOf, cfgLoad: cfgLoad, cfgSave: cfgSave, SCHEMA: SCHEMA, stable: stable, encrypt: encrypt, decrypt: decrypt, hashOf: hashOf, mergeRecords: mergeRecords, mergeAll: mergeAll, plan: plan, commit: commit, toRecords: toRecords, ghGet: ghGet, ghPut: ghPut, b64: b64, ITER: ITER };
+  return { repoOf: repoOf, cfgLoad: cfgLoad, cfgSave: cfgSave, SCHEMA: SCHEMA, stable: stable, encrypt: encrypt, decrypt: decrypt, hashOf: hashOf, mergeRecords: mergeRecords, mergeAll: mergeAll, plan: plan, commit: commit, toRecords: toRecords, ghCommits: ghCommits, ghGet: ghGet, ghPut: ghPut, b64: b64, ITER: ITER };
 })();
 
 /* Modules activables (« Mes fonctions ») : l'utilisateur choisit ce qu'il veut voir. Masquer ne supprime ni ne désynchronise rien : les données restent enregistrées.
@@ -6519,9 +6561,10 @@ function pcInfo() {
   $("pcClear").hidden = !r;
 }
 // Sorties Garmin avec trace (celles des cartes du Suivi) : lues dans le stockage de la page Suivi, si elle est sur la même origine
-var pcG = { key: "", list: [], tr: null };
+var pcG = { key: "", list: [], tr: null }, pcT = "";
+function pcTraces() { return Reserve.get("suivi-sync-traces").then(function (t) { pcT = t || ""; }); }
 function pcGarmin() {
-  var g = sget("suivi-garmin") || "", t = sget("suivi-sync-traces") || "", key = g.length + ":" + t.length; if (key === pcG.key) return pcG;
+  var g = sget("suivi-garmin") || "", t = pcT, key = g.length + ":" + t.length; if (key === pcG.key) return pcG;
   pcG = { key: key, list: [], tr: null };
   try {
     var G = JSON.parse(g || "[]"), T = t ? JSON.parse(t) : (window.GARMIN_TRACES || null); pcG.tr = T;
@@ -6535,7 +6578,7 @@ function pcFromGarmin(id) {
   if (!r.total) throw new Error("trace trop courte"); return r;
 }
 async function pcFillList() {
-  var sel = $("pcSel"); if (!sel || !Store.db) return; var all = await Store.list();
+  var sel = $("pcSel"); if (!sel || !Store.db) return; await pcTraces(); var all = await Store.list();
   var ok = all.filter(function (m) { return m.counts && m.counts.gps >= 20 && m.status !== "en cours" && m.activity !== "velo"; }).sort(function (a, b) { return b.startMs - a.startMs; }).slice(0, 40), gl = pcGarmin().list;
   sel.innerHTML = '<option value="">Aucun</option>' + (pc.route && pc.route.src === "fichier" ? '<option value="_cur" selected>' + esc(pc.route.name) + " (fichier)</option>" : "") +
     (gl.length ? '<optgroup label="Sorties de la montre (Garmin)">' + gl.map(function (x) { return '<option value="g:' + esc(String(x.id)) + '">' + esc(x.d + " · " + (x.n || x.t || "Activité") + (x.km ? " · " + fr(x.km, 1) + " km" : "")) + "</option>"; }).join("") + "</optgroup>" : "") +
