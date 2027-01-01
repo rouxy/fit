@@ -1089,6 +1089,7 @@ header .toolbar .more .menu{left:auto;right:0}
 .btn-go{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin:10px 12px 0 0;border-radius:12px;background:var(--a);color:#0b1220;font-weight:700}[data-theme="light"] .btn-go{color:#fff}
 .nq-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}.nq-slots button{min-height:44px;padding:4px 2px;font-size:13px;line-height:1.15}.nq-slots [aria-pressed="true"]{background:var(--a);color:#0b1220;border-color:var(--a)}[data-theme="light"] .nq-slots [aria-pressed="true"]{color:#fff}
 .overview-grid>.fold.jf{margin:0}
+.coach-why>summary::after{content:" +";color:var(--a);font-weight:700}.coach-why[open]>summary::after{content:" −"}
 
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
@@ -1103,6 +1104,8 @@ header .toolbar .more .menu{left:auto;right:0}
 :root:root button,:root:root input:not([type=checkbox]):not([type=radio]):not([type=range]),:root:root select,:root:root textarea,:root:root .mini-button{border-radius:var(--r-ctl)}
 .mods-presets [aria-pressed="true"]{background:var(--repere-ok,#a6e22e);border-color:var(--repere-ok,#a6e22e)}:root[data-theme="light"]{--repere-ok:#0b7f72}:root[data-theme="light"] .mods-presets [aria-pressed="true"]{color:#fff}
 :root[data-theme="light"]{--mk-ring:#0b6f86;--mk-pulse:#c0124f;--mk-dot:#c24d0f;--mk-ring2:#6d44b8;--mk-line:#0b7f72}
+.feel{display:grid;gap:8px;margin:10px 0}.feel-q{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;align-items:center}.feel-q>span{grid-column:1/-1;font-size:14px;font-weight:600}.feel-q button{grid-column:span 2;min-height:44px;padding:4px 6px;font-size:14px;background:transparent;color:inherit;border:1px solid color-mix(in srgb,currentColor 35%,transparent)}.feel-q[aria-label="Épaule"] button{grid-column:span 3}
+.feel-q button[aria-pressed="true"]{background:var(--sel,#a6e22e);color:var(--selt,#0b1220);border-color:transparent}:root{--sel:#2dd4bf;--selt:#071b20}:root[data-theme="monokai"]{--sel:#a6e22e;--selt:#1b1c18}:root[data-theme="light"]{--sel:#0b7f72;--selt:#fff}
 
 </style>
 </head>
@@ -1361,7 +1364,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.12";
+var APP_VERSION = "6.13";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2009,6 +2012,34 @@ var Viz = (function () {
   window.ChartFs = { scan: scan, open: open, close: close };
 })();
 
+/* ===== Ressenti du jour : 3 questions, partagées par Suivi et Live =====
+   perflab-feel : { d, f: fatigue 1–3, c: courbatures 1–3, e: épaule 0/1 } ; perflab-feels : historique de 60 jours { date: {f,c,e} }. Jamais synchronisé. */
+function feelNorm(v) { // accepte aussi l'ancien format à un seul mot
+  if (typeof v === "string") v = { bien: { f: 1, c: 1 }, normal: { f: 2, c: 1 }, fatigue: { f: 3, c: 2 }, epaule: { f: 2, c: 1, e: 1 } }[v];
+  if (!v || typeof v !== "object") return null; var n = function (x) { x = Number(x); return x >= 1 && x <= 3 ? x : 0; }, o = { f: n(v.f), c: n(v.c), e: v.e === 1 || v.e === 0 ? v.e : null };
+  return o.f || o.c || o.e !== null ? o : null;
+}
+function feelToday() { var o = jget("perflab-feel", null); return o && o.d === isoDay(Date.now()) ? feelNorm(o.v || o) : null; }
+function feelSet(k, v) {
+  var d = isoDay(Date.now()), o = feelToday() || { f: 0, c: 0, e: null }; o[k] = o[k] === v ? (k === "e" ? null : 0) : v;
+  jset("perflab-feel", { d: d, f: o.f, c: o.c, e: o.e });
+  var h = jget("perflab-feels", {}); if (!h || typeof h !== "object" || Array.isArray(h)) h = {}; h[d] = { f: o.f, c: o.c, e: o.e }; Object.keys(h).sort().slice(0, -60).forEach(function (x) { delete h[x]; }); jset("perflab-feels", h);
+}
+/* Jours où tu t'es dit très fatigué ou très courbaturé sur les 7 derniers jours : { n: réponses, hi: jours difficiles } */
+function feelWeek() {
+  var h = jget("perflab-feels", {}) || {}, now = Date.parse(isoDay(Date.now()) + "T12:00:00"), n = 0, hi = 0;
+  Object.keys(h).forEach(function (d) { var a = (now - Date.parse(d + "T12:00:00")) / 864e5, x = h[d]; if (!(a >= 0 && a < 7) || !x || !(x.f || x.c)) return; n++; if (x.f === 3 || x.c === 3) hi++; }); return { n: n, hi: hi };
+}
+function feelHtml() {
+  var o = feelToday() || { f: 0, c: 0, e: null }, Q = [["f", "Fatigue", [[1, "Faible"], [2, "Normale"], [3, "Forte"]]], ["c", "Courbatures", [[1, "Aucune"], [2, "Légères"], [3, "Fortes"]]], ["e", "Épaule", [[0, "Rien à signaler"], [1, "Sensible"]]]];
+  return '<div class="feel">' + Q.map(function (q) { return '<div class="feel-q" role="group" aria-label="' + q[1] + '"><span>' + q[1] + "</span>" + q[2].map(function (a) { return '<button type="button" data-feel="' + q[0] + "|" + a[0] + '" aria-pressed="' + (o[q[0]] === a[0]) + '">' + a[1] + "</button>"; }).join("") + "</div>"; }).join("") + "</div>";
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-feel]"); if (!b) return; var p = b.getAttribute("data-feel").split("|"); feelSet(p[0], +p[1]);
+  if (window.guided && window.guided.render) window.guided.render(); else if (typeof refreshAll === "function") refreshAll();
+  var n = document.querySelector('[data-feel="' + p.join("|") + '"]'); if (n) n.focus({ preventScroll: true });
+});
+
 /* ===== Programme d'entraînement : une seule définition pour le suivi et l'application Polar =====
    Les séances, exercices, fourchettes de répétitions, charges de départ et règle de progression vivent ici.
    sets : séries de travail · lo–hi : fourchette de répétitions · load : charge de départ (kg, lest pour le poids du corps)
@@ -2025,7 +2056,7 @@ var PROGRAMME = (function () {
   var SESSIONS = {
     pushA: { name: "Push A", tag: "force", abs: "A", ex: [
       { id: "bench_barre", name: "Développé couché", re: "^developpe couche", sets: 4, lo: 5, hi: 6, load: 70, step: 2, rest: 150, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
-      { id: "squat_kb", name: "Squat kettlebell", re: "^squat", sets: 3, lo: 8, hi: 10, load: 34, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "limité" },
+      { id: "squat_kb", name: "Squat kettlebell", re: "^squat", sets: 4, lo: 8, hi: 10, load: 34, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "limité" },
       { id: "pompes_lest", name: "Pompes lestées", re: "^pompes", sets: 2, lo: 12, hi: 15, load: 15, step: 2.5, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
@@ -2037,7 +2068,7 @@ var PROGRAMME = (function () {
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] },
     pushB: { name: "Push B", tag: "hypertrophie", abs: "C", ex: [
       { id: "bench_barre", name: "Développé couché", re: "^developpe couche", sets: 5, lo: 8, hi: 10, load: 58, step: 2, rest: 120, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
-      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre, descente en 3 s" },
+      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, alt: 1, limb: "jambe", sets: 4, lo: 6, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre, descente en 3 s" },
       { id: "pompes_lest", name: "Pompes lestées", re: "^pompes", sets: 3, lo: 12, hi: 15, load: 10, step: 2.5, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
@@ -2045,7 +2076,7 @@ var PROGRAMME = (function () {
       { id: "tractions_pro", name: "Tractions pronation", pull: "p", sets: 4, lo: 6, hi: 8, load: 2.5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "rowing_barre", name: "Rowing barre", re: "^rowing", sets: 3, lo: 10, hi: 12, load: 48, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "bon", warm: 1 },
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 10, hi: 12, load: 56, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
-      { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 13, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
+      { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] }
   };
   /* Consignes courtes affichées pendant la séance (h des abdos, id des exercices) : position, mouvement, erreur à éviter */
@@ -2077,15 +2108,18 @@ var PROGRAMME = (function () {
   function fmtKg(v) { return (+v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); }
 
   /* Double progression, recommandation seulement. sets : [{reps, rir, load}] des séries de travail de la dernière séance.
+     prev : séries de la séance d'avant. Le RIR estimé se trompe d'environ une répétition : on ne monte qu'après deux séances réussies à la même charge, ou une seule avec une marge nette (une répétition de plus que le minimum).
      Retourne {load, up, text} : load est la charge conseillée, up vaut true quand on monte. */
-  function advice(def, sets) {
+  function advice(def, sets, prev) {
     if (!sets.length) return null;
     var load = sets[sets.length - 1].load, allHi = sets.every(function (s) { return s.reps >= def.hi; }), allLo = sets.every(function (s) { return s.reps >= def.lo; });
     var rirs = sets.map(function (s) { return s.rirSrc === "capteur" ? null : s.rir; }), unknown = rirs.some(function (r) { return r === null || r === undefined; }), minRir = unknown ? null : Math.min.apply(null, rirs);
+    var done = function (p) { return !!(p && p.length) && p.every(function (q) { return q.load === load && q.reps >= def.hi && q.rirSrc !== "capteur" && q.rir != null && q.rir >= def.rirMin; }); };
     var a = { load: load, text: "" }, ld = load > 0 || def.step > 0 ? "Garde " + fmtKg(load) + " kg" : "Garde la même résistance";
     if (allHi && def.step > 0) {
       if (minRir === null) a.text = "Toutes les séries à " + def.hi + " répétitions : monte seulement si le RIR était d’au moins " + def.rirMin + " (RIR manquant).";
-      else if (minRir >= def.rirMin) { a.load = Math.round((load + def.step) * 100) / 100; a.text = "Toutes les séries à " + def.hi + " avec RIR ≥ " + def.rirMin + " : monte à " + fmtKg(a.load) + " kg et reviens à " + def.lo + " répétitions."; a.up = true; }
+      else if (minRir >= def.rirMin && (minRir >= def.rirMin + 1 || done(prev))) { a.load = Math.round((load + def.step) * 100) / 100; a.text = (minRir >= def.rirMin + 1 ? "Toutes les séries à " + def.hi + " avec de la marge (RIR " + minRir + ")" : "Deux séances de suite à " + def.hi + " avec RIR ≥ " + def.rirMin) + " : monte à " + fmtKg(a.load) + " kg et reviens à " + def.lo + " répétitions."; a.up = true; }
+      else if (minRir >= def.rirMin) a.text = "Toutes les séries à " + def.hi + " avec RIR " + minRir + " : refais pareil à " + fmtKg(load) + " kg, puis monte si c’est confirmé.";
       else a.text = "Séries au maximum mais RIR " + minRir + " : garde " + fmtKg(load) + " kg jusqu’à RIR ≥ " + def.rirMin + ".";
     } else if (allHi) a.text = "Toutes les séries à " + def.hi + " : passe à une résistance plus forte ou ajoute une série.";
     else if (!allLo) a.text = ld + " et vise au moins " + def.lo + " répétitions partout" + (minRir === 0 ? " (RIR 0 : envisage −" + fmtKg(def.step || 0) + " kg)" : "") + ".";
@@ -2135,17 +2169,34 @@ function shoulderRisk(name) {
    Niveaux : « ok » séance telle que prévue · « mid » allégée (charges −5 %, 1 répétition de plus en réserve) · « low » courte (comme une semaine d'allègement : −1 série, −10 %, RIR 3–4).
    Épaule sensible : charges −10 % sur les poussées et élévations, sans toucher au reste. Aucune progression de charge n'est enregistrée pendant une séance adaptée. */
 function adaptDays(a, b) { var x = Date.parse(a), y = Date.parse(b); return isNaN(x) || isNaN(y) ? 99 : Math.round((y - x) / 864e5); }
+/* Le ressenti passe avant les mesures : il suit mieux la charge d'entraînement (Saw et coll., 2016). Mesures : 0, 1 ou 2 signaux. */
 function adaptLevel(c) {
-  var why = [], lv = 0, rd = c && c.ready, f = c && c.feel;
+  var why = [], lv = 0, rd = c && c.ready, f = feelNorm(c && c.feel), obj = null;
   if (rd && rd.d) {
-    if (adaptDays(rd.d, c.today) <= 2) { var fl = rd.flags || []; lv = fl.length >= 2 ? 2 : fl.length === 1 ? 1 : 0; why.push(fl.length ? fl.slice(0, 2).join(" ; ") : "récupération mesurée normale"); }
+    if (adaptDays(rd.d, c.today) <= 2) { var fl = rd.flags || []; obj = Math.min(2, fl.length); why.push(fl.length ? fl.slice(0, 2).join(" ; ") : "récupération mesurée normale"); }
     else why.push("mesures de récupération trop anciennes (" + rd.d + ") : ignorées");
   }
-  if (f === "fatigue") { lv = Math.min(2, lv + 1); why.push("tu te sens fatigué"); }
-  else if (f === "bien" && lv === 1) { lv = 0; why.push("tu te sens en forme"); }
-  else if (f === "bien") why.push("tu te sens en forme");
-  var sh = f === "epaule"; if (sh) why.push("épaule sensible");
-  return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why };
+  lv = obj || 0;
+  if (f && (f.f || f.c)) {
+    var hard = (f.f === 3 ? 1 : 0) + (f.c === 3 ? 1 : 0), t = f.f === 3 ? "tu te sens fatigué" : f.c === 3 ? "fortes courbatures" : f.f === 1 ? "tu te sens en forme" : "ressenti normal";
+    if (hard === 2) { lv = 2; t = "tu te sens fatigué, fortes courbatures"; } else if (hard) lv = Math.min(2, lv + 1); else lv = Math.max(0, lv - 1);
+    why.unshift(t);
+  }
+  var sh = !!(f && f.e === 1); if (sh) why.unshift("épaule sensible");
+  return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
+}
+/* Reprise après plus de 4 semaines sans l'exercice : environ 10 % de moins ; un palier de moins si la charge s'ajoute au poids du corps */
+function comebackLoad(def, load) { if (!(load > 0) || !(def.step > 0)) return load; return def.pull || def.id === "pompes_lest" ? Math.max(0, Math.round((load - def.step) * 100) / 100) : gridLoad(load, 0.9, def.step); }
+/* Vraie baisse de force : les deux dernières séances sont chacune à plus de 3 % sous la médiane des précédentes (perfs : 1RM estimés, du plus ancien au plus récent) */
+function strengthDrop(perfs) {
+  if (perfs.length < 4) return 0; var n = perfs.length, a = perfs.slice(Math.max(0, n - 6), n - 2).sort(function (x, y) { return x - y; }), k = a.length, m = k % 2 ? a[(k - 1) / 2] : (a[k / 2 - 1] + a[k / 2]) / 2, w = Math.max(perfs[n - 1], perfs[n - 2]);
+  return m > 0 && w < m * 0.97 ? Math.round((1 - w / m) * 1000) / 10 : 0;
+}
+/* Allègement : il faut une baisse de force sur au moins deux mouvements ET une fatigue ressentie. Une force stable n'est jamais un motif, surtout en perte de poids. c = { drops, hi, n, streak, bloc } */
+function deloadDecide(c) {
+  if (c.drops >= 2 && c.hi >= 2) return "Recommandé";
+  if (c.drops >= 2 || c.hi >= 3 || (c.streak >= 8 && !c.bloc)) return "À envisager";
+  return "Pas nécessaire";
 }
 function adaptEx(x, ad) {
   var o = Object.assign({}, x);
@@ -2169,9 +2220,9 @@ var BLOC_PHASES = [
 ];
 /* Variantes d'un bloc à l'autre : exercices secondaires seulement, aucun mouvement au-dessus de la tête. Le couché, les tractions, le rowing et le RDL restent, pour mesurer la force. */
 var BLOC_VARIANTS = [
-  { k: "pushB", id: "bulgarian", ex: { id: "fentes_ar", name: "Fentes arrière", re: "^fentes arriere", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 20, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre ; plus facile à équilibrer" } },
-  { k: "pullA", id: "curl_ez", ex: { id: "curl_marteau", name: "Curl marteau", re: "^curl marteau", sets: 3, lo: 10, hi: 12, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Pouces vers le haut, charge par haltère" } },
-  { k: "pullB", id: "curl_alt", ex: { id: "curl_mart_alt", name: "Curl marteau alterné", re: "^curl marteau", alt: 1, sets: 3, lo: 12, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras, pouces vers le haut" } }
+  { k: "pushB", id: "bulgarian", ex: { id: "fentes_ar", name: "Fentes arrière", re: "^fentes arriere", perSide: 1, alt: 1, limb: "jambe", sets: 4, lo: 6, hi: 10, load: 20, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre ; plus facile à équilibrer" } },
+  { k: "pullA", id: "curl_ez", ex: { id: "curl_marteau", name: "Curl marteau", re: "^curl marteau", sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Pouces vers le haut, charge par haltère" } },
+  { k: "pullB", id: "curl_alt", ex: { id: "curl_mart_alt", name: "Curl marteau alterné", re: "^curl marteau", alt: 1, sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras, pouces vers le haut" } }
 ];
 function blocAdd(iso, n) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoDay(d.getTime()); }
 function blocDiff(a, b) { return Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5); }
@@ -3086,8 +3137,8 @@ function okFc(r,c){return c!=="fc_repos"||r.sommeil_h!=null}
 function lat(c){for(var i=S.length-1;i>=0&&i>S.length-6;i--){if(S[i][c]!=null&&okFc(S[i],c)&&(t-new Date(S[i].d).getTime())/864e5<=3)return S[i][c]}return null}
 function base(c){var v=S.filter(function(r){var u=new Date(r.d).getTime();return r[c]!=null&&okFc(r,c)&&u<t&&u>=t-28*864e5}).map(function(r){return r[c]});if(v.length<10)return null;var m=wmean(v),sd=Math.sqrt(wmean(v.map(function(x){return(x-m)*(x-m)})));return{m:m,sd:Math.max(sd,0.01)}}
 function flag(lbl,val,ref,p,txt){pts+=p;rowsH.push("<tr><td>"+lbl+"</td><td>"+val+"</td><td>"+ref+"</td><td>"+(p>=2?'<b class="st-bad">'+txt+"</b>":(p===1?'<b class="st-mid">'+txt+"</b>":'<b class="st-ok">Normal</b>'))+"</td></tr>")}
-var v=lat("vfc_nuit"),bv=base("vfc_nuit");if(v!=null&&bv){var z=(v-bv.m)/bv.sd;flag("VFC (nuit)",Math.round(v)+" ms","moy. "+Math.round(bv.m)+" ms",z<=-1.5?2:(z<=-1?1:0),"Basse")}
-var f=lat("fc_repos"),bf=base("fc_repos");if(f!=null&&bf){var zf=(f-bf.m)/bf.sd;flag("FC au repos",Math.round(f)+" bpm","moy. "+Math.round(bf.m)+" bpm",zf>=1.5?2:(zf>=1?1:0),"Élevée")}
+var hv=weekVsBase(S,"vfc_nuit",last.d,true);if(hv)flag("VFC (7 derniers jours)",Math.round(hv.now)+" ms","habituelle "+Math.round(hv.base)+" ms",!hv.down?0:hv.z<=-1.25?2:hv.z<=-0.75?1:0,"Basse");
+var hr=weekVsBase(S,"fc_repos",last.d);if(hr)flag("FC au repos (7 derniers jours)",Math.round(hr.now)+" bpm","habituelle "+Math.round(hr.base)+" bpm",!hr.up||hr.now-hr.base<2?0:hr.z>=1.25?2:hr.z>=0.75?1:0,"Élevée");
 var sl=lat("sommeil_h");if(sl!=null)flag("Sommeil (dernière nuit)",f1(sl)+" h","≥ 7 h conseillé",sl<6?2:(sl<6.5?1:0),"Court");
 function isAbsAct(x){return /^(abs|abdo)/i.test(String(x.n||x.t||"").trim())}
 function ld(r){return(r.duree_muscu_min||0)+(r.duree_cardio_min||0)+(r.duree_marche_min||0)}
@@ -3098,7 +3149,8 @@ var dayset={};S.forEach(function(r){if((r.nb_muscu||0)>0)dayset[r.d]=1});
 try{var gd={},ga={};G.forEach(function(x){if(x.d&&classifyActivity(x)==="musculation"){if(isAbsAct(x))ga[x.d]=1;else gd[x.d]=1}});Object.keys(ga).forEach(function(d){if(!gd[d])delete dayset[d]})}catch(e){quiet(e)}
 var run=0;while(dayset[isoD(t-run*864e5)])run++;
 flag("Jours de musculation d’affilée",String(run),"≤ 2 conseillé",run>=4?2:(run>=3?1:0),"Série longue");
-var st=age>2?['st-mid',"Inconnu","Mesures trop anciennes ("+age+" jours) : pas d’avis. Fie-toi à ton ressenti."]:pts===0?['st-ok',"Vert",(function(){try{return deloadStatus().level==="Recommandé"}catch(e){return false}})()?"Bien récupéré. Un allègement reste conseillé : suis le coach du jour.":"Feu vert : fais la séance prévue normalement."]:(pts<=2?['st-mid',"Orange","Séance possible, mais garde 2 à 3 RIR et n’augmente pas la charge aujourd’hui."]:['st-bad',"Rouge","Privilégie un jour de repos ou une marche légère, et décale la séance si la fatigue persiste."]);
+/* un seul avis dans l'application : celui de readiness() ; le tableau ne fait que détailler */
+var rdx=readiness(),st=!rdx||rdx.stale?['st-mid',"Inconnu","Pas de mesure récente : fie-toi à ton ressenti (3 questions dans Live, onglet Séance)."]:rdx.flags.length===0?['st-ok',rdx.level,"Aucun signal défavorable."]:[rdx.flags.length>=2?'st-bad':'st-mid',rdx.level,"Signal : "+esc(rdx.flags.join(" ; "))+". Ton ressenti du jour passe avant ces mesures."];
 host.innerHTML='<p style="margin:0 0 8px"><b class="'+st[0]+'">● '+st[1]+'</b> · '+st[2]+'</p>'+(age>2?'<p class="note"><b class="st-mid">Dernières données du '+ds(last.d)+' ('+age+' jours) :</b> importe les fichiers récents pour un indicateur à jour.</p>':"")+'<div class="wrap"><table><tr><th>Indicateur</th><th>Valeur</th><th>Référence</th><th>État</th></tr>'+rowsH.join("")+'</table></div><p class="note">Indicateur simple comparé à tes propres moyennes sur 28 jours ; ce n’est pas un avis médical. Si une douleur ou un malaise apparaît, arrête et consulte.</p>'}
 function renderV3(){[renderReadiness,renderVolTarget,renderPR,renderNext,renderStag,renderQuality,renderGsNote,renderBackupNote].forEach(function(f){try{f()}catch(e){if(window.console)console.error(f.name,e)}});try{renderV4Dashboard()}catch(e){if(window.console)console.error(e)}}
 
@@ -3150,10 +3202,10 @@ garminLifts().forEach(function(x){see(x.d,cycleKey(x.session||x.n))});
 readArr("suivi-polar").forEach(function(s){see(s&&s.date,cycleKey(s&&s.seance))});return best}
 /* Séries d'un exercice du programme pour une séance donnée (hors semaines d'allègement) */
 function programRows(def,key){
-var tag=norm0(PROGRAMME.SESSIONS[key].name),cand=[],dl=typeof App.polarDeloadDates==="function"?App.polarDeloadDates():{},out=[];
+var tag=norm0(PROGRAMME.SESSIONS[key].name),cand=[],dl=typeof App.polarDeloadDates==="function"?App.polarDeloadDates():{},ad=App.polarAdaptDates?App.polarAdaptDates():{},out=[];
 if(def.pull)cand=[def.pull==="s"?"Tractions supination":"Tractions pronation"];
 else if(def.re){var re=new RegExp(def.re);cand=names().filter(function(n){if(n.slice(-COMB.length)===COMB)return false;var t=norm0(n);return re.test(t)&&t.indexOf(tag)>=0})}
-cand.forEach(function(n){rows(n).forEach(function(r){if(!dl[r.d])out.push(r)})});return out}
+cand.forEach(function(n){rows(n).forEach(function(r){if(!dl[r.d]&&!ad[r.d])out.push(r)})});return out}
 function resultOf(def,x){
 var sets=[],load=0,assumed=false;
 if(def.pull){load=x.lest||0;parseSets(x.sr).forEach(function(q){for(var i=0;i<q.sets;i++)sets.push({reps:q.reps,load:load})})}
@@ -3165,7 +3217,8 @@ var rv=rirValue(x.rir);if(rv==null&&x.src==="garmin"){rv=CFG.rir;assumed=true}el
 var est=/≈/.test(String(x.rir||""));/* ≈ : estimé par le capteur, pas saisi */
 sets.forEach(function(s){s.rir=assumed||est?null:rv});/* un RIR supposé ou estimé ne décide jamais d'une hausse de charge */
 return{d:x.d,sets:sets,load:load,rir:rv,assumed:assumed,est:est,sr:x.sr}}
-function lastProgramResult(def,key){var x=null;programRows(def,key).forEach(function(r){if(!x||r.d>x.d)x=r});return x?resultOf(def,x):null}
+function lastProgramResults(def,key){return programRows(def,key).sort(function(a,b){return a.d<b.d?1:-1}).slice(0,2).map(function(x){return resultOf(def,x)})}
+function lastProgramResult(def,key){return lastProgramResults(def,key)[0]||null}
 /* Séance sœur (Push A↔Push B, Pull A↔Pull B) : même exercice, autre fourchette de répétitions */
 function sisterOf(def,key){var sk=key.slice(0,-1)+(key.slice(-1)==="A"?"B":"A"),S=PROGRAMME.SESSIONS[sk];if(!S)return null;
 var d=S.ex.filter(function(e){return e.id===def.id})[0];return d?{key:sk,def:d}:null}
@@ -3173,15 +3226,15 @@ var d=S.ex.filter(function(e){return e.id===def.id})[0];return d?{key:sk,def:d}:
 function sisterTarget(def,key){
 if(def.pull||!(def.load>0))return null;var sis=sisterOf(def,key);if(!sis)return null;var r=lastProgramResult(sis.def,sis.key);if(!r||!(r.load>0))return null;
 var age=(Date.now()-new Date(r.d).getTime())/864e5;if(age>28)return null;
-var best=r.sets.reduce(function(m,q){return Math.max(m,q.reps)},0),rir=r.rir==null?CFG.rir:r.rir,e1=epley(r.load,best+rir),mid=(def.lo+def.hi)/2,rirT=3/2,
+var best=r.sets.reduce(function(m,q){return m+q.reps},0)/r.sets.length,/* moyenne des séries : la meilleure seule surestime ce qui tient sur toutes */rir=r.rir==null?CFG.rir:r.rir,e1=epley(r.load,best+rir),mid=(def.lo+def.hi)/2,rirT=3/2,
 load=e1/(1+(mid+rirT)/30),st=def.step>0?def.step:0.5;load=Math.round(load/st)*st;
 if(!(load>0))return null;return{load:load,from:PROGRAMME.SESSIONS[sis.key].name,d:r.d}}
 function programTarget(def,key){
-var r=lastProgramResult(def,key),want=def.sets*(def.perSide?2:1);
+var rr=lastProgramResults(def,key),r=rr[0]||null,want=def.sets*(def.perSide?2:1);
 var sis=sisterTarget(def,key);
-if(!r)return sis?{def:def,last:null,load:sis.load,sets:def.sets,reps:def.lo+(def.hi>def.lo?"–"+def.hi:""),text:"Pas encore de séance de ce type : charge estimée d’après "+sis.from+" du "+ds(sis.d)+" (RIR 3 à la fourchette visée). À ajuster."}:{def:def,last:null,load:def.load,sets:def.sets,reps:def.lo+(def.hi>def.lo?"–"+def.hi:""),text:"Pas encore de séance de ce type : charge du programme, à ajuster."};
-var age=(Date.now()-new Date(r.d).getTime())/864e5,a=PROGRAMME.advice(def,r.sets),load=a.load,reps,text=r.est?a.text.replace("RIR manquant","RIR estimé par le capteur, à confirmer"):a.text.replace("RIR manquant","RIR non saisi"),up=!!a.up;
-if(age>28){load=r.load;up=false;reps=def.lo+(def.hi>def.lo?"–"+def.hi:"");text="Dernière séance il y a "+Math.round(age)+" jours : reprends à la même charge.";if(sis){load=sis.load;text="Dernière séance il y a "+Math.round(age)+" jours : charge estimée d’après "+sis.from+" du "+ds(sis.d)+"."}}
+if(!r)return sis?{def:def,last:null,load:sis.load,sets:def.sets,reps:def.lo+(def.hi>def.lo?"–"+def.hi:""),text:"Pas encore de séance de ce type : charge estimée d’après "+sis.from+" du "+ds(sis.d)+" (RIR 1 à 2 visé). À ajuster."}:{def:def,last:null,load:def.load,sets:def.sets,reps:def.lo+(def.hi>def.lo?"–"+def.hi:""),text:"Pas encore de séance de ce type : charge du programme, à ajuster."};
+var age=(Date.now()-new Date(r.d).getTime())/864e5,a=PROGRAMME.advice(def,r.sets,rr[1]?rr[1].sets:null),load=a.load,reps,text=r.est?a.text.replace("RIR manquant","RIR estimé par le capteur, à confirmer"):a.text.replace("RIR manquant","RIR non saisi"),up=!!a.up;
+if(age>28){load=comebackLoad(def,r.load);up=false;reps=def.lo+(def.hi>def.lo?"–"+def.hi:"");text="Dernière séance il y a "+Math.round(age)+" jours : reprends un peu plus léger ("+(load<r.load?f1(r.load)+" → "+f1(load)+" kg":"même charge")+"), puis remonte si tout va bien.";if(sis){load=sis.load;text="Dernière séance il y a "+Math.round(age)+" jours : charge estimée d’après "+sis.from+" du "+ds(sis.d)+"."}}
 else reps=up?String(def.lo):String(def.hi);
 if(r.sets.length<want&&age<=28)text+=" ("+r.sets.length+" série(s) à cette charge sur "+want+" prévues.)";
 return{def:def,last:r,load:load,sets:def.sets,reps:reps,text:text,up:up}}
@@ -3198,28 +3251,26 @@ var key=nextSessionKey(),last=lastCycleSession(),S=PROGRAMME.SESSIONS,list=sessi
 var head='<p class="note">Prochaine séance du cycle : <b>'+S[key].name+"</b> ("+S[key].tag+")"+(last?", après "+S[last.key].name+" du "+ds(last.d):"")+"."+(blocLabel(blocWeek(localDate()))?" "+esc(blocLabel(blocWeek(localDate())))+".":"")+"</p>";
 var tbl=function(l){return"<table class=\"rt\"><tr><th>Exercice</th><th>Dernière fois</th><th>Cible</th><th>Pourquoi</th></tr>"+targetRows(l)+"</table>"};
 var others=PROGRAMME.ORDER.filter(function(k){return k!==key}).map(function(k){return"<details class=\"fold\"><summary>"+S[k].name+" ("+S[k].tag+")</summary><div class=\"fold-body\">"+tbl(sessionTargets(k))+"</div></details>"}).join("");
-host.innerHTML=head+tbl(list)+'<p class="note">Règle de double progression du programme : on monte la charge quand toutes les séries atteignent le haut de la fourchette avec le RIR minimal de l’exercice. Élévations latérales et triceps à l’élastique : pas de charge à suivre (3×15–20 et 3×12–15). Les séries à charge plus légère (échauffements, séries de retrait) sont écartées.'+(ups>2?' <b class="st-mid">Plusieurs exercices sont prêts : n’en augmente qu’un ou deux par séance.</b>':"")+"</p>"+others}
+host.innerHTML=head+tbl(list)+'<p class="note">Règle de double progression du programme : on monte la charge quand toutes les séries atteignent le haut de la fourchette avec le RIR minimal, deux séances de suite (une seule suffit s’il restait une répétition de marge). Élévations latérales et triceps à l’élastique : pas de charge à suivre (3×15–20 et 3×12–15). Les séries à charge plus légère (échauffements, séries de retrait) sont écartées.'+(ups>2?' <b class="st-mid">Plusieurs exercices sont prêts : n’en augmente qu’un ou deux par séance.</b>':"")+"</p>"+others}
 function exportTargets(){var cibles={};PROGRAMME.ORDER.forEach(function(k){cibles[k]={};sessionTargets(k,true).forEach(function(t){var reps=String(t.reps),lo=parseInt(reps,10);cibles[k][t.def.id]={load:t.load,sets:t.sets,lo:t.up?t.def.lo:Math.min(t.def.lo,lo||t.def.lo),hi:t.def.hi,derniere:t.last?ds(t.last.d)+" : "+(t.last.load>0?f1(t.last.load)+" kg · ":"")+t.last.sr+(t.last.assumed?" · RIR non saisi":t.last.rir!=null?" · RIR "+(t.last.est?"≈":"")+f1(t.last.rir):""):""}})});
 var o={format:"polar-programme",version:1,genere_le:new Date().toISOString(),prochaine:nextSessionKey(),cibles:cibles};
 download(new Blob([JSON.stringify(o,null,2)],{type:"application/json"}),"cibles-polar-"+localDate()+".json")}
-/* ===== Semaine d'allègement : signaux tirés des séances réelles ===== */
+/* ===== Semaine d'allègement : vraie baisse de force + fatigue ressentie (règles dans shared/programme.js) ===== */
 function deloadStatus(){
-var now=Date.now(),flags={drop:[],stag:[],rir:[]},days={};
+var now=Date.now(),flags={drop:[],stag:[],rir:[]},days={},mv={},bw=0;try{var ws=series(W,"w");bw=ws.length?ws[ws.length-1][1]:PROFILE.startWeight}catch(e){quiet(e)}
 PROGRAMME.ORDER.forEach(function(key){blocEx(key,localDate()).forEach(function(def){
 if(def.noLoad||!(def.step>0))return;var res=programRows(def,key).sort(function(a,b){return a.d<b.d?-1:1}).map(function(x){return resultOf(def,x)}).filter(Boolean);
-res.forEach(function(r){days[r.d]=1;r.total=r.sets.reduce(function(a,q){return a+q.reps},0)});
-res=res.filter(function(r){return(now-new Date(r.d).getTime())/864e5<=49});if(res.length<2)return;
-var lab=def.name+" · "+PROGRAMME.SESSIONS[key].name,a=res[res.length-1],b=res[res.length-2],c=res.length>2?res[res.length-3]:null;
-var prog=function(x,y){return y.load>x.load||(y.load===x.load&&y.total>x.total)},reg=function(x,y){return y.load<x.load||(y.load===x.load&&y.total<x.total)};
-if(c&&reg(c,b)&&reg(b,a))flags.drop.push(lab);
-else if(c&&!prog(c,b)&&!prog(b,a)&&!prog(c,a))flags.stag.push(lab);
+res.forEach(function(r){days[r.d]=1});res=res.filter(function(r){return(now-new Date(r.d).getTime())/864e5<=49});if(!res.length)return;
+var body=def.pull?bw:def.id==="pompes_lest"?0.64*bw:0,perf=res.map(function(r){var t=0;r.sets.forEach(function(q){t+=q.reps});r.total=t;return epley(r.load+body,t/r.sets.length)}),lab=def.name+" · "+PROGRAMME.SESSIONS[key].name,a=res[res.length-1],d=strengthDrop(perf);
+if(d){flags.drop.push(lab+" (−"+f1(d)+" %)");mv[def.pull?"tractions":def.id]=1}
+else if(perf.length>=3&&Math.max.apply(null,perf.slice(-2))<=perf[perf.length-3]*1.005)flags.stag.push(lab);/* simple information */
 if(a.rir!=null&&!a.assumed&&!a.est&&a.rir<=0)flags.rir.push(lab)})});
-var dl=typeof App.polarDeloadDates==="function"?App.polarDeloadDates():{},wk={};
-Object.keys(days).forEach(function(d){var w=weekStartIso(d);if(!wk[w])wk[w]={n:0,dl:false};wk[w].n++;if(dl[d])wk[w].dl=true});
+var dl=typeof App.polarDeloadDates==="function"?App.polarDeloadDates():{},wk={};Object.keys(dl).forEach(function(d){days[d]=1});
+Object.keys(days).forEach(function(d){if(d>localDate())return;var w=weekStartIso(d);if(!wk[w])wk[w]={n:0,dl:false};wk[w].n++;if(dl[d])wk[w].dl=true});
 var streak=0,w=weekStartIso(isoOf(new Date())),first=true;
 for(var i=0;i<20;i++){var o=wk[w];if(o&&o.n>=2&&!o.dl)streak++;else if(first&&(!o||o.n<2)){/* semaine en cours pas encore remplie */}else break;first=false;var d=new Date(w+"T12:00:00");d.setDate(d.getDate()-7);w=isoOf(d)}
-var pts=flags.drop.length*2+flags.stag.length+flags.rir.length+(streak>=6?2:streak>=5?1:0);
-return{flags:flags,streak:streak,pts:pts,level:pts>=5?"Recommandé":pts>=3?"À envisager":"Pas nécessaire"}}
+var fe=feelWeek(),n=Object.keys(mv).length,bk=blocWeek(localDate()),level=deloadDecide({drops:n,hi:fe.hi,n:fe.n,streak:streak,bloc:!!(bk&&!bk.over)});
+return{flags:flags,moves:n,feel:fe,streak:streak,pts:level==="Recommandé"?5:level==="À envisager"?3:Math.min(2,n+(fe.hi?1:0)),level:level}}
 
 /* ===== Carte « Aujourd'hui » : prochaine séance, choses à renseigner, tendance du poids, protéines ===== */
 var RYTHME_VISE=[0.4,0.5]; /* repère de perte, kg par semaine */
@@ -3254,8 +3305,8 @@ else cards.push(todayCard("◉","Tendance du poids","—","Il faut au moins 3 pe
 var ni=typeof App.nutriWeekInfo==="function"?App.nutriWeekInfo():null;
 cards.push(ni?todayCard("◔","Protéines · semaine",Math.round(ni.p)+" g/jour",ni.pOk+"/"+ni.n+" jour"+(ni.n>1?"s":"")+" à "+ni.t[0]+" g ou plus · cible "+ni.t[0]+" à "+ni.t[1]+" g"+(ni.n<3?" (peu de jours saisis)":"")):todayCard("◔","Protéines · semaine","—","Aucune saisie cette semaine : ajoute tes repas dans l’onglet Nutrition."));
 if(typeof App.readyCards==="function")App.readyCards().forEach(function(c){cards.push(todayCard(c.ico,c.title,esc(c.value),c.sub,"",c.tone))});
-var few=function(l){return l.slice(0,2).map(esc).join(", ")+(l.length>2?" et "+(l.length-2)+" autre"+(l.length>3?"s":""):"")};var dls=deloadStatus(),dlr=[];if(dls.flags.drop.length)dlr.push("baisse sur 2 séances d’affilée : "+few(dls.flags.drop));if(dls.flags.stag.length)dlr.push("pas de progrès depuis 3 séances : "+few(dls.flags.stag));if(dls.flags.rir.length)dlr.push("RIR 0 à la dernière séance : "+few(dls.flags.rir));if(dls.streak>=5)dlr.push(dls.streak+" semaines d’entraînement d’affilée");
-cards.push(todayCard("↧","Allègement",dls.level,dlr.length?dlr.join(" ; ")+". "+(dls.pts>=3?"Active « Semaine d’allègement » dans la séance guidée de Live.":""):"Aucun signal de fatigue dans tes séries des 7 dernières semaines.","",dls.pts>=5?"act":dls.pts>=3?"warn":"ok"));
+var few=function(l){return l.slice(0,2).map(esc).join(", ")+(l.length>2?" et "+(l.length-2)+" autre"+(l.length>3?"s":""):"")};var dls=deloadStatus(),dlr=[];if(dls.flags.drop.length)dlr.push("force en baisse : "+few(dls.flags.drop));if(dls.flags.stag.length)dlr.push("force stable : "+few(dls.flags.stag)+" (normal en perte de poids)");if(dls.flags.rir.length)dlr.push("RIR 0 à la dernière séance : "+few(dls.flags.rir));if(dls.feel.hi)dlr.push(dls.feel.hi+" jour"+(dls.feel.hi>1?"s":"")+" de forte fatigue sur 7");if(dls.streak>=8)dlr.push(dls.streak+" semaines d’entraînement d’affilée");
+cards.push(todayCard("↧","Allègement",dls.level,dlr.length?dlr.join(" ; ")+". "+(dls.pts>=3?"Active « Semaine d’allègement » dans la séance guidée de Live.":""):"Pas de baisse de force sur tes 7 dernières semaines.","",dls.pts>=5?"act":dls.pts>=3?"warn":"ok"));
 var bk=null;try{bk=sget("suivi-last-backup")}catch (e) { quiet(e); }var bms=bk?Date.now()-new Date(bk).getTime():null,bh=bms==null?null:Math.floor(bms/36e5),bold=bms==null||bms/864e5>7,as=typeof App.autoBackupState==="function"?App.autoBackupState():null;
 if(!(as&&as.folder)&&(bms==null||bms/864e5>=3))cards.push(todayCard("⬇","Sauvegarde",bh==null?"Jamais":(bh<1?"À l’instant":bh<24?"Il y a "+bh+" h":"Il y a "+Math.floor(bh/24)+" j"),(bold?"<b>À refaire.</b> ":"")+(as&&as.folder?"Copie automatique dans le dossier « "+esc(as.folder)+" ».":"Fichier téléchargé à la demande."),'<button type="button" class="mini-button" data-bk-now="1">Sauvegarder maintenant</button>',bold?"act":"warn"));
 var dl=[];try{dl=typeof App.todayDials==="function"?App.todayDials():[]}catch(e){quiet(e)}dl=dl.filter(Modules.cardOk);cards=cards.filter(Modules.cardOk);
@@ -3384,14 +3435,19 @@ function drawFitness(host,s){var X=function(p){return Viz.dayX(p.d)},ser=[{name:
 Viz.mount(host,function(W){return Viz.legend(ser.concat([{name:"Charge du jour",color:"#8a96a8"}]))+Viz.lines(W,{h:220,left:34,time:true,series:ser,vfmt:function(v){return String(Math.round(v))},cols:s.map(function(p){return[X(p),p.load/2]}),label:"Forme, fatigue et fraîcheur"})})}
 /* Prêt à s'entraîner : FC de repos, VFC et sommeil comparés à ta moyenne des 4 semaines précédentes */
 function staleDays(d){return Math.round((new Date(isoOf(new Date(Date.now()))+"T12:00:00")-new Date(d+"T12:00:00"))/864e5)}
+/* Valeur médiane des 7 derniers jours (au moins 3 mesures) contre les 28 jours d'avant (au moins 10) ; z = écart en écarts-types quotidiens */
+function weekVsBase(rows,k,last,ln){var t=Date.parse(last+"T12:00:00"),a=[],b=[];rows.forEach(function(r){var v=Number(r[k]),g=(t-Date.parse(r.d+"T12:00:00"))/864e5;if(!(v>0)||g<0)return;if(ln)v=Math.log(v);if(g<7)a.push(v);else if(g<35)b.push(v)});
+if(a.length<3||b.length<10)return null;var m=function(x){return x.reduce(function(s,v){return s+v},0)/x.length},md=a.slice().sort(function(x,y){return x-y}),mb=m(b),ma=md.length%2?md[(md.length-1)/2]:(md[md.length/2-1]+md[md.length/2])/2,/* médiane : une nuit isolée ne la déplace pas */sd=Math.sqrt(m(b.map(function(v){return(v-mb)*(v-mb)})));sd=Math.max(sd,ln?0.03:1);var need=Math.min(3,Math.ceil(a.length/2)),out=function(sg){return a.filter(function(v){return sg*(v-mb)>=0.5*sd}).length>=need};/* au moins 3 jours du même côté : une seule mauvaise nuit ne décide de rien */
+return{up:out(1),down:out(-1),now:ln?Math.exp(ma):ma,base:ln?Math.exp(mb):mb,z:(ma-mb)/sd}}
 function readiness(){var rows=S.filter(function(x){return x&&x.d}).slice(-40);if(rows.length<8)return null;
 var last=null;for(var i=rows.length-1;i>=0&&i>rows.length-4;i--){if(rows[i].fc_repos>0||rows[i].vfc_nuit>0||rows[i].sommeil_h>0){last=rows[i];break}}if(!last)return null;
 if(staleDays(last.d)>2)return{d:last.d,level:"Mesures trop anciennes",tone:"",flags:[],ok:[],stale:true};/* au-delà de 2 jours : aucun avis (même règle que Live) */
 var base=rows.filter(function(x){return x!==last&&x.d<last.d}).slice(-28),avg=function(k){var v=base.map(function(x){return Number(x[k])}).filter(function(v){return v>0});return v.length>=5?v.reduce(function(a,b){return a+b},0)/v.length:null};
-var fb=avg("fc_repos"),vb=avg("vfc_nuit"),sb=avg("sommeil_h"),flags=[],ok=[];
-if(fb&&last.fc_repos>0){var d=last.fc_repos-fb;if(d>=5)flags.push("FC de repos "+f1(d)+" bpm au-dessus de ta moyenne");else if(d>=3)flags.push("FC de repos un peu haute (+"+f1(d)+" bpm)");else ok.push("FC de repos normale")}
-if(vb&&last.vfc_nuit>0){var dv=(last.vfc_nuit-vb)/vb*100;if(dv<=-15)flags.push("VFC "+Math.round(-dv)+" % sous ta moyenne");else if(dv<=-8)flags.push("VFC un peu basse ("+Math.round(dv)+" %)");else ok.push("VFC normale")}
-if(last.sommeil_h>0){if(last.sommeil_h<6)flags.push("sommeil court ("+f1(last.sommeil_h)+" h)");else if(sb&&last.sommeil_h<sb-1)flags.push("sommeil plus court que d’habitude ("+f1(last.sommeil_h)+" h)");else ok.push("sommeil correct")}
+var sb=avg("sommeil_h"),flags=[],ok=[],hv=weekVsBase(rows,"vfc_nuit",last.d,true),hr=weekVsBase(rows,"fc_repos",last.d),fb=hr?hr.base:avg("fc_repos");
+/* une nuit isolée varie trop : médiane de 7 jours comparée à ta plage habituelle. Seule exception : une FC de repos très haute d'un coup (fièvre, alcool, gros effort) */
+if(fb&&last.fc_repos>=fb+7)flags.push("FC de repos "+f1(last.fc_repos-fb)+" bpm au-dessus de ta moyenne");else if(hr&&hr.up&&hr.z>=0.75&&hr.now-hr.base>=2)flags.push("FC de repos en hausse sur 7 jours ("+Math.round(hr.now)+" contre "+Math.round(hr.base)+" bpm)");else if(hr)ok.push("FC de repos normale");
+if(hv&&hv.down&&hv.z<=-0.75)flags.push("VFC en baisse sur 7 jours ("+Math.round(hv.now)+" contre "+Math.round(hv.base)+" ms)");else if(hv)ok.push("VFC normale");
+if(last.sommeil_h>0){if(last.sommeil_h<6)flags.push("sommeil court ("+f1(last.sommeil_h)+" h)");else if(sb&&last.sommeil_h<sb-1.5)flags.push("sommeil plus court que d’habitude ("+f1(last.sommeil_h)+" h)");else ok.push("sommeil correct")}
 var bb=avg("bb_max"),bbLow=bb&&last.bb_max>0&&last.bb_max<60&&last.bb_max<=bb-12;
 /* Body Battery : dérivée du sommeil et de la VFC, elle ne compte donc que si rien d'autre n'a déjà signalé la fatigue */
 if(bbLow&&!flags.length)flags.push("Body Battery basse ("+Math.round(last.bb_max)+" au plus haut, "+Math.round(bb)+" d’habitude)");
@@ -3572,16 +3628,16 @@ function drawTwin() {
 
 /* Carte coach : une décision pour aujourd'hui avec ses raisons, et « Pourquoi ? » (causes probables d'un plateau ou d'une baisse de force, classées). Fonctions pures + rendu. */
 function coachDecide(c) {
-  var R = [], dec, tone = "", rd = c.ready, dl = c.deload, add = function (t) { if (R.length < 4) R.push(t); };
-  if (dl && dl.level === "Recommandé") { dec = { t: "Séance allégée", s: "−1 série et −10 % des charges (RIR 3–4)", tone: "warn" }; add("Allègement recommandé : " + (dl.reason || "plusieurs exercices stagnent ou reculent")); }
-  else if (rd && rd.level === "Récupération incomplète") { dec = { t: "Séance légère ou marche", s: "Récupération incomplète : évite la séance lourde", tone: "warn" }; (rd.flags || []).slice(0, 2).forEach(add); }
+  var R = [], dec, tone = "", rd = c.ready, ad = c.adapt, low = ad ? ad.level === "low" : rd && rd.level === "Récupération incomplète", mid = ad ? ad.level === "mid" : rd && rd.level === "À surveiller", sig = ad ? ad.why : rd && rd.flags || [], dl = c.deload, add = function (t) { if (R.length < 4) R.push(t); };
+  if (dl && dl.level === "Recommandé") { dec = { t: "Séance allégée", s: "−1 série et −10 % des charges (RIR 3–4)", tone: "warn" }; add("Allègement recommandé : " + (dl.reason || "force en baisse") + ", et fatigue ressentie"); }
+  else if (low) { dec = { t: "Séance légère ou marche", s: "Récupération incomplète : évite la séance lourde", tone: "warn" }; sig.slice(0, 2).forEach(add); }
   else if (c.liftsWeek >= 4 || c.daysSinceLift === 0) { dec = { t: "Repos ou marche facile", s: c.liftsWeek >= 4 ? "Assez de musculation pour l’instant" : "Séance de muscu déjà faite aujourd’hui", tone: "" }; add(c.liftsWeek + " séance" + (c.liftsWeek > 1 ? "s" : "") + " de muscu sur 7 jours"); }
-  else if (rd && rd.level === "À surveiller") { dec = { t: "Séance " + c.next + ", un cran plus prudent", s: "Charges −5 %, garde 2 à 3 reps en réserve", tone: "" }; (rd.flags || []).slice(0, 2).forEach(add); }
-  else { dec = { t: "Séance " + c.next, s: c.daysSinceLift == null ? "Première séance" : c.daysSinceLift >= 4 ? "Dernière séance il y a " + c.daysSinceLift + " jours" : "Repos suffisant depuis la dernière séance (" + c.daysSinceLift + " j)", tone: "ok" }; if (rd) add("Récupération : " + rd.level.toLowerCase()); if (rd && rd.ok && rd.ok.length) add(rd.ok.slice(0, 2).join(", ")); }
-  if (c.readyStale) add("Récupération inconnue : dernières mesures le " + c.readyStale.slice(8, 10) + "/" + c.readyStale.slice(5, 7) + ", fie-toi à ton ressenti");
+  else if (mid) { dec = { t: "Séance " + c.next + ", un cran plus prudent", s: "Charges −5 %, garde 2 à 3 reps en réserve", tone: "" }; sig.slice(0, 2).forEach(add); }
+  else { dec = { t: "Séance " + c.next, s: c.daysSinceLift == null ? "Première séance" : c.daysSinceLift >= 4 ? "Dernière séance il y a " + c.daysSinceLift + " jours" : "Repos suffisant depuis la dernière séance (" + c.daysSinceLift + " j)", tone: "ok" }; if (ad && ad.asked) ad.why.slice(0, 2).forEach(add); else if (rd) add("Récupération : " + rd.level.toLowerCase()); if (!(ad && ad.asked) && rd && rd.ok && rd.ok.length) add(rd.ok.slice(0, 2).join(", ")); }
+  if (c.readyStale && !(ad && ad.asked)) add("Récupération inconnue : dernières mesures le " + c.readyStale.slice(8, 10) + "/" + c.readyStale.slice(5, 7) + ", réponds aux 3 questions ci-dessous");
   if (c.protein && c.protein.n >= 3 && c.protein.p < c.protein.t * 0.9) add("Protéines : " + Math.round(c.protein.p) + " g/jour en moyenne pour une cible de " + c.protein.t + " g");
   if (c.trend != null && c.trend > -0.1 && c.goalLoss) add("Poids stable sur 4 semaines alors que tu vises une perte");
-  dec.reasons = R; return dec;
+  if (ad && ad.shoulder) dec.s += ". Épaule sensible : −10 % sur les poussées"; dec.level = low ? "low" : mid ? "mid" : "ok"; dec.reasons = R; return dec;
 }
 /* Causes d'un plateau de poids ou d'une baisse de force, classées par plausibilité (0 à 1) avec les chiffres qui les soutiennent. */
 function whyStall(c) {
@@ -3590,7 +3646,7 @@ function whyStall(c) {
   if (c.logged != null) add("Repas incomplets : le déficit est peut-être surestimé", c.logged < 0.7 ? Math.min(1, (0.7 - c.logged) * 2.5 + 0.3) : 0, "repas saisis " + Math.round(c.logged * 100) + " % des 28 derniers jours");
   if (c.sleep != null) add("Sommeil insuffisant (rétention d’eau, faim, récupération)", c.sleep < 7 ? Math.min(1, (7 - c.sleep) / 1.2) : 0, "moyenne " + c.sleep.toFixed(1).replace(".", ",") + " h sur 14 jours");
   if (c.protein && c.protein.n >= 3) add("Protéines sous la cible (perte de muscle plutôt que de gras)", c.protein.p < c.protein.t * 0.9 ? Math.min(1, (c.protein.t - c.protein.p) / 40) : 0, Math.round(c.protein.p) + " g/jour pour une cible de " + c.protein.t + " g");
-  if (c.fatigue) add("Fatigue accumulée : la force chute, le corps retient de l’eau", Math.min(1, c.fatigue / 5), "indice d’allègement " + c.fatigue + "/6");
+  if (c.fatigue) add("Fatigue accumulée : la force chute, le corps retient de l’eau", Math.min(1, c.fatigue / 5), c.fatigue >= 5 ? "force en baisse et fatigue ressentie" : "signaux de fatigue dans tes séries ou ton ressenti");
   if (c.noise != null) add("Variation d’eau : le poids du jour ne dit rien du gras", c.noise > 0.8 ? 0.5 : 0, "la dernière pesée s’écarte de " + c.noise.toFixed(1).replace(".", ",") + " kg du vrai poids");
   if (c.steps != null && c.stepsBase != null) add("Moins d’activité quotidienne qu’avant", c.steps < c.stepsBase * 0.8 ? Math.min(1, (c.stepsBase - c.steps) / c.stepsBase * 2) : 0, c.steps + " pas/jour contre " + c.stepsBase + " le mois précédent");
   out.sort(function (a, b) { return b.score - a.score; }); return out.slice(0, 3);
@@ -3600,7 +3656,8 @@ function coachContext() {
   try { ctx.next = PROGRAMME.SESSIONS[nextSessionKey()].name; var l = lastCycleSession(); if (l) ctx.daysSinceLift = daysSince(l.d); } catch (e) { quiet(e); }
   try { var wd = weekDays(), t0 = localDate(), lim = blocAdd(t0, -6); ctx.liftsWeek = Object.keys(wd).filter(function (d) { return d >= lim && wd[d].m; }).length; if (wd[t0] && wd[t0].m) ctx.daysSinceLift = 0; } catch (e) { quiet(e); } // séances d'abdos seules non comptées
   try { var rd0 = readiness(); if (rd0 && rd0.stale) ctx.readyStale = rd0.d; else ctx.ready = rd0; } catch (e) { quiet(e); }
-  try { var ds = deloadStatus(); ctx.deload = { level: ds.level, pts: ds.pts, reason: ds.flags.drop.concat(ds.flags.stag).slice(0, 2).join(" ; ") }; var pd = JSON.stringify({ d: localDate(), on: ds.level === "Recommandé" ? 1 : 0 }); if (sget("perflab-deload") !== pd) sset("perflab-deload", pd); } catch (e) { quiet(e); }
+  try { var ds = deloadStatus(); ctx.deload = { level: ds.level, pts: ds.pts, reason: ds.flags.drop.slice(0, 2).join(" ; ") }; var pd = JSON.stringify({ d: localDate(), on: ds.level === "Recommandé" ? 1 : 0 }); if (sget("perflab-deload") !== pd) sset("perflab-deload", pd); } catch (e) { quiet(e); }
+  try { var fe = feelToday(); if (fe) ctx.adapt = adaptLevel({ ready: ctx.ready, feel: fe, today: localDate() }); } catch (e) { quiet(e); }
   try { ctx.protein = App.nutriWeekInfo && App.nutriWeekInfo(); } catch (e) { quiet(e); }
   try { tr = weightTrend(); ctx.trend = tr ? tr.perWeek : null; ctx.goalLoss = !!(tr && PROFILE.targetWeight < tr.cur); } catch (e) { quiet(e); }
   return ctx;
@@ -3618,6 +3675,7 @@ function stallContext(ctx) {
 }
 function addDaysIso(s, n) { var x = new Date(s + "T12:00:00"); x.setDate(x.getDate() + n); return isoOf(x); }
 function coachCardHtml() {
+  var fe = feelToday(); // questions ouvertes tant qu'elles ne sont pas toutes remplies
   var ctx = coachContext(), d = coachDecide(ctx), wp = null, wc = null; try { wc = weekContext(d); wp = planWeek(wc); } catch (e) { quiet(e); }
   if (wp && wp[0].kind !== "muscu" && wp[0].kind !== "done" && /^Séance (?!légère)/.test(d.t)) d = { t: wp[0].t, s: wp[0].why, tone: "", reasons: d.reasons }; // une seule décision pour aujourd'hui : celle du plan de la semaine
   var bk = blocLabel(blocWeek(localDate())); if (bk) d.reasons = [bk].concat(d.reasons).slice(0, 4);
@@ -3625,7 +3683,8 @@ function coachCardHtml() {
   if (stalled || (ctx.deload && ctx.deload.pts >= 3)) why = whyStall(stallContext(ctx));
   return '<div class="overview-card tone-wide coach-card' + (d.tone ? " tone-" + d.tone : "") + '"><div class="ov-head"><span>Coach du jour</span><span class="ov-icon" aria-hidden="true">★</span></div><div class="coach-dec">' + esc(d.t) + '</div><div class="note">' + esc(d.s) + "</div>" +
     (d.reasons.length ? '<ul class="today-list">' + d.reasons.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>" : "") +
-    (why.length ? '<details class="coach-why"><summary>Pourquoi le poids ne baisse pas ?</summary><ol>' + why.map(function (x) { return "<li><b>" + esc(x.label) + "</b> <span class=\"note\">(plausibilité " + Math.round(x.score * 100) + " %)</span><br><span class=\"note\">" + esc(x.ev) + "</span></li>"; }).join("") + '</ol><p class="note">Causes classées d’après tes données ; ce sont des pistes, pas un diagnostic.</p></details>' : "") + "</div>";
+    (d.fait ? "" : '<details class="coach-why"' + ((fe ? !(fe.f && fe.c && fe.e !== null) : ctx.readyStale) ? " open" : "") + "><summary>" + (ctx.adapt ? "Ton ressenti du jour" : "Comment te sens-tu aujourd’hui ?") + "</summary>" + feelHtml() + "</details>") +
+    (why.length ? '<details class="coach-why"><summary>Pourquoi le poids ne baisse pas ?</summary><ol>' + why.map(function (x) { return "<li><b>" + esc(x.label) + "</b> <span class=\"note\">(" + (x.score >= 0.6 ? "probable" : "possible") + ")</span><br><span class=\"note\">" + esc(x.ev) + "</span></li>"; }).join("") + '</ol><p class="note">Causes classées d’après tes données ; ce sont des pistes, pas un diagnostic.</p></details>' : "") + "</div>";
 }
 
 /* Silhouette de récupération : séries des 7 derniers jours par groupe musculaire (face et dos), colorées selon la zone visée, avec le délai depuis la dernière séance. */
@@ -3749,7 +3808,7 @@ var WEEK_KEY = "suivi-semaine";
 function weekMarks() { var o = jget(WEEK_KEY, null), t = localDate(), m = {}; if (o && o.days && typeof o.days === "object") Object.keys(o.days).forEach(function (d) { if (d >= t && (o.days[d] === "off" || o.days[d] === "squash")) m[d] = o.days[d]; }); return m; }
 function weekContext(dec) {
   var rd = null; try { rd = readiness(); } catch (e) { quiet(e); }
-  var lvl = !rd || rd.stale ? "ok" : rd.flags.length >= 2 ? "low" : rd.flags.length === 1 ? "mid" : "ok", t = localDate(), ws0 = blocMonday(t), goal = 0, done = 0;
+  var lvl = dec && dec.level ? dec.level : !rd || rd.stale ? "ok" : rd.flags.length >= 2 ? "low" : rd.flags.length === 1 ? "mid" : "ok", t = localDate(), ws0 = blocMonday(t), goal = 0, done = 0;
   try { var vp = App.veloPlanDial && App.veloPlanDial(); if (vp && Modules.on("velo")) { goal = vp.goal; done = vp.done; } } catch (e) { quiet(e); }
   return { today: t, next: nextSessionKey(), days: weekDays(), level: lvl, marks: weekMarks(), bloc: blocState(), todayOk: dec ? /^Séance (?!légère)/.test(dec.t) : true, echoLeft: function (ws) { return ws === ws0 ? Math.max(0, goal - done) : goal; } };
 }
@@ -3979,7 +4038,7 @@ refreshAll();
     /* indicateurs calculés par la page */
     o.push("## Indicateurs calculés par le tableau de bord","");
     [["Suggestions de charge pour la prochaine séance","nextPanel"],["Records et 1RM estimés (variantes regroupées)","prPanel"],["Stagnation et semaine d’allègement","stagPanel"],["Volume hebdomadaire par groupe musculaire (séries pondérées)","volTarget"],["Récupération","readiness"],["Lecture croisée","crossInsights"]].filter(function(q){return level!=="court"||q[1]==="nextPanel"||q[1]==="stagPanel"}).forEach(function(s){var tx=blockText(s[1]);if(tx)o.push("### "+s[0],"",tx,"")});
-    try{var dl=deloadStatus();o.push("### Signaux d’allègement","","Verdict : "+dl.level+" ("+dl.pts+" point(s)) ; "+dl.streak+" semaine(s) d’entraînement d’affilée"+(dl.flags.drop.length?" ; baisse : "+dl.flags.drop.join(", "):"")+(dl.flags.stag.length?" ; sans progrès : "+dl.flags.stag.join(", "):"")+(dl.flags.rir.length?" ; RIR 0 : "+dl.flags.rir.join(", "):"")+".","")}catch (e) { quiet(e); }
+    try{var dl=deloadStatus();o.push("### Signaux d’allègement","","Verdict : "+dl.level+" ("+dl.moves+" mouvement(s) en baisse, "+dl.feel.hi+" jour(s) de forte fatigue sur 7) ; "+dl.streak+" semaine(s) d’entraînement d’affilée"+(dl.flags.drop.length?" ; baisse : "+dl.flags.drop.join(", "):"")+(dl.flags.stag.length?" ; sans progrès : "+dl.flags.stag.join(", "):"")+(dl.flags.rir.length?" ; RIR 0 : "+dl.flags.rir.join(", "):"")+".","")}catch (e) { quiet(e); }
     var cr=level==="court"?"":blockText("crossTable",weeks+1);if(cr)o.push("### Semaine par semaine (poids, volume, sommeil, FC au repos)","",cr,"");
     var pt=App.polarAiText?App.polarAiText(level==="court"?1:level==="detaille"?6:3):"";if(pt)o.push("### Séances guidées saisies avec le Polar (comparées à Garmin)","",pt,"");
     var rt=App.raquetteAiText?App.raquetteAiText(level==="court"?2:level==="detaille"?8:4):"";if(rt)o.push("### Séances de raquette (Polar Sense au poignet)","",rt,"");
@@ -4027,6 +4086,7 @@ refreshAll();
   var ALIAS={bench_barre:/^developpe couche/,squat_kb:/^squat/,bulgarian:/bulgarian/,pompes_lest:/^pompes/,rowing_barre:/^rowing/,rdl:/^rdl/,curl_ez:/^curl/,curl_alt:/^curl/,fentes_ar:/^fentes arriere/,curl_marteau:/^curl marteau/,curl_mart_alt:/^curl marteau/,swings:/pont fessier|swing/,lat_elast:/banded/,tri_elast:/banded/};
   var PULL={tractions_sup:1,tractions_pro:1},HOLDK={};
   /* Dates de séances d'allègement : leurs charges réduites ne doivent pas servir à calculer les cibles suivantes */
+  App.polarAdaptDates=function(){var m={};load().forEach(function(s){if(s.adapte)m[s.date]=1});return m};/* séances volontairement allégées : ni base de charge, ni baisse de force */
   App.polarDeloadDates=function(){var m=blocDeloadDates();load().forEach(function(s){if(s.allegement)m[s.date]=1});return m};
   /* Fiabilité du comptage par emplacement du capteur */
   App.polarSensorStats=function(){var o={};load().forEach(function(s){var c=s.capteur||"non précisé";s.series.forEach(function(x){if(x.reps_polar==null)return;var r=o[c]=o[c]||{n:0,eq:0,tot:0};r.n++;if(x.reps_polar===x.reps)r.eq++});var t=s.series.length;(o[c]=o[c]||{n:0,eq:0,tot:0}).tot+=t});return o};
@@ -5055,7 +5115,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.12" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.13" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };

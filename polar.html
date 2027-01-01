@@ -1289,6 +1289,8 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 :root:root button,:root:root input:not([type=checkbox]):not([type=radio]):not([type=range]),:root:root select,:root:root textarea,:root:root .mini-button{border-radius:var(--r-ctl)}
 .mods-presets [aria-pressed="true"]{background:var(--repere-ok,#a6e22e);border-color:var(--repere-ok,#a6e22e)}:root[data-theme="light"]{--repere-ok:#0b7f72}:root[data-theme="light"] .mods-presets [aria-pressed="true"]{color:#fff}
 :root[data-theme="light"]{--mk-ring:#0b6f86;--mk-pulse:#c0124f;--mk-dot:#c24d0f;--mk-ring2:#6d44b8;--mk-line:#0b7f72}
+.feel{display:grid;gap:8px;margin:10px 0}.feel-q{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;align-items:center}.feel-q>span{grid-column:1/-1;font-size:14px;font-weight:600}.feel-q button{grid-column:span 2;min-height:44px;padding:4px 6px;font-size:14px;background:transparent;color:inherit;border:1px solid color-mix(in srgb,currentColor 35%,transparent)}.feel-q[aria-label="Épaule"] button{grid-column:span 3}
+.feel-q button[aria-pressed="true"]{background:var(--sel,#a6e22e);color:var(--selt,#0b1220);border-color:transparent}:root{--sel:#2dd4bf;--selt:#071b20}:root[data-theme="monokai"]{--sel:#a6e22e;--selt:#1b1c18}:root[data-theme="light"]{--sel:#0b7f72;--selt:#fff}
 
 </style>
 </head>
@@ -1584,7 +1586,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.12";
+var APP_VERSION = "6.13";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2232,6 +2234,34 @@ var Viz = (function () {
   window.ChartFs = { scan: scan, open: open, close: close };
 })();
 
+/* ===== Ressenti du jour : 3 questions, partagées par Suivi et Live =====
+   perflab-feel : { d, f: fatigue 1–3, c: courbatures 1–3, e: épaule 0/1 } ; perflab-feels : historique de 60 jours { date: {f,c,e} }. Jamais synchronisé. */
+function feelNorm(v) { // accepte aussi l'ancien format à un seul mot
+  if (typeof v === "string") v = { bien: { f: 1, c: 1 }, normal: { f: 2, c: 1 }, fatigue: { f: 3, c: 2 }, epaule: { f: 2, c: 1, e: 1 } }[v];
+  if (!v || typeof v !== "object") return null; var n = function (x) { x = Number(x); return x >= 1 && x <= 3 ? x : 0; }, o = { f: n(v.f), c: n(v.c), e: v.e === 1 || v.e === 0 ? v.e : null };
+  return o.f || o.c || o.e !== null ? o : null;
+}
+function feelToday() { var o = jget("perflab-feel", null); return o && o.d === isoDay(Date.now()) ? feelNorm(o.v || o) : null; }
+function feelSet(k, v) {
+  var d = isoDay(Date.now()), o = feelToday() || { f: 0, c: 0, e: null }; o[k] = o[k] === v ? (k === "e" ? null : 0) : v;
+  jset("perflab-feel", { d: d, f: o.f, c: o.c, e: o.e });
+  var h = jget("perflab-feels", {}); if (!h || typeof h !== "object" || Array.isArray(h)) h = {}; h[d] = { f: o.f, c: o.c, e: o.e }; Object.keys(h).sort().slice(0, -60).forEach(function (x) { delete h[x]; }); jset("perflab-feels", h);
+}
+/* Jours où tu t'es dit très fatigué ou très courbaturé sur les 7 derniers jours : { n: réponses, hi: jours difficiles } */
+function feelWeek() {
+  var h = jget("perflab-feels", {}) || {}, now = Date.parse(isoDay(Date.now()) + "T12:00:00"), n = 0, hi = 0;
+  Object.keys(h).forEach(function (d) { var a = (now - Date.parse(d + "T12:00:00")) / 864e5, x = h[d]; if (!(a >= 0 && a < 7) || !x || !(x.f || x.c)) return; n++; if (x.f === 3 || x.c === 3) hi++; }); return { n: n, hi: hi };
+}
+function feelHtml() {
+  var o = feelToday() || { f: 0, c: 0, e: null }, Q = [["f", "Fatigue", [[1, "Faible"], [2, "Normale"], [3, "Forte"]]], ["c", "Courbatures", [[1, "Aucune"], [2, "Légères"], [3, "Fortes"]]], ["e", "Épaule", [[0, "Rien à signaler"], [1, "Sensible"]]]];
+  return '<div class="feel">' + Q.map(function (q) { return '<div class="feel-q" role="group" aria-label="' + q[1] + '"><span>' + q[1] + "</span>" + q[2].map(function (a) { return '<button type="button" data-feel="' + q[0] + "|" + a[0] + '" aria-pressed="' + (o[q[0]] === a[0]) + '">' + a[1] + "</button>"; }).join("") + "</div>"; }).join("") + "</div>";
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-feel]"); if (!b) return; var p = b.getAttribute("data-feel").split("|"); feelSet(p[0], +p[1]);
+  if (window.guided && window.guided.render) window.guided.render(); else if (typeof refreshAll === "function") refreshAll();
+  var n = document.querySelector('[data-feel="' + p.join("|") + '"]'); if (n) n.focus({ preventScroll: true });
+});
+
 /* ===== Programme d'entraînement : une seule définition pour le suivi et l'application Polar =====
    Les séances, exercices, fourchettes de répétitions, charges de départ et règle de progression vivent ici.
    sets : séries de travail · lo–hi : fourchette de répétitions · load : charge de départ (kg, lest pour le poids du corps)
@@ -2248,7 +2278,7 @@ var PROGRAMME = (function () {
   var SESSIONS = {
     pushA: { name: "Push A", tag: "force", abs: "A", ex: [
       { id: "bench_barre", name: "Développé couché", re: "^developpe couche", sets: 4, lo: 5, hi: 6, load: 70, step: 2, rest: 150, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
-      { id: "squat_kb", name: "Squat kettlebell", re: "^squat", sets: 3, lo: 8, hi: 10, load: 34, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "limité" },
+      { id: "squat_kb", name: "Squat kettlebell", re: "^squat", sets: 4, lo: 8, hi: 10, load: 34, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "limité" },
       { id: "pompes_lest", name: "Pompes lestées", re: "^pompes", sets: 2, lo: 12, hi: 15, load: 15, step: 2.5, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
@@ -2260,7 +2290,7 @@ var PROGRAMME = (function () {
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] },
     pushB: { name: "Push B", tag: "hypertrophie", abs: "C", ex: [
       { id: "bench_barre", name: "Développé couché", re: "^developpe couche", sets: 5, lo: 8, hi: 10, load: 58, step: 2, rest: 120, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
-      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre, descente en 3 s" },
+      { id: "bulgarian", name: "Bulgarian split squat", re: "bulgarian", perSide: 1, alt: 1, limb: "jambe", sets: 4, lo: 6, hi: 10, load: 24, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre, descente en 3 s" },
       { id: "pompes_lest", name: "Pompes lestées", re: "^pompes", sets: 3, lo: 12, hi: 15, load: 10, step: 2.5, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
@@ -2268,7 +2298,7 @@ var PROGRAMME = (function () {
       { id: "tractions_pro", name: "Tractions pronation", pull: "p", sets: 4, lo: 6, hi: 8, load: 2.5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon" },
       { id: "rowing_barre", name: "Rowing barre", re: "^rowing", sets: 3, lo: 10, hi: 12, load: 48, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "bon", warm: 1 },
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 10, hi: 12, load: 56, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
-      { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 13, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
+      { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] }
   };
   /* Consignes courtes affichées pendant la séance (h des abdos, id des exercices) : position, mouvement, erreur à éviter */
@@ -2300,15 +2330,18 @@ var PROGRAMME = (function () {
   function fmtKg(v) { return (+v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); }
 
   /* Double progression, recommandation seulement. sets : [{reps, rir, load}] des séries de travail de la dernière séance.
+     prev : séries de la séance d'avant. Le RIR estimé se trompe d'environ une répétition : on ne monte qu'après deux séances réussies à la même charge, ou une seule avec une marge nette (une répétition de plus que le minimum).
      Retourne {load, up, text} : load est la charge conseillée, up vaut true quand on monte. */
-  function advice(def, sets) {
+  function advice(def, sets, prev) {
     if (!sets.length) return null;
     var load = sets[sets.length - 1].load, allHi = sets.every(function (s) { return s.reps >= def.hi; }), allLo = sets.every(function (s) { return s.reps >= def.lo; });
     var rirs = sets.map(function (s) { return s.rirSrc === "capteur" ? null : s.rir; }), unknown = rirs.some(function (r) { return r === null || r === undefined; }), minRir = unknown ? null : Math.min.apply(null, rirs);
+    var done = function (p) { return !!(p && p.length) && p.every(function (q) { return q.load === load && q.reps >= def.hi && q.rirSrc !== "capteur" && q.rir != null && q.rir >= def.rirMin; }); };
     var a = { load: load, text: "" }, ld = load > 0 || def.step > 0 ? "Garde " + fmtKg(load) + " kg" : "Garde la même résistance";
     if (allHi && def.step > 0) {
       if (minRir === null) a.text = "Toutes les séries à " + def.hi + " répétitions : monte seulement si le RIR était d’au moins " + def.rirMin + " (RIR manquant).";
-      else if (minRir >= def.rirMin) { a.load = Math.round((load + def.step) * 100) / 100; a.text = "Toutes les séries à " + def.hi + " avec RIR ≥ " + def.rirMin + " : monte à " + fmtKg(a.load) + " kg et reviens à " + def.lo + " répétitions."; a.up = true; }
+      else if (minRir >= def.rirMin && (minRir >= def.rirMin + 1 || done(prev))) { a.load = Math.round((load + def.step) * 100) / 100; a.text = (minRir >= def.rirMin + 1 ? "Toutes les séries à " + def.hi + " avec de la marge (RIR " + minRir + ")" : "Deux séances de suite à " + def.hi + " avec RIR ≥ " + def.rirMin) + " : monte à " + fmtKg(a.load) + " kg et reviens à " + def.lo + " répétitions."; a.up = true; }
+      else if (minRir >= def.rirMin) a.text = "Toutes les séries à " + def.hi + " avec RIR " + minRir + " : refais pareil à " + fmtKg(load) + " kg, puis monte si c’est confirmé.";
       else a.text = "Séries au maximum mais RIR " + minRir + " : garde " + fmtKg(load) + " kg jusqu’à RIR ≥ " + def.rirMin + ".";
     } else if (allHi) a.text = "Toutes les séries à " + def.hi + " : passe à une résistance plus forte ou ajoute une série.";
     else if (!allLo) a.text = ld + " et vise au moins " + def.lo + " répétitions partout" + (minRir === 0 ? " (RIR 0 : envisage −" + fmtKg(def.step || 0) + " kg)" : "") + ".";
@@ -2358,17 +2391,34 @@ function shoulderRisk(name) {
    Niveaux : « ok » séance telle que prévue · « mid » allégée (charges −5 %, 1 répétition de plus en réserve) · « low » courte (comme une semaine d'allègement : −1 série, −10 %, RIR 3–4).
    Épaule sensible : charges −10 % sur les poussées et élévations, sans toucher au reste. Aucune progression de charge n'est enregistrée pendant une séance adaptée. */
 function adaptDays(a, b) { var x = Date.parse(a), y = Date.parse(b); return isNaN(x) || isNaN(y) ? 99 : Math.round((y - x) / 864e5); }
+/* Le ressenti passe avant les mesures : il suit mieux la charge d'entraînement (Saw et coll., 2016). Mesures : 0, 1 ou 2 signaux. */
 function adaptLevel(c) {
-  var why = [], lv = 0, rd = c && c.ready, f = c && c.feel;
+  var why = [], lv = 0, rd = c && c.ready, f = feelNorm(c && c.feel), obj = null;
   if (rd && rd.d) {
-    if (adaptDays(rd.d, c.today) <= 2) { var fl = rd.flags || []; lv = fl.length >= 2 ? 2 : fl.length === 1 ? 1 : 0; why.push(fl.length ? fl.slice(0, 2).join(" ; ") : "récupération mesurée normale"); }
+    if (adaptDays(rd.d, c.today) <= 2) { var fl = rd.flags || []; obj = Math.min(2, fl.length); why.push(fl.length ? fl.slice(0, 2).join(" ; ") : "récupération mesurée normale"); }
     else why.push("mesures de récupération trop anciennes (" + rd.d + ") : ignorées");
   }
-  if (f === "fatigue") { lv = Math.min(2, lv + 1); why.push("tu te sens fatigué"); }
-  else if (f === "bien" && lv === 1) { lv = 0; why.push("tu te sens en forme"); }
-  else if (f === "bien") why.push("tu te sens en forme");
-  var sh = f === "epaule"; if (sh) why.push("épaule sensible");
-  return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why };
+  lv = obj || 0;
+  if (f && (f.f || f.c)) {
+    var hard = (f.f === 3 ? 1 : 0) + (f.c === 3 ? 1 : 0), t = f.f === 3 ? "tu te sens fatigué" : f.c === 3 ? "fortes courbatures" : f.f === 1 ? "tu te sens en forme" : "ressenti normal";
+    if (hard === 2) { lv = 2; t = "tu te sens fatigué, fortes courbatures"; } else if (hard) lv = Math.min(2, lv + 1); else lv = Math.max(0, lv - 1);
+    why.unshift(t);
+  }
+  var sh = !!(f && f.e === 1); if (sh) why.unshift("épaule sensible");
+  return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
+}
+/* Reprise après plus de 4 semaines sans l'exercice : environ 10 % de moins ; un palier de moins si la charge s'ajoute au poids du corps */
+function comebackLoad(def, load) { if (!(load > 0) || !(def.step > 0)) return load; return def.pull || def.id === "pompes_lest" ? Math.max(0, Math.round((load - def.step) * 100) / 100) : gridLoad(load, 0.9, def.step); }
+/* Vraie baisse de force : les deux dernières séances sont chacune à plus de 3 % sous la médiane des précédentes (perfs : 1RM estimés, du plus ancien au plus récent) */
+function strengthDrop(perfs) {
+  if (perfs.length < 4) return 0; var n = perfs.length, a = perfs.slice(Math.max(0, n - 6), n - 2).sort(function (x, y) { return x - y; }), k = a.length, m = k % 2 ? a[(k - 1) / 2] : (a[k / 2 - 1] + a[k / 2]) / 2, w = Math.max(perfs[n - 1], perfs[n - 2]);
+  return m > 0 && w < m * 0.97 ? Math.round((1 - w / m) * 1000) / 10 : 0;
+}
+/* Allègement : il faut une baisse de force sur au moins deux mouvements ET une fatigue ressentie. Une force stable n'est jamais un motif, surtout en perte de poids. c = { drops, hi, n, streak, bloc } */
+function deloadDecide(c) {
+  if (c.drops >= 2 && c.hi >= 2) return "Recommandé";
+  if (c.drops >= 2 || c.hi >= 3 || (c.streak >= 8 && !c.bloc)) return "À envisager";
+  return "Pas nécessaire";
 }
 function adaptEx(x, ad) {
   var o = Object.assign({}, x);
@@ -2392,9 +2442,9 @@ var BLOC_PHASES = [
 ];
 /* Variantes d'un bloc à l'autre : exercices secondaires seulement, aucun mouvement au-dessus de la tête. Le couché, les tractions, le rowing et le RDL restent, pour mesurer la force. */
 var BLOC_VARIANTS = [
-  { k: "pushB", id: "bulgarian", ex: { id: "fentes_ar", name: "Fentes arrière", re: "^fentes arriere", perSide: 1, alt: 1, limb: "jambe", sets: 3, lo: 8, hi: 10, load: 20, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre ; plus facile à équilibrer" } },
-  { k: "pullA", id: "curl_ez", ex: { id: "curl_marteau", name: "Curl marteau", re: "^curl marteau", sets: 3, lo: 10, hi: 12, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Pouces vers le haut, charge par haltère" } },
-  { k: "pullB", id: "curl_alt", ex: { id: "curl_mart_alt", name: "Curl marteau alterné", re: "^curl marteau", alt: 1, sets: 3, lo: 12, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras, pouces vers le haut" } }
+  { k: "pushB", id: "bulgarian", ex: { id: "fentes_ar", name: "Fentes arrière", re: "^fentes arriere", perSide: 1, alt: 1, limb: "jambe", sets: 4, lo: 6, hi: 10, load: 20, step: 2, rest: 90, rir: "1–2", rirMin: 1, polar: "non", note: "Une série = une jambe puis l’autre ; plus facile à équilibrer" } },
+  { k: "pullA", id: "curl_ez", ex: { id: "curl_marteau", name: "Curl marteau", re: "^curl marteau", sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Pouces vers le haut, charge par haltère" } },
+  { k: "pullB", id: "curl_alt", ex: { id: "curl_mart_alt", name: "Curl marteau alterné", re: "^curl marteau", alt: 1, sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras, pouces vers le haut" } }
 ];
 function blocAdd(iso, n) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoDay(d.getTime()); }
 function blocDiff(a, b) { return Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5); }
@@ -7823,8 +7873,8 @@ function bilanShare() {
   }
   // Forme du jour : récupération publiée par le Suivi (perflab-ready) et ressenti saisi aujourd'hui (perflab-feel)
   function adaptInfo() {
-    var today = isoDay(Date.now()), fe = jget("perflab-feel", null), ad = adaptLevel({ ready: jget("perflab-ready", null), feel: fe && fe.d === today ? fe.v : null, today: today });
-    ad.on = P.adaptOff !== today; ad.feel = fe && fe.d === today ? fe.v : ""; return ad;
+    var today = isoDay(Date.now()), fe = feelToday(), ad = adaptLevel({ ready: jget("perflab-ready", null), feel: fe, today: today });
+    ad.on = P.adaptOff !== today; return ad;
   }
   function adaptText(sd) {
     var ai = sd.adaptInfo, t = ai.level === "low" ? "séance courte (−1 série, charges −10 %, RIR 3–4)" : ai.level === "mid" ? "séance allégée (charges −5 %, une répétition de plus en réserve)" : "séance telle que prévue";
@@ -7832,6 +7882,9 @@ function bilanShare() {
     return t;
   }
   function warmups(load) { var r = function (v) { return Math.max(0, Math.round(v / 2.5) * 2.5); }; return [[r(load * 0.5), 5], [r(load * 0.7), 3], [r(load * 0.85), 2]].filter(function (w, i, a) { return w[0] > 0 && (!i || w[0] > a[i - 1][0]); }); }
+  // Séries du même exercice à la séance d'avant du même type (hors séances allégées ou adaptées)
+  function prevSets(key, exId, date) { var l = done(); for (var i = l.length - 1; i >= 0; i--) { var r = l[i]; if (r.key !== key || !(r.date < date) || r.deload || r.adapt) continue; var s = (r.sets || []).filter(function (x) { return x.ex === exId; }); if (s.length) return s; } return null; }
+  function breakDays() { var l = done(), m = ""; l.forEach(function (r) { if (r.sets && r.sets.length && r.date > m) m = r.date; }); return m ? adaptDays(m, isoDay(Date.now())) : 0; }
   function lastOf(exId) {
     var l = done(); for (var i = l.length - 1; i >= 0; i--) { var s = (l[i].sets || []).filter(function (x) { return x.ex === exId; }); if (s.length) return { date: l[i].date, sets: s }; } return null;
   }
@@ -7938,7 +7991,7 @@ function bilanShare() {
   function editSave() {
     var R = gView.R, l = done(), i = l.findIndex(function (x) { return x.id === R.id; }); if (i < 0) { gView = null; return render(); }
     var adv = {}, key = DEF[R.key] ? R.key : null;
-    if (key && !R.deload && !R.adapt) blocEx(key, R.date).forEach(function (d) { var o = (P.over[key] || {})[d.id] || {}, def = Object.assign({}, d, { lo: d.lo, hi: d.hi }, { step: d.step }), ss = R.sets.filter(function (x) { return x.ex === d.id; }); if (ss.length) { var a = advice(def, ss); if (a) adv[d.id] = a; } });
+    if (key && !R.deload && !R.adapt) blocEx(key, R.date).forEach(function (d) { var o = (P.over[key] || {})[d.id] || {}, def = Object.assign({}, d, { lo: d.lo, hi: d.hi }, { step: d.step }), ss = R.sets.filter(function (x) { return x.ex === d.id; }); if (ss.length) { var a = advice(def, ss, prevSets(key, d.id, R.date)); if (a) adv[d.id] = a; } });
     R.advice = adv; R.edite = true; delete R.savedMs; l[i] = R; jset(KEY_DONE, l);
     gView = { R: R, adv: adv }; render();
   }
@@ -8014,7 +8067,7 @@ function bilanShare() {
     if (!g) return; clearInterval(tickT); unwake(); var G = g, end = Date.now(), recId = G.polar.id;
     var sets = []; G.items.forEach(function (it) { it.sets.forEach(function (s) { sets.push(s); }); });
     var abs = G.noAbs && !Object.keys(G.absDone).length ? [] : absDef(G.abs).map(function (a) { var d = G.absDone[a.n] || 0; return { name: a.n, done: d, target: a.s * (a.side ? 2 : 1), per: a.hold ? a.hold + " s" : a.r + " rép." }; });
-    var absA = G.deload || (G.noAbs && !Object.keys(G.absDone).length) ? [] : absAdvise(G.abs, G.absDone), adv = {}; if (!G.deload && !G.adapt) G.items.forEach(function (it) { var a = advice(it.def, it.sets); if (a) adv[it.def.id] = a; });
+    var absA = G.deload || (G.noAbs && !Object.keys(G.absDone).length) ? [] : absAdvise(G.abs, G.absDone), adv = {}; if (!G.deload && !G.adapt) G.items.forEach(function (it) { var a = advice(it.def, it.sets, prevSets(G.key, it.def.id, G.date)); if (a) adv[it.def.id] = a; });
     var R = { id: String(G.startMs), date: G.date, startMs: G.startMs, endMs: end, key: G.key, name: G.name, tag: G.tag, abs: G.abs, hrMax: G.hrMax || null, capteur: G.sensor || null, deload: !!G.deload, adapt: G.adapt || null, absLater: G.noAbs && !Object.keys(G.absDone).length ? G.abs : "", absAdvice: absA, polar: G.polar, sets: sets, absDone: abs, advice: adv };
     var l = done(); l.push(R); jset(KEY_DONE, l.slice(-150));
     // Les recommandations de montée deviennent les cibles de la prochaine séance du même type
@@ -8042,7 +8095,7 @@ function bilanShare() {
   function isoOrNull(ms) { var d = new Date(ms); return ms > 0 && isFinite(d.getTime()) ? d.toISOString() : null; } // une série sans heure de début ne doit pas empêcher l'envoi de la séance
   function exportData(list) {
     return { format: "polar-seance-guidee", version: 1, exporte_le: new Date().toISOString(), seances: list.map(function (R) {
-      return { id: R.id, date: R.date, debut: isoOrNull(R.startMs), duree_s: R.endMs > R.startMs ? Math.round((R.endMs - R.startMs) / 1000) : null, seance: R.name, type: R.tag, abdos: R.abs, fc_max: R.hrMax, capteur: R.capteur || null, allegement: !!R.deload, rpe: R.rpe || null, note_seance: R.note || null,
+      return { id: R.id, date: R.date, debut: isoOrNull(R.startMs), duree_s: R.endMs > R.startMs ? Math.round((R.endMs - R.startMs) / 1000) : null, seance: R.name, type: R.tag, abdos: R.abs, fc_max: R.hrMax, capteur: R.capteur || null, allegement: !!R.deload, adapte: R.adapt ? R.adapt.level + (R.adapt.shoulder ? "+epaule" : "") : null, rpe: R.rpe || null, note_seance: R.note || null,
         polar_enregistre: !!(R.polar && R.polar.recorded), polar_seance_id: R.polar && R.polar.id || null,
         series: R.sets.map(function (s) { return { exercice: s.name, exercice_id: s.ex, serie: s.serie, cote: s.side || null, charge_kg: s.load, reps: s.reps, rir: s.rir === undefined ? null : s.rir, rir_source: s.rirSrc || null, charge_cible_kg: s.targetLoad, reps_cible_min: s.targetLo, reps_cible_max: s.targetHi, reps_polar: s.polarReps === undefined ? null : s.polarReps, fiabilite_polar: s.polar, repos_prevu_s: s.rest, fc_max: s.hrMax || null, debut: isoOrNull(s.startMs) }; }),
         abdos_realises: (R.absDone || []).map(function (a) { return { exercice: a.name, series_faites: a.done, series_cibles: a.target }; }), recommandations: Object.keys(R.advice || {}).map(function (id) { return { exercice_id: id, charge_kg: R.advice[id].load, texte: R.advice[id].text }; }) };
@@ -8143,10 +8196,9 @@ function bilanShare() {
   function repsBox(v, lab) { return '<div class="g-box"><div class="g-lab">' + lab + '</div><div class="g-step"><button class="g-pm" data-g="' + lab + '-">−</button><b>' + v + '</b><button class="g-pm" data-g="' + lab + '+">+</button></div></div>'; }
   function adaptHtml(sd) {
     if (sd.deload) return "";
-    var ai = sd.adaptInfo, lab = { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[ai.level], F = [["bien", "En forme"], ["normal", "Normal"], ["fatigue", "Fatigué"], ["epaule", "Épaule sensible"]];
-    return '<div class="g-adapt g-adapt-' + ai.level + '" role="status"><b>Forme du jour : ' + lab + '</b>' + (ai.why.length ? " · " + esc(ai.why.join(" · ")) : " · pas de mesure récente de récupération") +
-      '<div>' + (ai.on ? "Aujourd’hui : " + esc(adaptText(sd)) + "." : "Adaptation désactivée pour aujourd’hui.") + '</div><div class="actions" style="margin-top:6px">' +
-      F.map(function (f) { return '<button type="button" class="btn-sm ' + (ai.feel === f[0] ? "btn-main" : "btn-outline") + '" data-g="feel|' + f[0] + '" aria-pressed="' + (ai.feel === f[0]) + '">' + f[1] + "</button>"; }).join("") +
+    var ai = sd.adaptInfo, lab = { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[ai.level];
+    return '<div class="g-adapt g-adapt-' + ai.level + '" role="status"><b>Forme du jour : ' + lab + '</b>' + (ai.why.length ? " · " + esc(ai.why.join(" · ")) : " · pas de mesure récente : réponds aux 3 questions") +
+      '<div>' + (ai.on ? "Aujourd’hui : " + esc(adaptText(sd)) + "." : "Adaptation désactivée pour aujourd’hui.") + '</div>' + feelHtml() + '<div class="actions" style="margin-top:6px">' +
       '<button type="button" class="btn-sm btn-outline" data-g="adapt">' + (ai.on ? "Ignorer l’adaptation" : "Réactiver l’adaptation") + "</button></div></div>";
   }
   function homeHtml() {
@@ -8158,7 +8210,8 @@ function bilanShare() {
     h += '<div class="card"><div class="section-head"><h2>Séance guidée</h2>' + polarBadge() + '</div><div class="opts"><label>Séance<select id="gSel">' + ORDER.map(function (k) { return '<option value="' + k + '"' + (k === key ? " selected" : "") + ">" + DEF[k].name + " (" + DEF[k].tag + ") + abdos " + DEF[k].abs + "</option>"; }).join("") + "</select></label></div>";
     h += '<p class="muted" style="margin:8px 0">Prochaine du cycle : <b>' + DEF[P.next].name + "</b>." + (sd.deload ? " <b>Semaine d’allègement active.</b>" : "") + " Charges du programme, modifiables dans « Ajuster le programme ».</p>";
     if (sd.bloc) h += '<div class="notice info"><span><b>' + esc(sd.bloc) + "</b><br>" + esc(sd.blocTxt) + "</span></div>";
-    var dlv = jget("perflab-deload", null); if (dlv && dlv.on && !sd.deload && Date.now() - Date.parse(dlv.d + "T12:00:00") < 4 * 864e5) h += '<div class="notice info g-advice"><span><b>Suivi conseille une séance allégée</b> : plusieurs exercices stagnent ou reculent.</span><button type="button" class="btn-sm btn-main" data-g="deloadon">Alléger (−1 série, −10 %)</button></div>';
+    var dlv = jget("perflab-deload", null); if (dlv && dlv.on && !sd.deload && Date.now() - Date.parse(dlv.d + "T12:00:00") < 4 * 864e5) h += '<div class="notice info g-advice"><span><b>Suivi conseille une séance allégée</b> : force en baisse et fatigue ressentie.</span><button type="button" class="btn-sm btn-main" data-g="deloadon">Alléger (−1 série, −10 %)</button></div>';
+    if (breakDays() > 28) h += '<div class="notice info"><span><b>Dernière séance dans Live il y a ' + breakDays() + ' jours</b> : si tu n’as pas fait de musculation ailleurs, commence environ 10 % plus léger.</span></div>';
     h += adaptHtml(sd);
     h += '<div class="scroll"><table class="sets"><tr><th style="text-align:left">Exercice</th><th>Séries</th><th>Répét.</th><th>Charge</th></tr>' + sd.ex.map(function (e) {
       return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">' + (relOf(e) === "non" ? "reps à saisir" : "comptage " + relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? (e.limb === "jambe" ? " × 2 jambes" : " × 2 bras") : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + (e.load ? nf(e.load) + " kg" : "élastique") + "</td></tr>"; }).join("") + "</table></div>";
@@ -8272,7 +8325,6 @@ function bilanShare() {
   // ---- Actions ----
   function onClick(ev) {
     var b = ev.target.closest("[data-g]"); if (!b) return; var a = b.getAttribute("data-g"), p = a.split("|"), c = g && g.cur;
-    if (p[0] === "feel") { var fe0 = jget("perflab-feel", null), td = isoDay(Date.now()); if (fe0 && fe0.d === td && fe0.v === p[1]) sdel("perflab-feel"); else jset("perflab-feel", { d: td, v: p[1] }); return render(); }
     if (a === "adapt") { P.adaptOff = P.adaptOff === isoDay(Date.now()) ? "" : isoDay(Date.now()); saveP(); return render(); }
     if (a === "deloadon") { P.deload = true; saveP(); return render(); }
     if (a === "start") return start($g("gSel").value, true);

@@ -1,5 +1,5 @@
 {
-  "version": "6.12",
+  "version": "6.13",
   "minApk": 18,
   "pages": {
     "index.html": {
@@ -7,12 +7,12 @@
       "size": 38615
     },
     "polar.html": {
-      "sha256": "8888d31f597ea66ac664f2cf867a2699b5f573061bdfe75d360d5254a4dfe4d5",
-      "size": 935759
+      "sha256": "b1d049b26415be4e052fbba50b7c6d3f92e120ab9da3b3017dce502a2ad40578",
+      "size": 942068
     },
     "suivi.html": {
-      "sha256": "62539a6073667674ddd63d09d3a12197b38ab9411f0e3ab4acdc8693d18a8069",
-      "size": 793304
+      "sha256": "b6691411bc1b49edbecc2d2d94c10e06b06588c4fd6c99b1c8e941dfba9e01b3",
+      "size": 802682
     }
   }
 }
