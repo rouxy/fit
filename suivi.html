@@ -1083,6 +1083,27 @@ header .toolbar .more .menu{left:auto;right:0}
 .cal-pv{border:0!important}
 .nav-ico svg{min-height:0!important;width:1em!important;height:1em!important;display:inline-block;flex:none;vertical-align:-.12em}
 
+.overview-card .ov-icon{background:var(--panel2);color:var(--mute)}.side-nav a:not(.active) .nav-ico{color:var(--mute)}
+.fold>summary{font-size:15px;min-height:52px}.fold>summary small{display:block;font-weight:400;font-size:12.5px;color:var(--mute);margin-top:1px}
+.overview-grid>.fold{grid-column:1/-1;margin:0;min-width:0}.today-small{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}.fold.jf{margin:10px 0}
+.btn-go{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin:10px 12px 0 0;border-radius:12px;background:var(--a);color:#0b1220;font-weight:700}[data-theme="light"] .btn-go{color:#fff}
+.nq-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}.nq-slots button{min-height:44px;padding:4px 2px;font-size:13px;line-height:1.15}.nq-slots [aria-pressed="true"]{background:var(--a);color:#0b1220;border-color:var(--a)}[data-theme="light"] .nq-slots [aria-pressed="true"]{color:#fff}
+.overview-grid>.fold.jf{margin:0}
+
+/* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
+   Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
+   Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
+:root{--r-card:16px;--r-ctl:12px;--ff:Inter,"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root,body{font-family:var(--ff)}
+:root:root h1,:root:root h2,:root:root h3,:root:root h4,:root:root button,:root:root #sideNav a,:root:root #mainNav button,:root:root .eyebrow,:root:root .g-title{font-family:var(--ff);letter-spacing:-.01em}
+:root:root h2{color:var(--t1)}:root:root h3{color:var(--t2);text-transform:none;letter-spacing:-.005em;font-size:15px;font-weight:700}
+:root:root h2:before,:root:root .card>h2::before,:root:root .card>.section-head h2::before{background:var(--repere)}
+:root{--t1:#fff;--t2:#d6e2e8;--repere:#f92672}:root[data-theme="monokai"]{--t1:#f8f8f2;--t2:#dcdacb}:root[data-theme="light"]{--t1:#0b1426;--t2:#2b3a50;--repere:#c0124f}
+:root:root .card,:root:root .panel,:root:root .c,:root:root .overview-card,:root:root .fold{border-radius:var(--r-card)}
+:root:root button,:root:root input:not([type=checkbox]):not([type=radio]):not([type=range]),:root:root select,:root:root textarea,:root:root .mini-button{border-radius:var(--r-ctl)}
+.mods-presets [aria-pressed="true"]{background:var(--repere-ok,#a6e22e);border-color:var(--repere-ok,#a6e22e)}:root[data-theme="light"]{--repere-ok:#0b7f72}:root[data-theme="light"] .mods-presets [aria-pressed="true"]{color:#fff}
+:root[data-theme="light"]{--mk-ring:#0b6f86;--mk-pulse:#c0124f;--mk-dot:#c24d0f;--mk-ring2:#6d44b8;--mk-line:#0b7f72}
+
 </style>
 </head>
 <body>
@@ -1107,16 +1128,14 @@ header .toolbar .more .menu{left:auto;right:0}
 <section id="todaySection" aria-label="Aujourd’hui"><div class="section-kicker"><h2>Aujourd’hui</h2><span class="note" id="todayDate"></span></div><div class="overview-grid" id="todayCards"></div><details class="export-menu"><summary>Exporter</summary><div class="actions"><button type="button" class="mini-button" data-week-report="0">Bilan de la semaine</button><button type="button" class="mini-button" data-week-report="1">Bilan de la semaine dernière</button></div></details></section>
 
 <section id="weeklyOverview" aria-label="Bilan synthétique">
-  <div class="section-kicker"><h2>Bilan de la période récente</h2><span class="note" id="overviewDate">7 derniers jours · comparés aux 7 précédents</span></div>
+  <details class="fold jf" data-jf="bilan"><summary><span>Bilan des 7 derniers jours<small id="overviewDate">comparés aux 7 précédents</small></span></summary><div class="fold-body">
   <div class="overview-grid" id="overviewCards"></div>
-  <div class="overview-insights" id="overviewInsights"></div>
+  <div class="overview-insights" id="overviewInsights"></div></div></details>
 </section>
-<h3>Prêt à s’entraîner ?</h3>
-<div class="panel" id="readiness"></div>
+<details class="fold jf" data-jf="pret"><summary><span>Récupération : le détail<small>sommeil, FC au repos, charge</small></span></summary><div class="fold-body"><div id="readiness"></div></div></details>
 
-<h2 id="calendar">Calendrier · séances et informations par jour, semaine ou mois</h2>
-<div id="calBox"></div>
-<h3>Charge des 6 derniers mois</h3><div class="panel" id="calHeat"></div>
+<details class="fold jf" data-jf="cal" id="calendar"><summary><span>Calendrier et historique<small>toutes tes séances, par jour, semaine ou mois</small></span></summary><div class="fold-body"><div id="calBox"></div>
+<h3>Charge des 6 derniers mois</h3><div id="calHeat"></div></div></details>
 
 <details class="fold" id="morpho"><summary>Repères de morphologie et progression vers l’objectif</summary><div class="fold-body">
   <section class="now" id="now"></section>
@@ -1141,7 +1160,7 @@ header .toolbar .more .menu{left:auto;right:0}
 <div class="subtabs" role="tablist" id="strengthTabs" aria-label="Sections de la musculation"><button type="button" role="tab" data-st="week" aria-selected="true">Cette semaine</button><button type="button" role="tab" data-st="prog" aria-selected="false">Progression</button><button type="button" role="tab" data-st="detail" aria-selected="false">Détail et saisie</button></div>
 <div data-st-panel="week">
 <h3>Bloc de programme</h3><div class="panel" id="blocPanel"></div>
-<h3>Cibles de la prochaine séance</h3><div class="actions" style="margin-bottom:8px"><button type="button" id="tgtExport">Exporter les cibles pour l’application Polar</button></div><div class="panel wrap" id="nextPanel"></div>
+<h3>Cibles de la prochaine séance</h3><div class="actions" style="margin-bottom:8px"><button type="button" id="tgtExport">Exporter les cibles pour Live</button></div><div class="panel wrap" id="nextPanel"></div>
 <details class="help"><summary>ⓘ Comment les cibles sont calculées</summary><p class="note">Double progression : on monte la charge quand toutes les séries atteignent le haut de la fourchette avec le RIR minimal de l’exercice. Sans séance de ce type depuis plus de 28 jours (ou jamais), la charge est estimée d’après la séance sœur (Push A ↔ B, Pull A ↔ B) par un 1RM estimé (formule d’Epley) ; les séances d’allègement ne comptent pas.</p></details>
 <h3>RIR à renseigner</h3>
 <div class="panel" id="rirPanel"></div>
@@ -1308,7 +1327,7 @@ header .toolbar .more .menu{left:auto;right:0}
 <h2 id="help">Aide</h2>
 <div class="panel help-panel">
 <details open><summary>Premiers pas</summary>
-<ol class="note"><li><b>Garmin :</b> lance <code>garmin_sync.py</code> sur le Mac, puis ouvre <code>Suivi-fitness.html</code> depuis le dossier <code>garmin_data</code> : les activités, le sommeil et les séries sont chargés tout seuls.</li><li><b>Séance guidée :</b> dans la page Polar, onglet « Séance », lance la séance du cycle (Push A → Pull A → Push B → Pull B). Les charges, répétitions et RIR sont repris ici.</li><li><b>Echo Bike :</b> onglet « Echo Bike » de la page Polar ; la séance apparaît ici (records, efficacité, plan de la semaine).</li><li><b>Nutrition :</b> section « Nutrition » ; compose un plat, enregistre-le, réutilise-le ensuite en modifiant un ingrédient.</li></ol></details>
+<ol class="note"><li><b>Garmin :</b> lance <code>garmin_sync.py</code> sur le Mac, puis ouvre <code>Suivi-fitness.html</code> depuis le dossier <code>garmin_data</code> : les activités, le sommeil et les séries sont chargés tout seuls.</li><li><b>Séance guidée :</b> dans Live, onglet « Séance », lance la séance du cycle (Push A → Pull A → Push B → Pull B). Les charges, répétitions et RIR sont repris ici.</li><li><b>Echo Bike :</b> onglet « Echo Bike » de Live ; la séance apparaît ici (records, efficacité, plan de la semaine).</li><li><b>Nutrition :</b> section « Nutrition » ; compose un plat, enregistre-le, réutilise-le ensuite en modifiant un ingrédient.</li></ol></details>
 <details><summary>Utiliser plusieurs appareils (synchronisation)</summary>
 <ol class="note"><li>Crée un dépôt GitHub <b>privé</b> (par exemple <code>fit-data</code>) et un jeton « fine-grained » limité à ce dépôt, permission Contents : lecture et écriture.</li><li>Dans « Données › Synchronisation entre appareils », saisis le dépôt, le jeton et un mot de passe de chiffrement (au moins 8 caractères, à garder ailleurs : il est irrécupérable).</li><li>Fais la même chose sur chaque appareil, avec le <b>même</b> dépôt et le <b>même</b> mot de passe.</li><li>La pastille « Synchro » en haut : verte = à jour, orange = en cours ou mise à jour disponible, rouge = erreur (détail dans « État de l’application »).</li></ol></details>
 <details><summary>Dépannage</summary>
@@ -1342,7 +1361,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.11";
+var APP_VERSION = "6.12";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -3219,12 +3238,14 @@ var w=series(W,"w"),lw=w[w.length-1];if(Modules.on("corps")&&(!lw||daysSince(lw[
 var t=series(T,"t"),lt=t[t.length-1];if(Modules.on("corps")&&(!lt||daysSince(lt[0])>=14))o.push("Tour de taille : "+(lt?"dernier il y a <b>"+daysSince(lt[0])+" jours</b>":"aucun"));
 return o}
 function todayCard(ico,title,value,sub,extra,tone){return'<div class="overview-card'+(tone?' tone-'+tone:'')+'"><div class="ov-head"><span>'+title+'</span><span class="ov-icon" aria-hidden="true">'+ico+'</span></div><div class="ov-value">'+value+'</div><div class="ov-sub">'+sub+'</div>'+(extra||"")+'</div>'}
+/* Sections repliées de la page Jour : ouvertes d'office sur grand écran, sinon selon ton dernier choix */
+function jfOpen(k){var v=sget("suivi-jour-"+k);return v===null?(window.innerWidth||1200)>760:v==="1"}
 function renderToday(){var host=document.getElementById("todayCards");if(!host)return;
 var key=nextSessionKey(),S=PROGRAMME.SESSIONS[key],last=lastCycleSession(),cards=[];
 var tg=sessionTargets(key).filter(function(t){return t.load>0}).slice(0,3).map(function(t){return"<li>"+esc(t.def.name)+" : <b>"+esc(targetLabel(t))+"</b></li>"}).join("");
 var en=null;try{en=typeof App.veloNext==="function"?App.veloNext():null}catch(e){quiet(e)}
 var lastGuided=null;try{lastGuided=readArr("suivi-polar").filter(function(x){return x&&x.date}).sort(function(a,c){return a.date<c.date?-1:1}).pop()||null}catch(e){quiet(e)}
-cards.push('<div class="overview-card tone-wide"><div class="ov-head"><span>Prochaines séances</span><span class="ov-icon" aria-hidden="true">▤</span></div><div class="next-cols"><div class="next-col"><div class="next-kind">Muscu</div><div class="ov-value">'+esc(S.name)+'</div><div class="ov-sub">'+esc(S.tag)+(last?" · après "+PROGRAMME.SESSIONS[last.key].name+" du "+ds(last.d):"")+'</div><ul class="today-list">'+tg+'</ul><a class="ov-link" href="#nextPanel">Toutes les cibles →</a>'+(lastGuided?'<a class="ov-link" href="#polarPanel">Dernière séance guidée : '+esc(lastGuided.seance||"séance")+" du "+ds(lastGuided.date)+" · comparer avec Garmin →</a>":"")+'</div>'+(en?'<div class="next-col"><div class="next-kind">Echo Bike</div><div class="ov-value">'+esc(en.title)+'</div><div class="ov-sub">'+en.tag+'</div><ul class="today-list">'+en.items.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ul><span class="ov-link muted">À lancer depuis la page Polar, onglet Echo</span></div>':"")+"</div></div>");
+cards.push('<div class="overview-card tone-wide"><div class="ov-head"><span>Prochaine séance</span><span class="ov-icon" aria-hidden="true">▤</span></div><div class="next-cols"><div class="next-col"><div class="ov-value">'+esc(S.name)+'</div><div class="ov-sub">'+esc(S.tag)+(last?" · après "+PROGRAMME.SESSIONS[last.key].name+" du "+ds(last.d):"")+'</div><ul class="today-list">'+tg+'</ul><a class="btn-go" href="polar.html#go=plan">Ouvrir dans Live</a> <a class="ov-link" href="#nextPanel">Toutes les cibles →</a>'+(lastGuided?'<a class="ov-link" href="#polarPanel">Dernière séance guidée : '+esc(lastGuided.seance||"séance")+" du "+ds(lastGuided.date)+" · comparer avec Garmin →</a>":"")+'</div>'+""+"</div></div>");
 var it=todayItems();if(it.length)cards.push(todayCard("✓","À renseigner",it.length?it.length+" point"+(it.length>1?"s":""):"Tout est à jour",it.length?"":"RIR, pesée et tour de taille sont à jour.",it.length?'<ul class="today-list">'+it.map(function(x){return"<li>"+x+"</li>"}).join("")+"</ul>":"",it.length?"warn":"ok"));
 var tr=weightTrend(),sgn=function(v){return(v>0?"+":v<0?"−":"")+f1(Math.abs(v))};
 if(tr){var v=Math.abs(tr.perWeek),st=tr.perWeek>=0?"Le poids ne baisse pas sur 4 semaines.":(v<RYTHME_VISE[0]?"Plus lent que le repère ("+f1(RYTHME_VISE[0])+" à "+f1(RYTHME_VISE[1])+" kg/sem).":(v>RYTHME_VISE[1]+0.2?"Plus rapide que le repère : attention à la perte de muscle.":"Dans le repère ("+f1(RYTHME_VISE[0])+" à "+f1(RYTHME_VISE[1])+" kg/sem)."));
@@ -3238,14 +3259,24 @@ cards.push(todayCard("↧","Allègement",dls.level,dlr.length?dlr.join(" ; ")+".
 var bk=null;try{bk=sget("suivi-last-backup")}catch (e) { quiet(e); }var bms=bk?Date.now()-new Date(bk).getTime():null,bh=bms==null?null:Math.floor(bms/36e5),bold=bms==null||bms/864e5>7,as=typeof App.autoBackupState==="function"?App.autoBackupState():null;
 if(!(as&&as.folder)&&(bms==null||bms/864e5>=3))cards.push(todayCard("⬇","Sauvegarde",bh==null?"Jamais":(bh<1?"À l’instant":bh<24?"Il y a "+bh+" h":"Il y a "+Math.floor(bh/24)+" j"),(bold?"<b>À refaire.</b> ":"")+(as&&as.folder?"Copie automatique dans le dossier « "+esc(as.folder)+" ».":"Fichier téléchargé à la demande."),'<button type="button" class="mini-button" data-bk-now="1">Sauvegarder maintenant</button>',bold?"act":"warn"));
 var dl=[];try{dl=typeof App.todayDials==="function"?App.todayDials():[]}catch(e){quiet(e)}dl=dl.filter(Modules.cardOk);cards=cards.filter(Modules.cardOk);
+var ECHO=en?'<div class="next-col"><div class="ov-value">'+esc(en.title)+'</div><div class="ov-sub">'+en.tag+'</div><ul class="today-list">'+en.items.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ul><span class="ov-link muted">À lancer depuis Live, onglet Echo Bike</span></div>':"";
 var head=dl.length?'<div class="overview-card tone-wide"><div class="ov-head"><span>Compteurs</span><span class="ov-icon" aria-hidden="true">◔</span></div><div class="gauge-row today n'+dl.length+'">'+dl.join("")+"</div></div>":"";
 var big=cards.filter(function(c){return c.indexOf("tone-wide")>=0}),sm=cards.filter(function(c){return c.indexOf("tone-wide")<0}),n=sm.length,cols=n<=5?Math.max(1,n):Math.ceil(n/Math.ceil(n/4));
-if(n%2===1)sm[n-1]=sm[n-1].replace('class="overview-card','class="overview-card ov-t2');
 var coach='';try{if(Modules.on("muscu")||Modules.on("corps"))coach=coachCardHtml()}catch(e){quiet(e)}
-cards=[head].concat(coach?[coach]:[],big,n?['<div class="today-small" style="--c:'+cols+'">'+sm.join("")+"</div>"]:[]);
+var todo=sm.filter(function(c){return c.indexOf("À renseigner")>=0});sm=sm.filter(function(c){return c.indexOf("À renseigner")<0});n=sm.length;
+var al=sm.filter(function(c){return/ tone-(act|warn)/.test(c)}).length,echo=ECHO;
+var fold=function(k,t,sub2,h){return h?'<details class="fold jf" data-jf="'+k+'"'+(jfOpen(k)?" open":"")+"><summary><span>"+t+"<small>"+sub2+'</small></span></summary><div class="fold-body">'+h+"</div></details>":""};
+var wkd=(App.weekPlan||[]).filter(function(x){return x.kind==="muscu"}).length;
+cards=(coach?[coach]:[]).concat(big,todo.map(function(c){return c.replace('class="overview-card','class="overview-card tone-wide')}),[head],[fold("semaine","Ta semaine",wkd?wkd+" séance"+(wkd>1?"s":"")+" de muscu prévue"+(wkd>1?"s":""):"plan des 7 jours",coach?App.weekHtml:""),fold("echo","Echo Bike",en?esc(en.title):"",echo),fold("reperes","Repères et rappels",al?al+" à regarder":"rien d’urgent",n?'<div class="today-small">'+sm.join("")+"</div>":"")]);
 host.innerHTML=cards.join("");var dt=document.getElementById("todayDate");if(dt)dt.textContent=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}
 onRefresh(renderToday);
 document.getElementById("todayCards").addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-bk-now]"))backupNow()});
+
+(function(){[].forEach.call(document.querySelectorAll("details.jf"),function(d){if(jfOpen(d.getAttribute("data-jf")))d.open=true});
+document.addEventListener("click",function(e){var s=e.target.closest&&e.target.closest("details.jf>summary");if(s){var d=s.parentElement;sset("suivi-jour-"+d.getAttribute("data-jf"),d.open?"0":"1")}});
+/* un lien vers un bloc replié l'ouvre (ex. Historique depuis l'accueil) */
+function reveal(h){var e=h&&h.length>1&&document.getElementById(h.slice(1));for(;e;e=e.parentElement)if(e.tagName==="DETAILS")e.open=true}
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a)reveal(a.getAttribute("href"))},true);window.addEventListener("hashchange",function(){reveal(location.hash)});reveal(location.hash)})();
 
 /* ===== Tendance par exercice : charge, répétitions et RIR sur les dernières semaines, séances d'allègement repérées ===== */
 var trendSel="";
@@ -3590,11 +3621,11 @@ function coachCardHtml() {
   var ctx = coachContext(), d = coachDecide(ctx), wp = null, wc = null; try { wc = weekContext(d); wp = planWeek(wc); } catch (e) { quiet(e); }
   if (wp && wp[0].kind !== "muscu" && wp[0].kind !== "done" && /^Séance (?!légère)/.test(d.t)) d = { t: wp[0].t, s: wp[0].why, tone: "", reasons: d.reasons }; // une seule décision pour aujourd'hui : celle du plan de la semaine
   var bk = blocLabel(blocWeek(localDate())); if (bk) d.reasons = [bk].concat(d.reasons).slice(0, 4);
-  App.weekPlan = wp; var why = [], stalled = ctx.goalLoss && ctx.trend != null && ctx.trend > -0.1;
+  App.weekPlan = wp; App.weekHtml = wp ? weekCardHtml(wp, wc.marks) : ""; var why = [], stalled = ctx.goalLoss && ctx.trend != null && ctx.trend > -0.1;
   if (stalled || (ctx.deload && ctx.deload.pts >= 3)) why = whyStall(stallContext(ctx));
   return '<div class="overview-card tone-wide coach-card' + (d.tone ? " tone-" + d.tone : "") + '"><div class="ov-head"><span>Coach du jour</span><span class="ov-icon" aria-hidden="true">★</span></div><div class="coach-dec">' + esc(d.t) + '</div><div class="note">' + esc(d.s) + "</div>" +
     (d.reasons.length ? '<ul class="today-list">' + d.reasons.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>" : "") +
-    (why.length ? '<details class="coach-why"><summary>Pourquoi le poids ne baisse pas ?</summary><ol>' + why.map(function (x) { return "<li><b>" + esc(x.label) + "</b> <span class=\"note\">(plausibilité " + Math.round(x.score * 100) + " %)</span><br><span class=\"note\">" + esc(x.ev) + "</span></li>"; }).join("") + '</ol><p class="note">Causes classées d’après tes données ; ce sont des pistes, pas un diagnostic.</p></details>' : "") + "</div>" + (wp ? weekCardHtml(wp, wc.marks) : "");
+    (why.length ? '<details class="coach-why"><summary>Pourquoi le poids ne baisse pas ?</summary><ol>' + why.map(function (x) { return "<li><b>" + esc(x.label) + "</b> <span class=\"note\">(plausibilité " + Math.round(x.score * 100) + " %)</span><br><span class=\"note\">" + esc(x.ev) + "</span></li>"; }).join("") + '</ol><p class="note">Causes classées d’après tes données ; ce sont des pistes, pas un diagnostic.</p></details>' : "") + "</div>";
 }
 
 /* Silhouette de récupération : séries des 7 derniers jours par groupe musculaire (face et dos), colorées selon la zone visée, avec le délai depuis la dernière séance. */
@@ -3725,10 +3756,10 @@ function weekContext(dec) {
 var WEEK_ICO = { done: "✓", muscu: "▤", echo: "⌁", squash: "◈", repos: "☾", off: "✕" };
 function weekCardHtml(plan, marks) {
   var day = function (d, i) { return i === 0 ? "Aujourd’hui" : i === 1 ? "Demain" : new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" }); };
-  return '<div class="overview-card tone-wide week-card"><div class="ov-head"><span>Ta semaine</span><span class="ov-icon" aria-hidden="true">▦</span></div><ul class="week-plan">' + plan.map(function (p, i) {
+  return '<ul class="week-plan">' + plan.map(function (p, i) {
     var m = marks[p.d] || "", nx = m === "" ? "indisponible" : m === "off" ? "squash" : "libre";
     return '<li class="wk-' + p.kind + '"><span class="wk-i" aria-hidden="true">' + WEEK_ICO[p.kind] + '</span><div><b>' + day(p.d, i) + " · " + esc(p.t) + '</b><span class="note">' + esc(p.why) + "</span></div>" + (p.kind === "done" ? "" : '<button type="button" class="mini-button" data-wk-mark="' + p.d + '" aria-label="' + (m === "off" ? "Indispo" : m === "squash" ? "Squash" : "Libre") + ", " + day(p.d, i) + " : passer à " + nx + '">' + (m === "off" ? "Indispo" : m === "squash" ? "Squash" : "Libre") + "</button>") + "</li>"; }).join("") +
-    '</ul><p class="note">Touche « Libre » pour bloquer un jour ou prévoir un squash : le plan se recalcule. Il est refait chaque jour, une séance manquée glisse au lendemain.</p></div>';
+    '</ul><p class="note">Touche « Libre » pour bloquer un jour ou prévoir un squash : le plan se recalcule. Il est refait chaque jour, une séance manquée glisse au lendemain.</p>';
 }
 document.getElementById("todayCards").addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest("[data-wk-mark]"); if (!b) return; var d = b.getAttribute("data-wk-mark"), m = weekMarks(), v = m[d] || "";
@@ -4081,7 +4112,7 @@ refreshAll();
     try{renderPolar0()}catch(e){quiet(e);var host=document.getElementById("polarPanel");if(host)host.innerHTML='<p class="note">La comparaison n’a pas pu s’afficher ('+load().length+' séance(s) guidée(s) sur cet appareil). Erreur : '+esc(String(e&&e.message||e))+' — '+esc(String((e&&e.stack||"").split("\n")[1]||"").trim().slice(0,160))+'</p>'}}
   function renderPolar0(){
     var host=document.getElementById("polarPanel");if(!host)return;var PS=load();
-    if(!PS.length){var inf=App.polarSyncInfo&&App.polarSyncInfo();host.innerHTML='<p class="note">Aucune séance guidée importée. Avec la synchronisation : dans l’application Polar, touche « Synchroniser » après la séance, puis fais de même dans le Suivi.'+(inf?' Dernière lecture côté Suivi : '+inf.guided+' séance(s) guidée(s) disponible(s) dans la synchronisation'+(inf.guided?', mais aucune n’a pu être lue.':'.'):'')+' Sans synchronisation : onglet Séance du Polar, « Partager » ou « Télécharger », puis le bouton Importer en haut de cette page.</p>';return}
+    if(!PS.length){var inf=App.polarSyncInfo&&App.polarSyncInfo();host.innerHTML='<p class="note">Aucune séance guidée importée. Avec la synchronisation : dans Live, touche « Synchroniser » après la séance, puis fais de même dans le Suivi.'+(inf?' Dernière lecture côté Suivi : '+inf.guided+' séance(s) guidée(s) disponible(s) dans la synchronisation'+(inf.guided?', mais aucune n’a pu être lue.':'.'):'')+' Sans synchronisation : onglet Séance du Polar, « Partager » ou « Télécharger », puis le bouton Importer en haut de cette page.</p>';return}
     var rel={},h='<p class="note">Garmin reste la référence pour les séries, répétitions et charges. Le Polar sert à comparer ; le RIR de la saisie guidée est repris quand il manque.</p>';
     PS.forEach(function(s){var g=byGroup(s);g.order.forEach(function(k){var list=g.m[k];list.filter(function(x){return x.reps_polar!=null&&x.reps>0}).forEach(function(x){var r=rel[k]=rel[k]||{n:0,eq:0,w1:0,err:0,bias:0,name:nameOf(k,list),fiab:x.fiabilite_polar};r.n++;var d=x.reps_polar-x.reps;if(d===0)r.eq++;if(Math.abs(d)<=1)r.w1++;r.err+=Math.abs(d);r.bias+=d})})});
     PS.slice().reverse().slice(0,5).forEach(function(s){
@@ -4093,7 +4124,7 @@ refreshAll();
     var st=App.polarSensorStats(),sk=Object.keys(st).filter(function(c){return st[c].tot>0});
     if(sk.length>1||(sk.length===1&&sk[0]!=="non précisé"))h+='<h4>Comptage Polar selon l’emplacement du capteur</h4><div class="wrap"><table><tr><th>Capteur</th><th>Séries</th><th>Avec un compte Polar</th><th>Identiques à ta saisie</th></tr>'+sk.map(function(c){var r=st[c];return"<tr><td>"+esc(c)+"</td><td>"+r.tot+"</td><td>"+Math.round(100*r.n/r.tot)+" %</td><td>"+(r.n?Math.round(100*r.eq/r.n)+" %":"–")+"</td></tr>"}).join("")+"</table></div>";
     var ks=Object.keys(rel);
-    if(ks.length)h+='<h4>Fiabilité du comptage Polar par exercice (toutes les séances importées)</h4><div id="polarRelViz"></div><p class="note">Barre = part des séries comptées à ±1 répétition de ta saisie ; trait = 75 % (bon). Vert : bon, jaune : limité, orange : non fiable, gris : moins de 4 séries.</p><details class="fold"><summary>Détail chiffré</summary><div class="wrap"><table><tr><th>Exercice</th><th>Séries comparées</th><th>Identiques</th><th>À ±1 près</th><th>Biais moyen</th><th>Constaté</th></tr>'+ks.map(function(k){var r=rel[k],p=r.w1/r.n,v=r.n<4?"à confirmer (moins de 4 séries)":p>=.75?"bon":p>=.4?"limité":"non fiable";return"<tr><td>"+esc(r.name)+"</td><td>"+r.n+"</td><td>"+Math.round(100*r.eq/r.n)+" %</td><td>"+Math.round(100*p)+" %</td><td>"+(r.bias/r.n>0?"+":"")+fmt(r.bias/r.n,1)+" rép.</td><td>"+esc(v)+"</td></tr>"}).join("")+'</table></div></details><p class="note">Le comptage Polar sert de contrôle. Le verdict « constaté » repose sur la part des séries comptées à ±1 répétition de ta saisie ; la page Polar en tient compte pour ses avertissements. Tant qu’il n’est pas bon, tes répétitions font foi.</p>';
+    if(ks.length)h+='<h4>Fiabilité du comptage Polar par exercice (toutes les séances importées)</h4><div id="polarRelViz"></div><p class="note">Barre = part des séries comptées à ±1 répétition de ta saisie ; trait = 75 % (bon). Vert : bon, jaune : limité, orange : non fiable, gris : moins de 4 séries.</p><details class="fold"><summary>Détail chiffré</summary><div class="wrap"><table><tr><th>Exercice</th><th>Séries comparées</th><th>Identiques</th><th>À ±1 près</th><th>Biais moyen</th><th>Constaté</th></tr>'+ks.map(function(k){var r=rel[k],p=r.w1/r.n,v=r.n<4?"à confirmer (moins de 4 séries)":p>=.75?"bon":p>=.4?"limité":"non fiable";return"<tr><td>"+esc(r.name)+"</td><td>"+r.n+"</td><td>"+Math.round(100*r.eq/r.n)+" %</td><td>"+Math.round(100*p)+" %</td><td>"+(r.bias/r.n>0?"+":"")+fmt(r.bias/r.n,1)+" rép.</td><td>"+esc(v)+"</td></tr>"}).join("")+'</table></div></details><p class="note">Le comptage Polar sert de contrôle. Le verdict « constaté » repose sur la part des séries comptées à ±1 répétition de ta saisie ; Live en tient compte pour ses avertissements. Tant qu’il n’est pas bon, tes répétitions font foi.</p>';
     host.innerHTML=h;
     if(document.getElementById("polarRelViz"))Viz.mount(document.getElementById("polarRelViz"),function(W){return Viz.hbars(W,{max:100,label:"Fiabilité du comptage Polar par exercice",rows:ks.map(function(k){var r=rel[k],p=100*r.w1/r.n;return{label:r.name,val:p,lo:75,color:r.n<4?"#8a96a8":p>=75?"#34d399":p>=40?"#e8b931":"#e76624",text:Math.round(p)+" % · "+r.n+" séries"}})})});
     host.querySelectorAll("[data-pg-use]").forEach(function(b){b.onclick=function(){var q=b.getAttribute("data-pg-use").split("|");if(useGuided(q[0],q[1]))refreshAll()}})}
@@ -4218,7 +4249,7 @@ refreshAll();
     return h}
   function render(){
     var host=document.getElementById("veloPanel");if(!host)return;var L=load();
-    if(!L.length){host.innerHTML='<p class="note">Aucune séance Echo Bike importée. Dans l’application Polar, ouvre la séance (liste des séances) puis « JSON » ou « Partager », et importe le fichier ici avec « Importer des fichiers » (en haut de la page).</p>';return}
+    if(!L.length){host.innerHTML='<p class="note">Aucune séance Echo Bike importée. Dans Live, ouvre la séance (liste des séances) puis « JSON » ou « Partager », et importe le fichier ici avec « Importer des fichiers » (en haut de la page).</p>';return}
     var h='<p class="note">Référence de puissance (≈ 20 min à fond) : <input type="number" id="veloRef" min="40" max="600" step="5" value="'+ref()+'" style="width:5em"> W. Elle sert à la charge estimée quand la FC n’est pas crédible.</p>';
     var tests=L.filter(function(v){return v.phases&&v.phases.some(function(p){return p.k==="test"&&p.d>=300&&p.w>0})}),lt=tests[tests.length-1];
     if(lt){var tp=lt.phases.filter(function(p){return p.k==="test"})[0],est=tp.d>=1080?tp.w:Math.round(tp.w*(1-0.05*Math.log(1200/tp.d)/Math.LN2));
@@ -4339,12 +4370,12 @@ refreshAll();
     return L.map(function(x){return"- "+line(x).replace(/<[^>]*>/g,"")}).join("\n")+"\nLes frappes viennent du Polar Sense au poignet (gyroscope) ; l’intensité de l’effort est celle de la FC, pas de la force des frappes."};
   function render(){
     var host=document.getElementById("raquettePanel");if(!host)return;var L=load();
-    if(!L.length){host.innerHTML='<p class="note">Aucune séance de raquette. Dans l’application Polar, onglet Raquette : analyse la séance, puis touche « Partager » (ou « Télécharger ») dans l’onglet Séances et importe le fichier avec le bouton Importer de cette page. Avec la synchronisation, elles arrivent seules.</p>';return}
+    if(!L.length){host.innerHTML='<p class="note">Aucune séance de raquette. Dans Live, onglet Raquette : analyse la séance, puis touche « Partager » (ou « Télécharger ») dans l’onglet Séances et importe le fichier avec le bouton Importer de cette page. Avec la synchronisation, elles arrivent seules.</p>';return}
     var tot=L.reduce(function(a,x){a.h+=x.hits;a.p+=x.play;a.d+=x.dur;return a},{h:0,p:0,d:0}),last=L[L.length-1];
     var h='<div class="activity-cards"><div class="c"><span>Séances</span><b>'+L.length+'</b><span>enregistrées</span></div><div class="c"><span>Frappes</span><b>'+tot.h.toLocaleString("fr-FR")+'</b><span>au total</span></div><div class="c"><span>Temps de jeu</span><b>'+Math.round(tot.p/60)+' min</b><span>'+(tot.d?Math.round(tot.p/tot.d*100):0)+' % du temps sur le court</span></div></div>';
     h+='<div class="wrap"><table><tr><th>Date</th><th>Sport</th><th>Durée</th><th>Frappes</th><th>Échanges</th><th>Plus long</th><th>Types</th><th>FC moy. / max</th><th>Montre</th><th></th></tr>'+L.slice().reverse().slice(0,15).map(function(x){var w=watchOf(x);
       return"<tr><td>"+ds(x.date)+"</td><td>"+SPORT[x.sport]+"</td><td>"+mmss(x.dur)+"</td><td>"+x.hits+"</td><td>"+x.rallies+"</td><td>"+x.longest+"</td><td>"+esc(typesText(x,true)||"–")+"</td><td>"+(x.hr?x.hr+(x.hrMax?" / "+x.hrMax:""):"–")+"</td><td>"+(w?(w.min!=null?fm(w.min)+" min":"oui")+(w.hr!=null?" · "+fm(w.hr)+" bpm":""):"–")+'</td><td><button class="btn-sm btn-ghost" data-rdel="'+esc(x.id)+'" aria-label="Supprimer la séance de raquette">✕</button></td></tr>'}).join("")+"</table></div>";
-    if(last.games&&last.games.length)h+='<h3>Dernière séance : effort par jeu</h3><div class="wrap"><table><tr><th>Jeu</th><th>Échanges</th><th>Frappes</th><th>Frappes / échange</th><th>Temps de jeu</th><th>Pauses</th><th>FC échanges</th><th>FC pauses</th></tr>'+last.games.map(function(g,i){return"<tr><td>Jeu "+(i+1)+"</td><td>"+g.rallies+"</td><td>"+g.hits+"</td><td>"+(g.rallies?(Math.round(g.hits/g.rallies*10)/10).toLocaleString("fr-FR"):"–")+"</td><td>"+mmss(g.play)+"</td><td>"+mmss(g.rest)+"</td><td>"+(g.hrP||"–")+"</td><td>"+(g.hrR||"–")+"</td></tr>"}).join("")+'</table></div><p class="note">Le détail du match (courbe par échange) est dans l’application Polar, onglet Raquette.</p>';
+    if(last.games&&last.games.length)h+='<h3>Dernière séance : effort par jeu</h3><div class="wrap"><table><tr><th>Jeu</th><th>Échanges</th><th>Frappes</th><th>Frappes / échange</th><th>Temps de jeu</th><th>Pauses</th><th>FC échanges</th><th>FC pauses</th></tr>'+last.games.map(function(g,i){return"<tr><td>Jeu "+(i+1)+"</td><td>"+g.rallies+"</td><td>"+g.hits+"</td><td>"+(g.rallies?(Math.round(g.hits/g.rallies*10)/10).toLocaleString("fr-FR"):"–")+"</td><td>"+mmss(g.play)+"</td><td>"+mmss(g.rest)+"</td><td>"+(g.hrP||"–")+"</td><td>"+(g.hrR||"–")+"</td></tr>"}).join("")+'</table></div><p class="note">Le détail du match (courbe par échange) est dans Live, onglet Raquette.</p>';
     var prev=L.length>1?L[L.length-2]:null;
     if(prev&&last.hits&&prev.hits)h+='<p class="note">Dernière séance : '+last.hits+' frappes, contre '+prev.hits+' la fois précédente ('+(last.hits>=prev.hits?"+":"−")+Math.abs(Math.round((last.hits/prev.hits-1)*100))+' %). Le comptage est une estimation : un coup parasite ou manqué reste possible.</p>';
     h+='<p class="note">Ces séances ne s’ajoutent pas au volume d’activité : la montre Garmin les compte déjà. Le Polar apporte les frappes et les échanges.</p>';
@@ -4393,7 +4424,7 @@ refreshAll();
   App.nordiqueAiText=function(n){var L=load().slice(-n).reverse();if(!L.length)return"";return L.map(function(x){return"- "+line(x)}).join("\n")+"\nMesure d’un seul bras (gyroscope du Polar Sense à l’avant-bras) : pas de force sur le bâton, et le terrain (côtes, arrêts) fait varier amplitude et cadence."};
   function render(){
     var host=document.getElementById("nordiquePanel");if(!host)return;var L=load();
-    if(!L.length){host.innerHTML='<p class="note">Aucune analyse de marche nordique. Dans l’application Polar, onglet Nordique : enregistre la sortie avec le capteur sur l’avant-bras, puis analyse-la. Avec la synchronisation, le résumé arrive ici tout seul.</p>';return}
+    if(!L.length){host.innerHTML='<p class="note">Aucune analyse de marche nordique. Dans Live, onglet Nordique : enregistre la sortie avec le capteur sur l’avant-bras, puis analyse-la. Avec la synchronisation, le résumé arrive ici tout seul.</p>';return}
     var last=L[L.length-1],w=watchOf(last);
     var h='<div class="activity-cards"><div class="c"><span>Cadence du bras</span><b>'+last.cad+'</b><span>cycles/min · ≈ '+Math.round(last.steps)+' pas/min</span></div><div class="c"><span>Amplitude</span><b>'+last.amp+'°</b><span>balancier</span></div><div class="c"><span>Régularité</span><b>±'+last.cvT+' %</b><span>durée des cycles</span></div>'+(w?'<div class="c"><span>Montre Garmin</span><b>'+(w.km!=null?String(Math.round(w.km*10)/10).replace(".",","):"–")+' km</b><span>'+(w.min!=null?fm(w.min)+" min":"")+(w.dp?" · D+ "+fm(w.dp)+" m":"")+'</span></div>':'')+'</div>';
     h+='<div class="wrap"><table><tr><th>Date</th><th>Analysée</th><th>Cadence</th><th>Amplitude</th><th>Régularité</th><th>Vitesse de pointe</th><th>Début → fin</th><th>Montre</th><th></th></tr>'+L.slice().reverse().slice(0,12).map(function(x){var m=watchOf(x);
@@ -4980,7 +5011,7 @@ refreshAll();
     ents().forEach(function(e){if(e.s!==sl||e.d<from)return;var n=String(e.n).replace(/ ×[\d,.]+$/,""),k=n.toLowerCase();if(hid[String(e.n).toLowerCase()]||hid[k])return;var o=cnt[k]||(cnt[k]={n:n,c:0,last:null});o.c++;if(!o.last||e.d>=o.last.d)o.last=e});
     return Object.keys(cnt).map(function(k){return cnt[k]}).sort(function(a,b){return b.c-a.c||(a.last.d<b.last.d?1:-1)}).slice(0,6)}
   function quickHtml(){var sl=curSlot(),y=addDays(cur,-1),yv=ents().filter(function(e){return e.d===y&&e.s===sl}),have=ents().some(function(e){return e.d===cur&&e.s===sl});
-    qOften=qOftenList();var h='<div class="panel nq" style="margin-top:12px"><label class="wide">Ajout rapide <span class="note">(quantité dans la phrase : « 150 g riz cuit », « 2 œufs »)</span><input id="nQuick" type="search" enterkeyhint="done" autocomplete="off" placeholder="Aliment, plat, repas type…" aria-controls="nQuickRes"></label>'+
+    qOften=qOftenList();var h='<div class="panel nq" style="margin-top:12px"><div class="nq-slots" role="group" aria-label="Repas">'+SLOTS.map(function(s,i){return'<button type="button" data-n="slot|'+i+'" aria-pressed="'+(s===sl)+'">'+esc(s)+'</button>'}).join("")+'</div><label class="wide">Ajout rapide <span class="note">(quantité dans la phrase : « 150 g riz cuit », « 2 œufs »)</span><input id="nQuick" type="search" enterkeyhint="done" autocomplete="off" placeholder="Aliment, plat, repas type…" aria-controls="nQuickRes"></label>'+
       '<div id="nQuickRes" class="nq-res" role="list"></div>';
     if(qOften.length||(yv.length&&!have))h+='<div class="note" style="margin-top:8px">Souvent au '+esc(sl.toLowerCase())+' :</div><div class="chips">'+qOften.map(function(o,i){return'<button type="button" class="chip2" data-n="qo|'+i+'">+ '+esc(o.n)+'</button>'}).join("")+(yv.length&&!have?'<button type="button" class="chip2" data-n="qyest">↺ Refaire le '+esc(sl.toLowerCase())+' d’hier ('+nf(yv.reduce(function(a,e){return a+e.k},0))+' kcal)</button>':"")+'</div>';
     return h+'<div class="note" id="nQMsg" role="status" aria-live="polite"></div></div>'}
@@ -4990,6 +5021,7 @@ refreshAll();
   function qShow(){var host=document.getElementById("nQuickRes"),v=(document.getElementById("nQuick")||{}).value||"";if(!host)return;qHits=v.trim()?qSearch(v):[];
     host.innerHTML=qHits.length?qHits.map(function(h,i){var t=qTot(h.entries);return'<button type="button" class="nq-hit" role="listitem" data-n="qa|'+i+'"><span><b>'+esc(h.name)+'</b> <span class="note">'+esc(h.lab)+'</span></span><span class="note">'+nf(t.k)+' kcal · P '+nf(t.p,1)+' g</span><span class="nq-plus" aria-hidden="true">+</span></button>'}).join(""):(v.trim()?'<p class="note">Rien de trouvé : utilise « Nouvel aliment » ou le calculateur de plat plus bas.</p>':"")}
   function qClick(a,p){
+    if(p[0]==="slot"){var tx=(document.getElementById("nQuick")||{}).value||"";slotSel=SLOTS[+p[1]]||"";render();var q0=document.getElementById("nQuick");if(q0&&tx){q0.value=tx;qShow()}var bt=document.querySelector('[data-n="slot|'+p[1]+'"]');if(bt)bt.focus();return true}
     if(p[0]==="qa"){var h=qHits[+p[1]];if(h)qCommit(h.entries,h.name+(h.entries.length===1&&h.lab&&!/^(habituel|favori|plat)$/.test(h.lab)?" · "+h.lab:""));return true}
     if(p[0]==="qo"){var o=qOften[+p[1]];if(o&&o.last)qCommit([qScale(o.last,1)],o.n);return true}
     if(a==="qyest"){var sl=curSlot(),src=ents().filter(function(e){return e.d===addDays(cur,-1)&&e.s===sl});if(src.length)qCommit(src.map(function(e){var c=Object.assign({},e);delete c.id;delete c.d;delete c.s;delete c.t;return c}),"repas d’hier");return true}
@@ -5023,7 +5055,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.11" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.12" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };

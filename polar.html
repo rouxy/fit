@@ -1274,6 +1274,21 @@ body.salle-on { overflow: hidden }
 .g-advice{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .salle-act button{font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;max-width:none}
 .salle{color:var(--c-f1f5f9,#f8fafc)}[data-theme="light"] .salle-hr b,[data-theme="light"] .g-hrnum{filter:brightness(.68)}
+label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center;justify-content:flex-start;text-align:left;gap:10px;min-height:44px}label>input[type=checkbox]{flex:none;width:22px;height:22px;margin:0}
+
+/* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
+   Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
+   Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
+:root{--r-card:16px;--r-ctl:12px;--ff:Inter,"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root,body{font-family:var(--ff)}
+:root:root h1,:root:root h2,:root:root h3,:root:root h4,:root:root button,:root:root #sideNav a,:root:root #mainNav button,:root:root .eyebrow,:root:root .g-title{font-family:var(--ff);letter-spacing:-.01em}
+:root:root h2{color:var(--t1)}:root:root h3{color:var(--t2);text-transform:none;letter-spacing:-.005em;font-size:15px;font-weight:700}
+:root:root h2:before,:root:root .card>h2::before,:root:root .card>.section-head h2::before{background:var(--repere)}
+:root{--t1:#fff;--t2:#d6e2e8;--repere:#f92672}:root[data-theme="monokai"]{--t1:#f8f8f2;--t2:#dcdacb}:root[data-theme="light"]{--t1:#0b1426;--t2:#2b3a50;--repere:#c0124f}
+:root:root .card,:root:root .panel,:root:root .c,:root:root .overview-card,:root:root .fold{border-radius:var(--r-card)}
+:root:root button,:root:root input:not([type=checkbox]):not([type=radio]):not([type=range]),:root:root select,:root:root textarea,:root:root .mini-button{border-radius:var(--r-ctl)}
+.mods-presets [aria-pressed="true"]{background:var(--repere-ok,#a6e22e);border-color:var(--repere-ok,#a6e22e)}:root[data-theme="light"]{--repere-ok:#0b7f72}:root[data-theme="light"] .mods-presets [aria-pressed="true"]{color:#fff}
+:root[data-theme="light"]{--mk-ring:#0b6f86;--mk-pulse:#c0124f;--mk-dot:#c24d0f;--mk-ring2:#6d44b8;--mk-line:#0b7f72}
 
 </style>
 </head>
@@ -1569,7 +1584,7 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.11";
+var APP_VERSION = "6.12";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
