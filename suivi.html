@@ -1367,7 +1367,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.19";
+var APP_VERSION = "6.20";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2293,6 +2293,19 @@ function echoLag(t, p, ph, end) {
   for (var L = 0; L <= 10; L++) { var c = 0; W.forEach(function (w) { c += avg(w[0] + L, w[1]) - avg(w[2] + L, w[3]); }); c /= W.length; if (!L) c0 = c; if (c > cb + 0.5) { cb = c; best = L; } }
   return best < 2 || cb - c0 < Math.max(5, 0.03 * Math.abs(cb)) ? 0 : best;
 }
+/* Pauses : marqueurs « echo_pause » et « echo_reprise ». L'enregistrement continue, mais ce temps est retiré des calculs :
+   les deux moitiés d'un effort interrompu se recollent, la durée et les moyennes ne comptent que le temps pédalé. */
+function echoPauses(markers) {
+  var P = [], a = null; (markers || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (m) { if (m.label === "echo_pause" && a === null) a = m.t; else if (m.label === "echo_reprise" && a !== null) { P.push([a, m.t]); a = null; } });
+  if (a !== null) P.push([a, Infinity]); return P;
+}
+function echoAt(P, t) { var d = 0; for (var i = 0; i < P.length && t > P[i][0]; i++) { if (t < P[i][1]) return null; d += P[i][1] - P[i][0]; } return t - d; } // instant sans les pauses, null pendant une pause
+function echoEnd(P, end) { var d = 0; P.forEach(function (p) { d += Math.max(0, Math.min(p[1], end) - p[0]); }); return end - d; }
+function echoCut(P, t, cols) { // séries sans les pauses
+  if (!P.length) return { t: t, cols: cols }; var o = { t: [], cols: cols.map(function () { return []; }) };
+  for (var i = 0; i < t.length; i++) { var x = echoAt(P, t[i]); if (x === null) continue; o.t.push(x); cols.forEach(function (c, k) { o.cols[k].push(c[i]); }); } return o;
+}
+function echoCutMarks(P, markers) { if (!P.length) return markers || []; return (markers || []).filter(function (m) { return m.label !== "echo_pause" && m.label !== "echo_reprise"; }).map(function (m) { var x = echoAt(P, m.t); return Object.assign({}, m, { t: x === null ? echoEnd(P, m.t) : x }); }); }
 /* Phases d'une séance à partir des marqueurs : [{k, r, t, to}] */
 function echoPhases(markers, end) {
   var m = (markers || []).filter(function (x) { return /^echo_/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), o = [];
@@ -4426,14 +4439,16 @@ refreshAll();
     var s=b&&b.seance,f=(b&&b.flux)||{},v=f.velo,h=f.hr;
     if(s&&s.startMs&&echoDeleted()[String(s.startMs)])return name+" : séance supprimée, non réimportée";
     if(!s||!s.startMs||!v||!Array.isArray(v.temps_s)||!v.temps_s.length||!Array.isArray(v.puissance_w))return name+" : aucune donnée de vélo dans cette séance";
-    var t=v.temps_s,P=v.puissance_w.map(function(x){return x<0?0:x}),C=v.cadence_tr_min_x10||[],g=grid(t,P),hv=h?h.bpm:[],ht=h?echoHrFix(h.temps_s,s.durationS||t[t.length-1]):[];
+    var t=v.temps_s,P=v.puissance_w.map(function(x){return x<0?0:x}),C=v.cadence_tr_min_x10||[],hv=h?h.bpm:[],ht=h?echoHrFix(h.temps_s,s.durationS||t[t.length-1]):[];
+    /* pauses retirées : durée, moyennes et efforts ne comptent que le temps pédalé */
+    var Z=echoPauses(s.markers),dur=s.durationS||t[t.length-1];if(Z.length){var cb=echoCut(Z,t,[P,C]),ch=echoCut(Z,ht,[hv]);if(!cb.t.length)return name+" : aucune donnée de vélo hors pause";dur=echoEnd(Z,dur);t=cb.t;P=cb.cols[0];C=cb.cols[1];ht=ch.t;hv=ch.cols[0]}var g=grid(t,P);
     var ped=P.filter(function(x){return x>10}),hrs=hv.filter(function(x){return x>30&&x<250}),end=t[t.length-1];
-    var m=(s.markers||[]).filter(function(x){return /^echo_/.test(x.label)}).sort(function(a,c){return a.t-c.t}),ph=echoPhases(m,end),lag=echoLag(t,P,ph,end);
+    var m=echoCutMarks(Z,s.markers).filter(function(x){return /^echo_/.test(x.label)}).sort(function(a,c){return a.t-c.t}),ph=echoPhases(m,end),lag=echoLag(t,P,ph,end);
     /* puissance et cadence recalées du retard de la console ; la FC garde son heure */
     var phases=ph.map(function(x){var a=x.t+lag,z=Math.max(a+1,Math.min(end,x.to+lag)),w=window_(t,P,a,z),c=window_(t,C,a,z).filter(function(y){return y>0}),hh=window_(ht,hv,x.t,x.to).filter(function(y){return y>30&&y<250});
       return{k:x.k,r:x.r,d:Math.round(x.to-x.t),w:Math.round(mean(w)||0),p:w.length?Math.max.apply(null,w):0,c:c.length?Math.round(mean(c)/10):null,h:hh.length?Math.round(mean(hh)):null,hm:hh.length?Math.max.apply(null,hh):null}});
     var series=[];for(var i=0;i<g.length;i+=5){var seg=g.slice(i,i+5);series.push(Math.round(mean(seg)))}
-    var rec={id:String(s.id),date:isoOf(new Date(s.startMs)),startMs:s.startMs,name:s.name||"Vélo",dur:Math.round(s.durationS||end),device:s.device||"",
+    var rec={id:String(s.id),date:isoOf(new Date(s.startMs)),startMs:s.startMs,name:s.name||"Vélo",dur:Math.round(dur),device:s.device||"",
       avgW:ped.length?Math.round(mean(ped)):null,np:Math.round(norm(g)),maxW:Math.max.apply(null,P),b10:Math.round(best(g,10)||0),b60:Math.round(best(g,60)||0),b300:Math.round(best(g,300)||0),b600:Math.round(best(g,600)||0),b1200:Math.round(best(g,1200)||0),
       rpm:(function(){var c=C.filter(function(y){return y>0});return c.length?Math.round(mean(c)/10):null})(),
       dist:Math.round(total(v.distance_m||[])),kcal:Math.round(total(v.energie_kcal||[])),
@@ -5347,7 +5362,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.19" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.20" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };

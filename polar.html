@@ -901,6 +901,11 @@ body.g-light #gBody img, body.g-light #gBody svg { filter: invert(1) hue-rotate(
 .echo-goal b { color: var(--c-34d399); font-size: 17px; white-space: nowrap } #echoPlan { line-height: 1.6 }
 .echo-next { white-space: normal; overflow: visible; display: flex; flex-wrap: wrap; gap: 2px 14px; justify-content: space-between }
 
+.echo-win{flex-wrap:wrap}.echo-pause{margin-left:auto;width:64px;height:48px;padding:0;border-radius:14px;border:2px solid var(--c-fbbf24,#fbbf24);background:transparent;color:var(--c-f1f5f9);font-size:16px;font-weight:700;letter-spacing:1px;white-space:nowrap}.echo-pause.on{background:#fbbf24;color:#1c1917;letter-spacing:0;font-size:20px}.echo-pause[hidden]{display:none}
+#echoLive.paused .echo-main,#echoLive.paused #echoDials{opacity:.4}
+@media (max-width:760px){body.e-run #echoPhase{margin-right:50px}}
+.echo-side{min-height:60px}
+
 /* ===== V5.30 : cibles tactiles et lisibilité ===== */
 body { font-size: 15px; }
 .muted { font-size: 13px; }
@@ -1374,7 +1379,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <div class="gauge-row" id="echoDials"><div id="dW"></div><div id="dC"></div></div>
       <div id="echoGauge" class="echo-gauge" hidden data-state=""><div id="echoBand" hidden></div><i id="echoMark"></i></div>
       <div class="figs"><div hidden><span id="echoCad">--</span></div><div><span class="kpi mid" id="echoSpd">--</span> <span class="unit">km/h</span></div><div><span class="kpi mid" id="echoDist">--</span> <span class="unit">km</span></div><div><span class="kpi mid" id="echoKcal">--</span> <span class="unit">kcal</span></div><div hidden><span id="echoHr">--</span><span id="echoZone"></span></div></div>
-      <div class="actions echo-win" role="group" aria-label="Durée affichée par les courbes"><button type="button" class="btn-sm btn-outline" data-ewin="90">90 s</button><button type="button" class="btn-sm btn-outline" data-ewin="300">5 min</button><button type="button" class="btn-sm btn-outline" data-ewin="0">Séance</button></div><div class="echo-chart" id="echoChart"></div><div class="echo-chart echo-hrchart" id="echoHrChart"></div><p class="muted echo-note" id="echoNote">Haut : puissance, bande verte = cible. Bas : FC, fond coloré = zones.</p>
+      <div class="actions echo-win" role="group" aria-label="Durée affichée par les courbes"><button type="button" class="btn-sm btn-outline" data-ewin="90">90 s</button><button type="button" class="btn-sm btn-outline" data-ewin="300">5 min</button><button type="button" class="btn-sm btn-outline" data-ewin="0">Séance</button><button type="button" class="echo-pause" id="echoPause" aria-label="Mettre en pause" hidden>❚❚</button></div><div class="echo-chart" id="echoChart"></div><div class="echo-chart echo-hrchart" id="echoHrChart"></div><p class="muted echo-note" id="echoNote">Haut : puissance, bande verte = cible. Bas : FC, fond coloré = zones.</p>
       <div id="echoTimeline" class="echo-timeline" hidden></div>
     </div>
     <div class="card" id="echoRecap"></div>
@@ -1624,7 +1629,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.19";
+var APP_VERSION = "6.20";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2550,6 +2555,19 @@ function echoLag(t, p, ph, end) {
   for (var L = 0; L <= 10; L++) { var c = 0; W.forEach(function (w) { c += avg(w[0] + L, w[1]) - avg(w[2] + L, w[3]); }); c /= W.length; if (!L) c0 = c; if (c > cb + 0.5) { cb = c; best = L; } }
   return best < 2 || cb - c0 < Math.max(5, 0.03 * Math.abs(cb)) ? 0 : best;
 }
+/* Pauses : marqueurs « echo_pause » et « echo_reprise ». L'enregistrement continue, mais ce temps est retiré des calculs :
+   les deux moitiés d'un effort interrompu se recollent, la durée et les moyennes ne comptent que le temps pédalé. */
+function echoPauses(markers) {
+  var P = [], a = null; (markers || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (m) { if (m.label === "echo_pause" && a === null) a = m.t; else if (m.label === "echo_reprise" && a !== null) { P.push([a, m.t]); a = null; } });
+  if (a !== null) P.push([a, Infinity]); return P;
+}
+function echoAt(P, t) { var d = 0; for (var i = 0; i < P.length && t > P[i][0]; i++) { if (t < P[i][1]) return null; d += P[i][1] - P[i][0]; } return t - d; } // instant sans les pauses, null pendant une pause
+function echoEnd(P, end) { var d = 0; P.forEach(function (p) { d += Math.max(0, Math.min(p[1], end) - p[0]); }); return end - d; }
+function echoCut(P, t, cols) { // séries sans les pauses
+  if (!P.length) return { t: t, cols: cols }; var o = { t: [], cols: cols.map(function () { return []; }) };
+  for (var i = 0; i < t.length; i++) { var x = echoAt(P, t[i]); if (x === null) continue; o.t.push(x); cols.forEach(function (c, k) { o.cols[k].push(c[i]); }); } return o;
+}
+function echoCutMarks(P, markers) { if (!P.length) return markers || []; return (markers || []).filter(function (m) { return m.label !== "echo_pause" && m.label !== "echo_reprise"; }).map(function (m) { var x = echoAt(P, m.t); return Object.assign({}, m, { t: x === null ? echoEnd(P, m.t) : x }); }); }
 /* Phases d'une séance à partir des marqueurs : [{k, r, t, to}] */
 function echoPhases(markers, end) {
   var m = (markers || []).filter(function (x) { return /^echo_/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), o = [];
@@ -5142,9 +5160,10 @@ function echoWindow(bt, bp, bc, ht, hv, a, b) {
 }
 // La puissance arrive avec quelques secondes de retard sur le signal (inertie, lissage de la console) : ses fenêtres sont recalées, pas celles de la FC
 function echoRowsFromMarkers(markers, bt, bp, bc, ht, hv, end) {
+  var Z = echoPauses(markers); if (Z.length) { var B = echoCut(Z, bt, [bp, bc]), R = echoCut(Z, ht, [hv]); markers = echoCutMarks(Z, markers); end = echoEnd(Z, end); bt = B.t; bp = B.cols[0]; bc = B.cols[1]; ht = R.t; hv = R.cols[0]; }
   var ph = echoPhases(markers, end), L = echoLag(bt, bp, ph, end), rows = ph.map(function (x) {
     var s = echoWindow(bt, bp, bc, [], [], x.t + L, Math.max(x.t + L + 1, Math.min(end, x.to + L))), h = echoWindow([], [], [], ht, hv, x.t, x.to); s.hr = h.hr; s.hrMax = h.hrMax; s.kind = x.k; s.rep = x.r; s.t = x.t; s.d = x.to - x.t; return s; });
-  rows.lag = L; return rows;
+  rows.lag = L; rows.pauses = Z; return rows;
 }
 function echoDecWord(d) { return d <= 6 ? "très régulier" : d <= 12 ? "baisse normale pour des efforts durs" : "départ trop rapide"; }
 function echoTableHtml(rows) {
@@ -5159,6 +5178,7 @@ function echoTableHtml(rows) {
   var sus = w.length >= 3 && hrM > 0 && hrM < 0.78 * hrMaxOf(profile) && pw >= 1.2 * echo.ref;
   if (w.length > 1) { var dc = echoDec(w.map(function (r) { return r.avgW; })); h += '</tbody></table><p class="muted">Efforts : ' + w.length + " · moyenne <b>" + fr(echoMean(w.map(function (r) { return r.avgW; }))) + " W</b> (≈ " + echoRpm(echoMean(w.map(function (r) { return r.avgW; }))) + " tr/min) · baisse moyenne " + fr(dc, 1) + " % sous ton meilleur effort : " + echoDecWord(dc) + "." + (rows.lag ? " Puissance recalée de " + rows.lag + " s (retard de la console et du volant)." : "") + "</p>"; }
   else h += "</tbody></table>";
+  if (rows.pauses && rows.pauses.length) h += '<p class="muted">' + rows.pauses.length + " pause" + (rows.pauses.length > 1 ? "s" : "") + " : temps retiré des durées et des moyennes.</p>";
   if (sus) h += '<p class="muted">⚠ La FC (max ' + hrM + ' bpm) paraît trop basse pour cette puissance : le capteur a sans doute glissé ou perdu le contact. Ne te fie pas à la FC de cette séance.</p>';
   return h;
 }
@@ -5190,11 +5210,11 @@ function echoRecap(S) {
   var rows = echoRowsFromMarkers(S.meta.markers, v.t, v.cols[0], v.cols[1], ht, hv, end);
   var wk = rows.filter(function (r) { return r.kind === "work" && r.avgW !== null; }), hmx = rows.reduce(function (m, r) { return r.hrMax !== null && r.hrMax > m ? r.hrMax : m; }, 0), cap = "";
   if (wk.length) cap = wk.length + " effort" + (wk.length > 1 ? "s" : "") + " à " + fr(echoMean(wk.map(function (r) { return r.avgW; }))) + " W en moyenne" + (wk.length > 1 ? ", baisse moyenne " + fr(echoDec(wk.map(function (r) { return r.avgW; })), 1) + " %" : "") + (hmx ? ", FC max " + hmx + " bpm" : "") + ".";
-  return (cap ? '<p class="cap"><b>' + esc(cap) + "</b></p>" : "") + '<div class="echo-chart">' + echoChartSvg(pts, 0, Math.max(10, end), ymax, null, marks) + '</div><p class="muted">Puissance (W, bleu) sur toute la séance ; traits pointillés = changements de phase.</p>' + echoTableHtml(rows);
+  return (cap ? '<p class="cap"><b>' + esc(cap) + "</b></p>" : "") + '<div class="echo-chart">' + echoChartSvg(pts, 0, Math.max(10, end), ymax, null, marks) + '</div><p class="muted">Puissance (W, bleu) sur toute la séance ; traits pointillés = changements de phase' + (rows.pauses.length ? " et pauses" : "") + '.</p>' + echoTableHtml(rows);
 }
 
 // ---- Direct ----
-function echoElapsed() { return echo.run ? (Date.now() - echo.run.t0) / 1000 : 0; }
+function echoElapsed() { return echo.run ? ((echo.run.pause || Date.now()) - echo.run.t0) / 1000 : 0; } // le chrono s’arrête pendant une pause
 function echoNow() { return (Date.now() - live.startMs) / 1000; }
 function echoPower3() { // puissance lissée sur 3 s
   if (!live.bT || !live.bT.length) return null; var n = live.bT.length, now = echoNow(), s = 0, k = 0;
@@ -5213,7 +5233,7 @@ function echoPowerLead() {
 }
 // Contrôle de la FC en séance : absente, ou trop basse pour la puissance fournie (capteur glissé)
 function echoHrWarn() {
-  var r = echo.run; if (!r) return ""; var el = echoElapsed(), hr = echoHr();
+  var r = echo.run; if (!r || r.pause) return ""; var el = echoElapsed(), hr = echoHr();
   if (el > 15 && hr === null) return "Pas de FC : vérifie que le capteur touche la peau et qu’il est bien connecté.";
   if (el < 120 || !live.bT || !live.hr.length) return "";
   var now = echoNow(), pw = [], hs = [], i; for (i = live.bT.length - 1; i >= 0 && live.bT[i] > now - 60; i--) if (live.bP[i] !== null) pw.push(live.bP[i]);
@@ -5252,8 +5272,15 @@ function echoStart() {
   });
 }
 function echoMark(label, at) { live.markers.push({ t: at === undefined ? echoNow() : at, label: label }); dirty = true; }
+// Pause : le programme, les annonces et la musique s’arrêtent ; l’enregistrement continue et le temps de pause est retiré du bilan
+function echoPause() {
+  var r = echo.run; if (!r) return;
+  if (r.pause) { r.t0 += Date.now() - r.pause; r.pause = 0; r.tick = null; r.riser = null; echoMark("echo_reprise"); unlockAudio(); musStart(); musPhase(r.i >= 0 && r.phases[r.i] ? r.phases[r.i] : null); announce("effort", "On reprend"); }
+  else { echoTick(); if (!echo.run) return; r.pause = Date.now(); echoMark("echo_pause"); musStop(); announce("recup", "Pause"); }
+  if (navigator.vibrate) navigator.vibrate(60); renderEcho();
+}
 function echoTick() {
-  var r = echo.run; if (!r) return; var el = echoElapsed();
+  var r = echo.run; if (!r) return; if (r.pause) return renderEcho(); var el = echoElapsed();
   if (r.phases.length) {
     var p = phaseAt(r.phases, el);
     if (!p) return echoFinish(true);
@@ -5296,7 +5323,7 @@ async function echoFinish(auto) {
   var end = echoNow(), rows = echoRowsFromMarkers(live.markers, live.bT || [], live.bP || [], (live.bC || []).map(function (x) { return x === null ? null : x * 10; }), live.hrT, live.hr, end);
   echo.recap = rows; var tr = rows.filter(function (x) { return x.kind === "test" && x.avgW; })[0], pl = rows.filter(function (x) { return x.kind === "pal"; }); echo.testKind = ""; echo.testAvg = null; echo.testD = 0; echo.testRef = null;
   if (tr) { echo.testKind = "20"; echo.testAvg = Math.round(tr.avgW); echo.testD = Math.round(tr.d); echo.testRef = echoRefFromTest(tr.avgW, tr.d); }
-  else if (pl.length >= 3) { var b1 = echoBest60(live.bT || [], live.bP || [], pl[0].t); echo.testKind = "pal"; echo.testAvg = b1; echo.testRef = b1 ? Math.round(b1 * ECHO_RAMP) : null; }
+  else if (pl.length >= 3) { var bz = echoCut(rows.pauses, live.bT || [], [live.bP || []]), b1 = echoBest60(bz.t, bz.cols[0], pl[0].t); echo.testKind = "pal"; echo.testAvg = b1; echo.testRef = b1 ? Math.round(b1 * ECHO_RAMP) : null; }
   var wk = rows.filter(function (x) { return x.kind === "work" && x.avgW; }), ty = echoType(rows.map(function (x) { return { k: x.kind, d: x.d }; })), st = rows.filter(function (x) { return x.kind === "steady" && x.avgW; });
   if (bike.state !== "demo" && state !== "demo" && (wk.length >= 2 || st.length)) { var hh = (echoCfgGet().hist || []).slice(-29), k = echoLearnK(live.bC || [], live.bP || []), ko = echoK(); hh.push({ s: live.startMs, t: ty, n: wk.length, d: Math.round(echoMed(wk.map(function (x) { return x.d; }))), w: Math.round(echoMean((wk.length ? wk : st).map(function (x) { return x.avgW; }))), dec: echoDec(wk.map(function (x) { return x.avgW; })) }); echoSave(k ? { hist: hh, k: Math.round((0.6 * ko + 0.4 * k) * 1e6) / 1e6 } : { hist: hh }); }
   echo.goal = null;
@@ -5320,6 +5347,12 @@ function renderEcho() {
   } else {
     banner.style.background = r ? "#475569" : "#334155"; banner.firstChild.textContent = r ? "SÉANCE LIBRE" + (r.laps ? " · tour " + (r.laps + 1) : "") : "PRÊT"; $("echoCount").textContent = r ? clock(Math.floor(el)) : "0:00"; $("echoNext").textContent = r ? "" : ECHO_PROGS[echo.prog][0]; $("echoTarget").textContent = "";
   }
+  var pb = $("echoPause"); pb.hidden = !r; pb.className = "echo-pause" + (r && r.pause ? " on" : ""); pb.setAttribute("aria-label", r && r.pause ? "Reprendre la séance" : "Mettre en pause"); var pt = r && r.pause ? "▶" : "❚❚"; if (pb.textContent !== pt) pb.textContent = pt;
+  $("echoLive").classList.toggle("paused", !!(r && r.pause));
+  if (r && r.pause) { // bandeau de pause : durée de la pause, et ce qui reprendra
+    $("echoNext").textContent = "À la reprise : " + (ph ? ECHO_KIND[ph.kind][0].toLowerCase() + (ph.rep ? " " + ph.rep + "/" + ph.n : "") + ", encore " + $("echoCount").textContent : "séance libre, " + $("echoCount").textContent);
+    banner.style.background = "#b45309"; banner.firstChild.textContent = "EN PAUSE"; $("echoCount").textContent = clock(Math.floor((Date.now() - r.pause) / 1000)); tg = null;
+  }
   // Jauge : repère de puissance, bande cible verte
   var gmax = Math.max(echo.ref * 1.8, w || 0, tg && tg.hi ? tg.hi * 1.2 : 0), gp = function (v) { return Math.max(0, Math.min(100, v / gmax * 100)); };
   var band = $("echoBand"); if (tg) { var hi = tg.hi === null ? gmax : tg.hi; band.style.left = gp(tg.lo) + "%"; band.style.width = Math.max(1, gp(hi) - gp(tg.lo)) + "%"; band.hidden = false; } else band.hidden = true;
@@ -5328,7 +5361,7 @@ function renderEcho() {
   var wn = echoHrWarn(); $("echoWarn").textContent = wn; $("echoWarn").hidden = !wn;
   var pel = r && r.i >= 0 ? el - r.phases.slice(0, r.i).reduce(function (s, x) { return s + x.d; }, 0) : 99, ramp = ph && ((ph.kind === "work" && pel < 5) || (ph.kind === "rest" && pel < 8)); // le volant d'inertie met ~10 s à monter ou à retomber
   var wj = echoPowerLead(), state = !tg || w === null ? "" : ramp ? "" : wj < tg.lo ? "low" : tg.hi !== null && wj > tg.hi ? "high" : "ok"; $("echoGauge").dataset.state = state; $("echoW").dataset.state = state;
-  $("echoHint").textContent = ramp ? (ph.kind === "work" ? "Accélère !" : "Laisse retomber") : state === "low" ? "Plus fort" : state === "high" ? "Trop fort, relâche un peu" : state === "ok" ? "Dans la cible" : "";
+  $("echoHint").textContent = r && r.pause ? "En pause" : ramp ? (ph.kind === "work" ? "Accélère !" : "Laisse retomber") : state === "low" ? "Plus fort" : state === "high" ? "Trop fort, relâche un peu" : state === "ok" ? "Dans la cible" : "";
   // Courbe des 90 dernières secondes
   var now = echoNow(), pts = [], i, ew = echoWin(), span0 = ew ? ew : Math.max(60, now);
   if (live.bT) for (i = 0; i < live.bT.length; i++) if (live.bP[i] !== null && live.bT[i] >= now - span0) pts.push([live.bT[i], live.bP[i]]);
@@ -5374,7 +5407,7 @@ function initEcho() {
   var pf = { echoPn: "n", echoPw: "work", echoPr: "rest", echoPp: "pct" }, pv = echoPerso(); Object.keys(pf).forEach(function (id) { $(id).value = pv[pf[id]]; $(id).onchange = function () { var c = echoPerso(); c[pf[id]] = +$(id).value; c = echoPerso(c); $(id).value = c[pf[id]]; echoSave({ perso: c }); echoPlanText(); }; });
   $("echoPickInt").onclick = function () { echo.prog = echoReco().id; $("echoProg").value = echo.prog; echoSave(); echoPlanText(); $("echoTimeline").dataset.sig = ""; };
   $("echoPickEnd").onclick = function () { echo.prog = "z2l"; $("echoProg").value = echo.prog; echoSave(); echoPlanText(); $("echoTimeline").dataset.sig = ""; };
-  $("echoGo").onclick = function () { return echoStart(); }; $("echoLap").onclick = echoLap;
+  $("echoGo").onclick = function () { return echoStart(); }; $("echoLap").onclick = echoLap; $("echoPause").onclick = echoPause;
   echoPlanText(); renderEcho();
 }
 
@@ -7708,7 +7741,7 @@ async function connectBike() {
 async function onBikeDrop() {
   if (!bike.wanted || bike.state !== "connected") return;
   setBike("reconnecting");
-  for (var i = 0; i < 20 && bike.wanted; i++) {
+  for (var i = 0; (i < 20 || (echo.run && echo.run.pause && i < 200)) && bike.wanted; i++) {
     await sleep(Math.min(10000, 1000 * (i + 1))); if (!bike.wanted) return;
     try { await openBike(); if (!bike.wanted) return bike.device.gatt.disconnect(); return setBike("connected"); } catch (e) { quiet(e); }
   }
