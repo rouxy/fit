@@ -898,6 +898,8 @@ body.g-light #gBody img, body.g-light #gBody svg { filter: invert(1) hue-rotate(
 .echo-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .echo-tab th, .echo-tab td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--c-334155); } .echo-tab th:first-child, .echo-tab td:first-child { text-align: left; white-space: nowrap; } .echo-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 #page-echo.running .echo-cfg, #page-echo.running #echoNoBike { display: none; }
 .g-rirsug{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
+.echo-goal b { color: var(--c-34d399); font-size: 17px; white-space: nowrap } #echoPlan { line-height: 1.6 }
+.echo-next { white-space: normal; overflow: visible; display: flex; flex-wrap: wrap; gap: 2px 14px; justify-content: space-between }
 
 /* ===== V5.30 : cibles tactiles et lisibilité ===== */
 body { font-size: 15px; }
@@ -1000,7 +1002,7 @@ body.e-run:not(.g-conn) header > .actions:not(:first-child), body.e-run #deviceN
   #page-echo.running #echoLive{padding:10px 12px;gap:6px}
   #page-echo.running .echo-phase{padding:6px 12px;font-size:15px}
   #page-echo.running .echo-phase span{font-size:30px}
-  #page-echo.running .echo-next{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #page-echo.running .echo-next{margin:0;font-size:12px}
   #page-echo.running .echo-main{flex-wrap:nowrap;align-items:center;gap:12px}
   #page-echo.running .echo-power span{font-size:56px}
   #page-echo.running .echo-power small{font-size:16px}
@@ -1351,9 +1353,10 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
   <section class="page" id="page-echo" hidden>
     <div class="card stack" id="echoCfgCard"><div class="section-head"><h2>Séance Echo Bike</h2></div>
       <div class="actions echo-cfg"><label class="field">Programme <select id="echoProg"></select></label><label class="field">Puissance de référence (W) <input id="echoRef" type="number" min="40" max="600" step="5" inputmode="numeric"></label></div>
-      <p class="echo-cfg" id="echoReco"></p><div class="actions echo-cfg"><button class="btn-sm btn-outline" id="echoPickInt">Intervalles de la semaine</button><button class="btn-sm btn-outline" id="echoPickEnd">Endurance 45 min (à la place de la marche)</button><label class="field">Semaine du bloc <select id="echoWeek"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4 (allègement)</option></select></label></div>
+      <p class="echo-cfg" id="echoReco"></p><div class="actions echo-cfg"><button class="btn-sm btn-outline" id="echoPickInt">Prendre la séance conseillée</button><button class="btn-sm btn-outline" id="echoPickEnd">Endurance 45 min (à la place de la marche)</button><label class="field">Étape du bloc <select id="echoWeek"><option value="1">1 · 6 × 1 min</option><option value="2">2 · 5 × 2 min</option><option value="3">3 · 4 × 3 min</option><option value="4">4 · REHIT</option></select></label></div>
+      <div class="actions echo-cfg" id="echoPersoBox" hidden><label class="field">Efforts <input id="echoPn" type="number" min="1" max="30" inputmode="numeric"></label><label class="field">Effort (s) <input id="echoPw" type="number" min="10" max="900" step="5" inputmode="numeric"></label><label class="field">Récupération (s) <input id="echoPr" type="number" min="5" max="600" step="5" inputmode="numeric"></label><label class="field">Intensité (% de la référence) <input id="echoPp" type="number" min="50" max="250" step="5" inputmode="numeric"></label></div>
       <p id="echoDesc" class="echo-cfg"></p><p class="muted echo-cfg" id="echoPlan"></p>
-      <p class="muted echo-cfg">Référence = la puissance moyenne que tu tiendrais environ 20 min. Les cibles de chaque phase en sont un pourcentage.</p>
+      <p class="muted echo-cfg">Référence = la puissance moyenne que tu tiendrais environ 20 min, la même que dans Suivi. Les cibles d’effort partent de ta dernière séance du même type, sinon d’un pourcentage de cette référence. Garde les mains sous la hauteur des épaules.</p>
       <div class="actions echo-cfg"><label class="field"><input type="checkbox" id="echoMus"> Musique générée selon la phase</label><label class="field">Style <select id="echoMusStyle"><option value="electro">Électro</option><option value="trap">Rap / trap</option></select></label><label class="field">Volume <input type="range" id="echoVol" min="10" max="100"></label><label class="field"><input type="checkbox" id="echoMusCad"> Tempo calé sur la cadence (endurance)</label><button class="btn-sm btn-outline" id="echoMusTest">Écouter un aperçu</button></div>
       <div class="actions" id="echoActs"><button class="btn-main" id="echoGo">▶ Démarrer</button><button class="btn-outline" id="echoLap" hidden>Tour</button></div>
       <div class="notice info" id="echoNoBike"><span>Vélo non connecté : utilise « Connecter le vélo » en haut de la page, puis reviens ici. Le Polar Sense donne la FC.</span></div>
@@ -1601,7 +1604,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.16";
+var APP_VERSION = "6.17";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2508,6 +2511,131 @@ function blocTune(ex, wk) {
   o.rirMin = m; o.rir = base >= 2 && wk.min < 2 ? ex.rir : wk.rir; return o;
 }
 function blocLabel(wk) { return !wk || wk.over ? "" : "Bloc " + wk.n + " · semaine " + wk.i + "/" + BLOC_WEEKS + " · " + wk.t; }
+
+/* ===== Echo Bike : mesures, séances, bloc et cibles, communs à Live (séance) et Suivi (analyse, planning) =====
+   Une seule puissance de référence (« suivi-velo-ref »), un seul avancement de bloc (déduit de l'historique), les mêmes calculs partout. */
+var ECHO_KINDS = "warm|work|rest|steady|cool|test|tour|pal";
+var ECHO_RE = new RegExp("^echo_(" + ECHO_KINDS + ")(?:_(\\d+))?$");
+function echoMean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
+function echoMed(a) { if (!a.length) return 0; var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
+/* FC relayée par le vélo et datée à 1 s par mesure (anciennes versions) : elle dépasse largement la durée réelle, on la ramène dessus */
+function echoHrFix(ht, end) { var l = ht.length ? ht[ht.length - 1] : 0; if (!(end > 30) || !(l > end * 1.5 + 20)) return ht; var k = end / l; return Array.prototype.map.call(ht, function (x) { return x * k; }); }
+/* Puissance seconde par seconde (valeur précédente maintenue) */
+function echoGrid(t, p, end) { var g = [], j = 0, last = 0; for (var s = 0; s <= end; s++) { while (j < t.length && t[j] <= s) { if (p[j] !== null && p[j] >= 0) last = p[j]; j++; } g.push(last); } return g; }
+/* Retard entre le signal et la puissance affichée (réaction, inertie du volant, lissage de la console) : le décalage de 0 à 10 s qui sépare le mieux les efforts des récupérations.
+   ph : [{k, t, to}]. 0 s'il n'y a pas au moins deux efforts suivis d'une récupération, ou si le décalage n'apporte rien de net. */
+function echoLag(t, p, ph, end) {
+  var W = []; ph.forEach(function (x, i) { var r = ph[i + 1]; if (x.k === "work" && r && (r.k === "rest" || r.k === "cool") && x.to - x.t >= 8) W.push([x.t, Math.min(60, x.to - x.t), x.to, Math.min(60, r.to - r.t)]); }); if (W.length < 2) return 0;
+  var g = echoGrid(t, p, end), avg = function (a, n) { var s = 0, c = 0; for (var i = Math.round(a); i < a + n && i < g.length; i++) { s += g[i]; c++; } return c ? s / c : 0; }, best = 0, c0 = 0, cb = -1e9;
+  for (var L = 0; L <= 10; L++) { var c = 0; W.forEach(function (w) { c += avg(w[0] + L, w[1]) - avg(w[2] + L, w[3]); }); c /= W.length; if (!L) c0 = c; if (c > cb + 0.5) { cb = c; best = L; } }
+  return best < 2 || cb - c0 < Math.max(5, 0.03 * Math.abs(cb)) ? 0 : best;
+}
+/* Phases d'une séance à partir des marqueurs : [{k, r, t, to}] */
+function echoPhases(markers, end) {
+  var m = (markers || []).filter(function (x) { return /^echo_/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), o = [];
+  m.forEach(function (x, i) { var k = ECHO_RE.exec(x.label); if (!k) return; var to = m[i + 1] ? m[i + 1].t : end; if (to - x.t < 3) return; o.push({ k: k[1], r: k[2] ? +k[2] : 0, t: x.t, to: to }); }); return o;
+}
+/* Baisse de puissance sur l'ensemble des efforts (« percentage decrement ») : 0 % = tous au niveau du meilleur */
+function echoDec(w) { var a = w.filter(function (x) { return x > 0; }); if (a.length < 2) return null; return Math.round(1000 * (1 - echoMean(a) / Math.max.apply(null, a))) / 10; }
+/* Nature d'une séance d'après ses phases (marche aussi pour les anciennes) */
+function echoType(ph) {
+  var w = ph.filter(function (x) { return x.k === "work"; }), d = echoMed(w.map(function (x) { return x.d; })), rs = []; ph.forEach(function (x, i) { if (x.k === "rest" && ph[i + 1] && ph[i + 1].k === "work") rs.push(x.d); }); var r = echoMed(rs), sum = function (k) { return ph.reduce(function (s, x) { return s + (x.k === k ? x.d : 0); }, 0); };
+  if (sum("test") >= 300) return "test"; if (ph.filter(function (x) { return x.k === "pal"; }).length >= 3) return "paliers";
+  if (w.length >= 2) return d <= 30 && r >= 90 ? "rehit" : d <= 30 && r <= 15 ? "tabata" : d <= 20 ? "sprints" : d <= 45 ? "t3030" : d <= 75 ? "m1" : d <= 150 ? "m2" : d <= 210 ? "m3" : "m4";
+  return sum("steady") >= 600 ? "endu" : "libre";
+}
+var ECHO_TYPES = { endu: "Endurance", m1: "Intervalles 1 min", m2: "Intervalles 2 min", m3: "Intervalles 3 min", m4: "Intervalles 4 min", rehit: "REHIT", tabata: "Tabata", sprints: "Sprints", t3030: "30/30", test: "Test 20 min", paliers: "Test par paliers", libre: "Libre" };
+var ECHO_ALLOUT = { rehit: 1, tabata: 1, sprints: 1 };
+
+/* ---- Puissance de référence : une seule valeur pour Live, Suivi et l'accueil ---- */
+function echoOk(v) { v = Number(v); return v >= 40 && v <= 600 ? Math.round(v) : 0; }
+function echoCfgGet() { var c = jget("echoCfg", null); return c && typeof c === "object" && !Array.isArray(c) ? c : {}; }
+function echoRefGet() { var c = echoCfgGet(), s = echoOk(sget("suivi-velo-ref")), l = echoOk(c.ref); if (!c.v2 && l && l !== 190) return l; return s || l || 190; }
+function echoRefKnown() { var c = echoCfgGet(); return !!echoOk(sget("suivi-velo-ref")) || !!(echoOk(c.ref) && echoOk(c.ref) !== 190); }
+function echoRefSet(v) { v = echoOk(v); if (!v) return false; sset("suivi-velo-ref", String(v)); var c = echoCfgGet(); c.ref = v; c.v2 = 1; sset("echoCfg", JSON.stringify(c)); return true; }
+
+/* ---- Cadence équivalente : sur un vélo à air, la puissance ne dépend que de la cadence (P = k · tr/min^2,72, relevé sur la console Echo Bike) ---- */
+var ECHO_K = 0.00361;
+function echoK() { var k = Number(echoCfgGet().k); return k > 0.0025 && k < 0.005 ? k : ECHO_K; }
+function echoRpm(w) { return w > 0 ? Math.round(Math.pow(w / echoK(), 1 / 2.72)) : 0; }
+function echoLearnK(C, P) { var a = []; for (var i = 0; i < P.length; i++) if (C[i] > 35 && P[i] > 30) a.push(P[i] / Math.pow(C[i], 2.72)); if (a.length < 60) return null; var k = echoMed(a); return k > 0.0025 && k < 0.005 ? k : null; }
+
+/* ---- Historique commun : séances de Suivi, complétées par celles que Live vient de finir : { s, t, n, d, w, dec } du plus ancien au plus récent ---- */
+function echoHist() {
+  var by = {}, near = function (s) { var k = Object.keys(by).filter(function (q) { return Math.abs(q - s) < 600000; })[0]; return k; };
+  (echoCfgGet().hist || []).forEach(function (h) { if (h && h.s > 0 && ECHO_TYPES[h.t]) by[h.s] = h; });
+  readArr("suivi-velo").forEach(function (v) { if (!v || !v.startMs || !Array.isArray(v.phases)) return; var w = v.phases.filter(function (p) { return p.k === "work"; }), k = near(v.startMs); if (k) delete by[k]; by[v.startMs] = { s: v.startMs, t: echoType(v.phases), n: w.length, d: echoMed(w.map(function (p) { return p.d; })), w: w.length ? Math.round(echoMean(w.map(function (p) { return p.w; }))) : v.steadyW || 0, dec: echoDec(w.map(function (p) { return p.w; })) }; });
+  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.s - b.s; });
+}
+/* Bloc de 4 séances d'intervalles : efforts de plus en plus longs, puis une séance courte. L'étape se déduit de ce qui a été fait ; un choix manuel plus récent l'emporte. */
+var ECHO_BLOCK = ["court", "m2", "m3", "rehit"], ECHO_BLOCK_T = ["m1", "m2", "m3", "rehit"];
+function echoStep(H) {
+  H = H || echoHist(); var st = 0, last = 0; H.forEach(function (h) { var i = ECHO_BLOCK_T.indexOf(h.t); if (i < 0) return; if (i === st || h.t !== "rehit") { st = (i + 1) % 4; last = h.s; } });
+  var m = echoCfgGet().step; return m && m.i >= 0 && m.i < 4 && m.s > last ? m.i : st;
+}
+function echoDeload(iso) { var pl = jget("polar-plan", null), wk = blocWeek(iso || isoDay(Date.now())); return !!(pl && pl.deload) || !!(wk && wk.deload); }
+
+/* ---- Programmes : durées (s) et fractions de la référence ---- */
+var ECHO_PROGS = {
+  court: ["6 × 1 min / 1 min", "Bloc 1/4. Six efforts d’une minute, une minute facile entre chaque. Échauffement 5 min, retour au calme 3 min."],
+  m2: ["5 × 2 min / 2 min", "Bloc 2/4. Cinq efforts de 2 min, 2 min faciles. Pars un peu en dessous : le dernier doit valoir le premier."],
+  m3: ["4 × 3 min / 3 min", "Bloc 3/4. Quatre efforts de 3 min, 3 min faciles. Les intervalles longs sont les plus efficaces pour la VO2max."],
+  rehit: ["REHIT 2 × 20 s en 10 min", "Bloc 4/4 et semaine allégée. Deux sprints de 20 s à fond, tout le reste très facile. Peu de fatigue, pour un vrai effet sur la VO2max."],
+  z2: ["Endurance 30 min", "5 min d’échauffement, 20 min à 65–80 % de ta référence, 5 min de retour au calme. Tu dois pouvoir parler."],
+  z2l: ["Endurance 45 min (remplace la marche)", "5 min d’échauffement, 35 min à 60–75 % de ta référence, 5 min de retour au calme. À faire quand le temps empêche la marche nordique."],
+  c5x3: ["5 × 3 min / 2 min 30", "Quinze minutes d’effort au total : la version longue, à garder pour une période sans gros déficit calorique."],
+  long: ["4 × 4 min / 3 min", "Quatre efforts de 4 min à 90–100 % de ta référence. Le plus étudié, et le plus fatigant : sans gros déficit calorique."],
+  t3030: ["30/30 : 12 × 30 s / 30 s", "Douze efforts de 30 s soutenus mais pas à fond, 30 s faciles. Beaucoup de temps à FC haute pour une fatigue modérée."],
+  tabata: ["Tabata 8 × 20 s / 10 s", "Huit efforts de 20 s très durs, 10 s de récupération. Échauffement et retour au calme de 3 min."],
+  tabata6: ["Tabata court 6 × 20 s / 10 s", "Six efforts de 20 s très durs, 10 s de récupération."],
+  tabata4: ["Tabata léger 4 × 20 s / 10 s", "Quatre efforts de 20 s seulement."],
+  sprints: ["Sprints 10 × 15 s / 45 s", "Dix sprints de 15 s à fond, 45 s faciles. Échauffement 5 min, retour 3 min."],
+  paliers: ["Test par paliers (environ 12 min)", "Échauffement, puis 20 W de plus chaque minute. Arrête avec « Terminer » quand tu ne tiens plus la cible. Donne une estimation de ta référence."],
+  test20: ["Test 20 min (référence mesurée)", "10 min d’échauffement, puis 20 min aussi régulières et fortes que possible. La moyenne devient ta référence."],
+  perso: ["Séance personnalisée", "Choisis le nombre d’efforts, leur durée, la récupération et l’intensité."],
+  libre: ["Libre (chrono)", "Pas de phases : chrono, tours manuels et courbe de puissance."]
+};
+var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Tests", ["paliers", "test20"]], ["À la carte", ["perso", "libre"]]];
+var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", z2: "endu", z2l: "endu" };
+function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
+function echoBuild(id, ref) {
+  var P = [], add = function (kind, d, lo, hi, rep, n) { P.push({ kind: kind, d: d, lo: lo, hi: hi, rep: rep || 0, n: n || 0 }); }, rep = function (n, wd, wlo, whi, rd, rlo, rhi) { for (var i = 1; i <= n; i++) { add("work", wd, wlo, whi, i, n); if (i < n || rd <= 60) add("rest", rd, rlo, rhi, i, n); } };
+  ref = ref || echoRefGet();
+  if (id === "z2l") { add("warm", 300, 0.5, 0.65); add("steady", 2100, 0.6, 0.75); add("cool", 300, 0.35, 0.5); }
+  else if (id === "z2") { add("warm", 300, 0.5, 0.65); add("steady", 1200, 0.65, 0.8); add("cool", 300, 0.35, 0.5); }
+  else if (id === "court") { add("warm", 300, 0.5, 0.65); rep(6, 60, 1.1, 1.25, 60, 0.35, 0.55); add("cool", 180, 0.35, 0.5); }
+  else if (id === "m2") { add("warm", 300, 0.5, 0.65); rep(5, 120, 1.02, 1.14, 120, 0.35, 0.55); add("cool", 240, 0.35, 0.5); }
+  else if (id === "m3") { add("warm", 300, 0.5, 0.65); rep(4, 180, 0.95, 1.06, 180, 0.35, 0.55); add("cool", 240, 0.35, 0.5); }
+  else if (id === "c5x3") { add("warm", 300, 0.5, 0.65); rep(5, 180, 0.95, 1.05, 150, 0.35, 0.55); add("cool", 300, 0.35, 0.5); }
+  else if (id === "long") { add("warm", 300, 0.5, 0.65); rep(4, 240, 0.9, 1.0, 180, 0.35, 0.55); add("cool", 300, 0.35, 0.5); }
+  else if (id === "rehit") { add("warm", 180, 0.35, 0.5); rep(2, 20, 1.5, null, 200, 0, 0.45); add("cool", 180, 0.3, 0.45); }
+  else if (id === "t3030") { add("warm", 300, 0.5, 0.65); rep(12, 30, 1.15, 1.35, 30, 0.35, 0.6); add("cool", 180, 0.35, 0.5); }
+  else if (id === "tabata" || id === "tabata6" || id === "tabata4") { add("warm", 180, 0.5, 0.65); rep(id === "tabata" ? 8 : id === "tabata6" ? 6 : 4, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
+  else if (id === "sprints") { add("warm", 300, 0.5, 0.65); rep(10, 15, 1.5, null, 45, 0, 0.4); add("cool", 180, 0.35, 0.5); }
+  else if (id === "test20") { add("warm", 600, 0.5, 0.7); P.push({ kind: "test", d: 1200, lo: 0, hi: null, rep: 0, n: 0, free: true }); add("cool", 300, 0.35, 0.5); }
+  else if (id === "paliers") { add("warm", 180, 0.4, 0.55); for (var i = 0; i < 18; i++) { var w = Math.round((0.55 * ref + 20 * i) / 5) * 5; P.push({ kind: "pal", d: 60, lo: w / ref, hi: (w + 15) / ref, rep: i + 1, n: 18 }); } }
+  else if (id === "perso") { var c = echoPerso(); add("warm", 300, 0.5, 0.65); rep(c.n, c.work, c.pct / 100, c.work <= 30 && c.pct >= 125 ? null : c.pct / 100 + 0.1, c.rest, 0.3, 0.55); add("cool", 180, 0.35, 0.5); }
+  return P;
+}
+/* Cible des efforts : elle part de ta dernière séance du même type, sinon d'un pourcentage de la référence. { lo, hi (W), why } */
+function echoGoal(id, H, now) {
+  var P = echoBuild(id), W = P.filter(function (x) { return x.kind === "work"; }); if (!W.length) return null; var ref = echoRefGet(), ph = P.map(function (x) { return { k: x.kind, d: x.d }; }), t = ECHO_PROG_T[id] || echoType(ph), out = !!ECHO_ALLOUT[t] || W[0].hi === null, r5 = function (v) { return Math.round(v / 5) * 5; };
+  var base = { lo: r5(W[0].lo * ref), hi: out ? null : r5(W[0].hi * ref), type: t, why: Math.round(W[0].lo * 100) + " % de ta référence" + (echoRefKnown() ? "" : " (190 W par défaut : fais un test)") };
+  if (id === "perso") return base; var l = (H || echoHist()).filter(function (h) { return h.t === t && h.w > 0 && h.n >= Math.max(2, 0.6 * W.length); }).pop(); if (!l) return base;
+  var days = Math.round(((now || Date.now()) - l.s) / 864e5), lim = t === "m2" || t === "m3" || t === "m4" ? 7 : 10, f, why;
+  if (days > 42) { f = 0.93; why = "reprise après " + days + " jours : un peu sous tes " + l.w + " W"; }
+  else if (l.n < W.length - 1 && l.n < 0.9 * W.length) { f = 1; why = "même puissance que la dernière fois (" + l.w + " W), avec plus d’efforts"; }
+  else if (l.dec !== null && l.dec > lim) { f = 0.97; why = "départ trop rapide la dernière fois (−" + String(l.dec).replace(".", ",") + " % en moyenne) : vise plus régulier"; }
+  else { f = 1.02; why = "+2 % par rapport à la dernière fois (" + l.w + " W)"; }
+  return { lo: r5(l.w * f), hi: out ? null : r5(l.w * f * 1.06), type: t, why: why, last: l };
+}
+/* Séance d'intervalles conseillée */
+function echoReco(c) {
+  c = c || {}; var dl = c.deload !== undefined ? c.deload : echoDeload(), lv = c.level !== undefined ? c.level : (function () { try { return adaptLevel({ ready: jget("perflab-ready", null), feel: feelToday(), today: isoDay(Date.now()) }).level; } catch (e) { quiet(e); return "ok"; } })();
+  if (lv === "low") return { id: "z2", why: "récupération incomplète aujourd’hui : endurance facile plutôt que des intervalles" };
+  if (dl) return { id: "rehit", why: "semaine allégée : deux sprints courts suffisent" };
+  var st = echoStep(c.hist); return { id: ECHO_BLOCK[st], why: "séance " + (st + 1) + " sur 4 du bloc" };
+}
 
 /* ===== Cartes : fond Plan IGN (Géoplateforme, libre et sans clé) + tracé coloré + profil d'altitude =====
    Points attendus : {lat, lon, alt|ele, hr, t} (t en secondes). Dépend de Leaflet (src/shared/vendor/leaflet.js). */
@@ -4940,42 +5068,19 @@ async function disconnect() {
   setState("disconnected");
 }
 
-// ================= MODE SÉANCE ECHO BIKE : programmes, cibles de puissance, visuels en direct, bilan par intervalle =================
-// Les cibles sont des pourcentages de la « puissance de référence » (≈ ce que tu tiens 20 min). Rien n'est envoyé au vélo.
+// ================= MODE SÉANCE ECHO BIKE : cibles, visuels en direct, bilan par intervalle =================
+// Programmes, référence, bloc et calculs : src/shared/echo.js (communs à Suivi). Rien n'est envoyé au vélo.
 // Les phases sont écrites dans les marqueurs de la séance (echo_<type>_<n>) : le bilan se recalcule donc au rejeu.
-var ECHO_KIND = { warm: ["Échauffement", "#64748b"], work: ["Effort", "#ef4444"], rest: ["Récupération", "#38bdf8"], steady: ["Endurance", "#84cc16"], cool: ["Retour au calme", "#64748b"], test: ["Test 20 min", "#f59e0b"] };
-var ECHO_PROGS = {
-  z2l: ["Endurance 45 min (remplace la marche)", "5 min d’échauffement, 35 min à 60–75 % de ta référence, 5 min de retour au calme. À faire le matin quand le temps empêche la marche nordique : tu dois pouvoir parler."],
-  z2: ["Endurance 30 min", "5 min d’échauffement, 20 min à 65–80 % de ta référence, 5 min de retour au calme. FC en zone 2 visée."],
-  tabata6: ["Tabata 6 × 20 s / 10 s (semaine 1)", "Six efforts de 20 s à fond (≥ 125 %), 10 s de récupération. Échauffement et retour au calme de 3 min."],
-  tabata: ["Tabata 8 × 20 s / 10 s (semaine 2)", "Huit efforts de 20 s à fond (≥ 125 %, la puissance de la console monte en 10 s), 10 s de récupération. Échauffement et retour au calme de 3 min."],
-  court: ["Intervalles 6 × 1 min / 1 min (semaine 3)", "Six efforts d’une minute à 110–125 %, une minute de récupération à 35–55 %. Échauffement 5 min, retour 3 min."],
-  tabata4: ["Tabata léger 4 × 20 s / 10 s (semaine 4, allègement)", "Quatre efforts de 20 s seulement : semaine de décharge du bloc."],
-  long: ["4 × 4 min / 3 min (hors déficit marqué)", "Quatre efforts de 4 min à 90–100 % de ta référence, 3 min de récupération. Plus fatigant : à réserver à une période sans gros déficit calorique."],
-  sprints: ["Sprints 10 × 15 s / 45 s", "Dix sprints de 15 s à fond (≥ 150 %), 45 s de récupération facile. Échauffement 5 min, retour 3 min."],
-  test20: ["Test 20 min (calcule ta référence)", "10 min d’échauffement, puis 20 min aussi régulières et fortes que possible, 5 min de retour au calme. La moyenne des 20 min devient ta puissance de référence."],
-  libre: ["Libre (chrono)", "Pas de phases : chrono, tours manuels et courbe de puissance."]
-};
-var ECHO_BLOCK = ["tabata6", "tabata", "court", "tabata4"]; // bloc de 4 semaines d'intervalles, la 4e est une décharge
+var ECHO_KIND = { warm: ["Échauffement", "#64748b"], work: ["Effort", "#ef4444"], rest: ["Récupération", "#38bdf8"], steady: ["Endurance", "#84cc16"], cool: ["Retour au calme", "#64748b"], test: ["Test 20 min", "#f59e0b"], pal: ["Palier", "#f59e0b"] };
 
-var echo = { prog: "tabata6", ref: 190, week: 1, run: null, log: [] };
-function echoLoad() { try { var c = JSON.parse(sget("echoCfg") || "{}"); if (ECHO_PROGS[c.prog]) echo.prog = c.prog; if (c.ref >= 40 && c.ref <= 600) echo.ref = c.ref; if (c.week >= 1 && c.week <= 4) echo.week = c.week; if (c.mus === false) mus.on = false; if (c.style === "trap") mus.style = "trap"; if (c.vol >= 0.1 && c.vol <= 1) mus.vol = c.vol; if (c.cad === false) mus.cad = false; } catch (e) { quiet(e); } }
-function echoSave() { sset("echoCfg", JSON.stringify({ prog: echo.prog, ref: echo.ref, week: echo.week, mus: mus.on, vol: mus.vol, cad: mus.cad, style: mus.style })); }
-function echoBuild(id) {
-  var P = [], add = function (kind, d, lo, hi, rep, n) { P.push({ kind: kind, d: d, lo: lo, hi: hi, rep: rep || 0, n: n || 0 }); }, rep = function (n, wd, wlo, whi, rd, rlo, rhi) { for (var i = 1; i <= n; i++) { add("work", wd, wlo, whi, i, n); add("rest", rd, rlo, rhi, i, n); } };
-  if (id === "z2l") { add("warm", 300, 0.5, 0.65); add("steady", 2100, 0.6, 0.75); add("cool", 300, 0.35, 0.5); }
-  else if (id === "tabata6") { add("warm", 180, 0.5, 0.65); rep(6, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
-  else if (id === "tabata4") { add("warm", 180, 0.5, 0.65); rep(4, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
-  else if (id === "test20") { add("warm", 600, 0.5, 0.7); P.push({ kind: "test", d: 1200, lo: 0, hi: null, rep: 0, n: 0, free: true }); add("cool", 300, 0.35, 0.5); }
-  else if (id === "z2") { add("warm", 300, 0.5, 0.65); add("steady", 1200, 0.65, 0.8); add("cool", 300, 0.35, 0.5); }
-  else if (id === "tabata") { add("warm", 180, 0.5, 0.65); rep(8, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
-  else if (id === "sprints") { add("warm", 300, 0.5, 0.65); rep(10, 15, 1.5, null, 45, 0, 0.4); add("cool", 180, 0.35, 0.5); }
-  else if (id === "court") { add("warm", 300, 0.5, 0.65); rep(6, 60, 1.1, 1.25, 60, 0.35, 0.55); add("cool", 180, 0.35, 0.5); }
-  else if (id === "long") { add("warm", 300, 0.5, 0.65); rep(4, 240, 0.9, 1.0, 180, 0.35, 0.55); add("cool", 300, 0.35, 0.5); }
-  return P;
-}
-function echoTarget(ph) { return ph && !ph.free ? { lo: Math.round(ph.lo * echo.ref), hi: ph.hi === null ? null : Math.round(ph.hi * echo.ref) } : null; }
+var echo = { prog: "court", ref: 190, run: null, goal: null, log: [] };
+function echoLoad() { try { var c = echoCfgGet(); echo.ref = echoRefGet(); if (!c.v2 && echoRefKnown()) echoRefSet(echo.ref); if (ECHO_PROGS[c.prog]) echo.prog = c.v2 ? c.prog : echoReco().id; if (c.mus === false) mus.on = false; if (c.style === "trap") mus.style = "trap"; if (c.vol >= 0.1 && c.vol <= 1) mus.vol = c.vol; if (c.cad === false) mus.cad = false; } catch (e) { quiet(e); } }
+function echoSave(x) { sset("echoCfg", JSON.stringify(Object.assign(echoCfgGet(), { prog: echo.prog, ref: echo.ref, v2: 1, mus: mus.on, vol: mus.vol, cad: mus.cad, style: mus.style }, x || {}))); }
+function echoSetRef(v) { if (!echoRefSet(v)) return false; echo.ref = echoRefGet(); return true; }
+function echoTarget(ph) { if (ph && ph.kind === "work" && echo.goal) return { lo: echo.goal.lo, hi: echo.goal.hi }; return ph && !ph.free ? { lo: Math.round(ph.lo * echo.ref), hi: ph.hi === null ? null : Math.round(ph.hi * echo.ref) } : null; }
 function echoTargetText(t) { return !t ? "" : t.hi === null ? "≥ " + t.lo + " W" : t.lo <= 0 ? "≤ " + t.hi + " W" : t.lo + "–" + t.hi + " W"; }
+// Même cible en cadence : sur ce vélo, une puissance = une cadence
+function echoRpmText(t) { if (!t) return ""; return t.hi === null ? "≥ " + echoRpm(t.lo) + " tr/min" : t.lo <= 0 ? "≤ " + echoRpm(t.hi) + " tr/min" : echoRpm(t.lo) + "–" + echoRpm(t.hi) + " tr/min"; }
 // Statistiques d'une fenêtre [a, b] (secondes depuis le début) à partir de séries temps / puissance / cadence / FC
 function echoWindow(bt, bp, bc, ht, hv, a, b) {
   var w = [], c = [], h = [], i;
@@ -4984,15 +5089,13 @@ function echoWindow(bt, bp, bc, ht, hv, a, b) {
   var m = function (x) { return x.length ? x.reduce(function (s, y) { return s + y; }, 0) / x.length : null; };
   return { avgW: m(w), peakW: w.length ? Math.max.apply(null, w) : null, rpm: m(c), hr: m(h), hrMax: h.length ? Math.max.apply(null, h) : null, n: w.length };
 }
+// La puissance arrive avec quelques secondes de retard sur le signal (inertie, lissage de la console) : ses fenêtres sont recalées, pas celles de la FC
 function echoRowsFromMarkers(markers, bt, bp, bc, ht, hv, end) {
-  var m = markers.filter(function (x) { return /^echo_/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), rows = [], ref = null;
-  m.forEach(function (x, i) {
-    var k = /^echo_(warm|work|rest|steady|cool|test|tour)(?:_(\d+))?$/.exec(x.label); if (!k) return;
-    var to = m[i + 1] ? m[i + 1].t : end; if (to - x.t < 3) return;
-    var s = echoWindow(bt, bp, bc, ht, hv, x.t, to); s.kind = k[1]; s.rep = k[2] ? +k[2] : 0; s.t = x.t; s.d = to - x.t; rows.push(s);
-  });
-  return rows;
+  var ph = echoPhases(markers, end), L = echoLag(bt, bp, ph, end), rows = ph.map(function (x) {
+    var s = echoWindow(bt, bp, bc, [], [], x.t + L, Math.max(x.t + L + 1, Math.min(end, x.to + L))), h = echoWindow([], [], [], ht, hv, x.t, x.to); s.hr = h.hr; s.hrMax = h.hrMax; s.kind = x.k; s.rep = x.r; s.t = x.t; s.d = x.to - x.t; return s; });
+  rows.lag = L; return rows;
 }
+function echoDecWord(d) { return d <= 6 ? "très régulier" : d <= 12 ? "baisse normale pour des efforts durs" : "départ trop rapide"; }
 function echoTableHtml(rows) {
   if (!rows.length) return "";
   var h = '<table class="echo-tab"><thead><tr><th>Phase</th><th>Durée</th><th>W moy.</th><th>W max</th><th>tr/min</th><th>FC moy.</th><th>FC max</th></tr></thead><tbody>', f = function (v, d) { return v === null ? "--" : fr(v, d || 0); };
@@ -5003,7 +5106,7 @@ function echoTableHtml(rows) {
   var w = rows.filter(function (r) { return r.kind === "work" && r.avgW !== null; });
   var hrM = rows.reduce(function (m, r) { return r.hrMax !== null && r.hrMax > m ? r.hrMax : m; }, 0), pw = w.length ? w.reduce(function (s, r) { return s + r.avgW; }, 0) / w.length : 0;
   var sus = w.length >= 3 && hrM > 0 && hrM < 0.78 * hrMaxOf(profile) && pw >= 1.2 * echo.ref;
-  if (w.length > 1) { var a = w[0].avgW, z = w[w.length - 1].avgW; h += '</tbody></table><p class="muted">Efforts : ' + w.length + " · puissance moyenne " + fr(w.reduce(function (s, r) { return s + r.avgW; }, 0) / w.length) + " W · dernier effort " + fr((z / a - 1) * 100, 0) + " % par rapport au premier.</p>"; }
+  if (w.length > 1) { var dc = echoDec(w.map(function (r) { return r.avgW; })); h += '</tbody></table><p class="muted">Efforts : ' + w.length + " · moyenne <b>" + fr(echoMean(w.map(function (r) { return r.avgW; }))) + " W</b> (≈ " + echoRpm(echoMean(w.map(function (r) { return r.avgW; }))) + " tr/min) · baisse moyenne " + fr(dc, 1) + " % sous ton meilleur effort : " + echoDecWord(dc) + "." + (rows.lag ? " Puissance recalée de " + rows.lag + " s (retard de la console et du volant)." : "") + "</p>"; }
   else h += "</tbody></table>";
   if (sus) h += '<p class="muted">⚠ La FC (max ' + hrM + ' bpm) paraît trop basse pour cette puissance : le capteur a sans doute glissé ou perdu le contact. Ne te fie pas à la FC de cette séance.</p>';
   return h;
@@ -5035,7 +5138,7 @@ function echoRecap(S) {
   var ymax = Math.max(100, Math.max.apply(null, pts.map(function (p) { return p[1]; }).concat([0]))) * 1.1, marks = S.meta.markers.filter(function (x) { return /^echo_/.test(x.label); }).map(function (x) { return x.t; });
   var rows = echoRowsFromMarkers(S.meta.markers, v.t, v.cols[0], v.cols[1], ht, hv, end);
   var wk = rows.filter(function (r) { return r.kind === "work" && r.avgW !== null; }), hmx = rows.reduce(function (m, r) { return r.hrMax !== null && r.hrMax > m ? r.hrMax : m; }, 0), cap = "";
-  if (wk.length) cap = wk.length + " effort" + (wk.length > 1 ? "s" : "") + " à " + fr(wk.reduce(function (s, r) { return s + r.avgW; }, 0) / wk.length) + " W en moyenne" + (wk.length > 1 ? ", dernier " + (function (a, z) { var p = Math.round((z / a - 1) * 100); return (p > 0 ? "+" : "") + p + " %"; })(wk[0].avgW, wk[wk.length - 1].avgW) + " par rapport au premier" : "") + (hmx ? ", FC max " + hmx + " bpm" : "") + ".";
+  if (wk.length) cap = wk.length + " effort" + (wk.length > 1 ? "s" : "") + " à " + fr(echoMean(wk.map(function (r) { return r.avgW; }))) + " W en moyenne" + (wk.length > 1 ? ", baisse moyenne " + fr(echoDec(wk.map(function (r) { return r.avgW; })), 1) + " %" : "") + (hmx ? ", FC max " + hmx + " bpm" : "") + ".";
   return (cap ? '<p class="cap"><b>' + esc(cap) + "</b></p>" : "") + '<div class="echo-chart">' + echoChartSvg(pts, 0, Math.max(10, end), ymax, null, marks) + '</div><p class="muted">Puissance (W, bleu) sur toute la séance ; traits pointillés = changements de phase.</p>' + echoTableHtml(rows);
 }
 
@@ -5075,7 +5178,8 @@ function echoDials(tg, wl, w, hr, p, z) {
   for (t = 0; t <= gmax; t += step) ticks.push(t);
   var zones = tg ? [{ a: 0, b: tg.lo, c: "#3b82f6" }, { a: tg.lo, b: tg.hi === null ? gmax : tg.hi, c: "#10b981" }].concat(tg.hi === null ? [] : [{ a: tg.hi, b: gmax, c: "#ef4444" }]) : [{ a: 0, b: gmax, c: "#64748b" }];
   gaugeUpdate($("dW"), { min: 0, max: Math.round(gmax), v: wl, text: w === null ? "--" : Math.round(w), label: "Puissance", unit: "W", zones: zones, ticks: ticks, target: tg ? { lo: tg.lo, hi: tg.hi } : null, sub: tg ? "Cible " + echoTargetText(tg) : "" });
-  gaugeUpdate($("dC"), { min: 0, max: 120, v: p.cad === undefined ? null : p.cad, text: p.cad === undefined || p.cad === null ? "--" : Math.round(p.cad), label: "Cadence", unit: "tr/min", zones: [{ a: 0, b: 35, c: "#64748b" }, { a: 35, b: 70, c: "#10b981" }, { a: 70, b: 90, c: "#f59e0b" }, { a: 90, b: 120, c: "#ef4444" }], ticks: [0, 30, 60, 90, 120], target: { lo: 35, hi: 70 }, sub: "Plage conseillée 35 à 70" });
+  var cl = tg ? echoRpm(tg.lo) : 35, ch = tg ? (tg.hi === null ? 120 : Math.max(cl + 2, echoRpm(tg.hi))) : 70;
+  gaugeUpdate($("dC"), { min: 0, max: 120, v: p.cad === undefined ? null : p.cad, text: p.cad === undefined || p.cad === null ? "--" : Math.round(p.cad), label: "Cadence", unit: "tr/min", zones: [{ a: 0, b: cl, c: "#3b82f6" }, { a: cl, b: ch, c: "#10b981" }, { a: ch, b: 120, c: tg && tg.hi === null ? "#10b981" : "#ef4444" }], ticks: [0, 30, 60, 90, 120], target: { lo: cl, hi: ch }, sub: tg ? "Cible " + echoRpmText(tg) : "Plage courante 35 à 70" });
 }
 // Courbe de FC (3 min) avec zones en fond et valeur actuelle en surimpression
 function echoHrSvg(pts, t0, t1, hr, z) {
@@ -5092,7 +5196,7 @@ function echoStart() {
   if (!bikeOn()) return showError("Connecte d’abord le vélo (bouton « Connecter le vélo » en haut de la page).");
   unlockAudio(); clearError();
   return (rec ? Promise.resolve() : recStart("velo")).then(function () {
-    echo.run = { t0: Date.now(), phases: echoBuild(echo.prog), i: -1, tick: null, lapAt: 0, laps: 0 }; echo.log = [];
+    echo.goal = echoGoal(echo.prog); echo.run = { t0: Date.now(), phases: echoBuild(echo.prog), i: -1, tick: null, lapAt: 0, laps: 0 }; echo.log = [];
     musStart(); if (!echo.run.phases.length) musPhase(null); echo.run.timer = setInterval(echoTick, 200); echoTick(); renderEcho();
   });
 }
@@ -5106,7 +5210,7 @@ function echoTick() {
       r.i++; var ph = r.phases[r.i], start = 0; for (var j = 0; j < r.i; j++) start += r.phases[j].d;
       echoMark("echo_" + ph.kind + (ph.rep ? "_" + ph.rep : ""), (r.t0 - live.startMs) / 1000 + start);
       if (r.i === p.i) musPhase(ph);
-      if (r.i === p.i) announce(ph.kind === "work" ? "effort" : ph.kind === "rest" ? "recup" : "tick", ECHO_KIND[ph.kind][0] + (ph.rep ? " " + ph.rep + " sur " + ph.n : ""));
+      if (r.i === p.i) announce(ph.kind === "work" ? "effort" : ph.kind === "rest" ? "recup" : "tick", ph.kind === "pal" ? echoRpm(echoTarget(ph).lo) + " tours par minute" : ECHO_KIND[ph.kind][0] + (ph.rep ? " " + ph.rep + " sur " + ph.n : ""));
     }
     var nxt = r.phases[p.i + 1]; if (nxt && nxt.kind === "work" && p.left <= 3.2 && r.riser !== p.i) { r.riser = p.i; musRiser(); }
     var left = Math.ceil(p.left); if (left <= 3 && r.tick !== p.i + ":" + left) { r.tick = p.i + ":" + left; announce("tick"); }
@@ -5132,13 +5236,19 @@ function echoLap() { var r = echo.run; if (!r) return; r.laps++; echoMark("echo_
 // Un test écourté surestime la référence : la moyenne d'un effort de 10 min est plus haute que celle de 20 min.
 // Estimation : -5 % pour 10 min, -2,5 % pour 15 min, 0 % à 18 min et plus (ordre de grandeur, modèle de puissance critique).
 function echoRefFromTest(avgW, d) { if (!avgW || d < 300) return null; if (d >= 1080) return Math.round(avgW); return Math.round(avgW * (1 - 0.05 * Math.log(1200 / d) / Math.LN2)); }
+// Test par paliers : puissance sur 20 min estimée à 79 % de la meilleure minute (repère courant à vélo : 75 % pour une heure). Estimation, moins fiable que le test de 20 min.
+var ECHO_RAMP = 0.79;
+function echoBest60(t, p, from) { var g = echoGrid(t, p, t.length ? t[t.length - 1] : 0), run = 0, m = 0, a = Math.max(0, Math.floor(from || 0)); for (var i = a; i < g.length; i++) { run += g[i]; if (i - a >= 60) run -= g[i - 60]; if (i - a >= 59) m = Math.max(m, run / 60); } return m ? Math.round(m) : null; }
 async function echoFinish(auto) {
   var r = echo.run; if (!r) return; clearInterval(r.timer); echo.run = null;
   echoMark("echo_fin"); musStop(); if (auto) announce("fin");
   var end = echoNow(), rows = echoRowsFromMarkers(live.markers, live.bT || [], live.bP || [], (live.bC || []).map(function (x) { return x === null ? null : x * 10; }), live.hrT, live.hr, end);
-  echo.recap = rows; var tr = rows.filter(function (x) { return x.kind === "test" && x.avgW; })[0]; echo.testAvg = tr ? Math.round(tr.avgW) : null; echo.testD = tr ? Math.round(tr.d) : 0; echo.testRef = tr ? echoRefFromTest(tr.avgW, tr.d) : null; echo.testD = tr ? Math.round(tr.d) : 0; echo.testRef = tr ? echoRefFromTest(tr.avgW, tr.d) : null;
-  var tot = r.phases.reduce(function (a, x) { return a + x.d; }, 0);
-  if (r.phases.length && echo.prog === ECHO_BLOCK[echo.week - 1] && (Date.now() - r.t0) / 1000 >= 0.8 * tot) { echo.week = echo.week % 4 + 1; echoSave(); }  // séance du bloc terminée : semaine suivante
+  echo.recap = rows; var tr = rows.filter(function (x) { return x.kind === "test" && x.avgW; })[0], pl = rows.filter(function (x) { return x.kind === "pal"; }); echo.testKind = ""; echo.testAvg = null; echo.testD = 0; echo.testRef = null;
+  if (tr) { echo.testKind = "20"; echo.testAvg = Math.round(tr.avgW); echo.testD = Math.round(tr.d); echo.testRef = echoRefFromTest(tr.avgW, tr.d); }
+  else if (pl.length >= 3) { var b1 = echoBest60(live.bT || [], live.bP || [], pl[0].t); echo.testKind = "pal"; echo.testAvg = b1; echo.testRef = b1 ? Math.round(b1 * ECHO_RAMP) : null; }
+  var wk = rows.filter(function (x) { return x.kind === "work" && x.avgW; }), ty = echoType(rows.map(function (x) { return { k: x.kind, d: x.d }; })), st = rows.filter(function (x) { return x.kind === "steady" && x.avgW; });
+  if (bike.state !== "demo" && state !== "demo" && (wk.length >= 2 || st.length)) { var hh = (echoCfgGet().hist || []).slice(-29), k = echoLearnK(live.bC || [], live.bP || []), ko = echoK(); hh.push({ s: live.startMs, t: ty, n: wk.length, d: Math.round(echoMed(wk.map(function (x) { return x.d; }))), w: Math.round(echoMean((wk.length ? wk : st).map(function (x) { return x.avgW; }))), dec: echoDec(wk.map(function (x) { return x.avgW; })) }); echoSave(k ? { hist: hh, k: Math.round((0.6 * ko + 0.4 * k) * 1e6) / 1e6 } : { hist: hh }); }
+  echo.goal = null;
   if (rec) await recStop(); renderEcho(); echoPlanText();
 }
 function renderEcho() {
@@ -5154,8 +5264,8 @@ function renderEcho() {
   if (r && r.phases.length && ph) {
     var left = Math.max(0, ph.d - (el - r.phases.slice(0, r.i).reduce(function (s, x) { return s + x.d; }, 0))), nx = r.phases[r.i + 1];
     banner.style.background = kd[1]; banner.firstChild.textContent = kd[0].toUpperCase() + (ph.rep ? " " + ph.rep + "/" + ph.n : ""); $("echoCount").textContent = clock(Math.ceil(left));
-    $("echoNext").textContent = nx ? ECHO_KIND[nx.kind][0] + " " + clock(nx.d) + (echoTargetText(echoTarget(nx)) ? " · " + echoTargetText(echoTarget(nx)) : "") : "Dernière phase";
-    $("echoTarget").textContent = echoTargetText(tg) ? "Cible " + echoTargetText(tg) : "";
+    $("echoNext").textContent = nx ? ECHO_KIND[nx.kind][0] + " " + clock(nx.d) + (echoTargetText(echoTarget(nx)) ? " · " + echoRpmText(echoTarget(nx)) : "") : "Dernière phase";
+    $("echoTarget").textContent = echoTargetText(tg) ? echoRpmText(tg) + " · " + echoTargetText(tg) : "";
   } else {
     banner.style.background = r ? "#475569" : "#334155"; banner.firstChild.textContent = r ? "SÉANCE LIBRE" + (r.laps ? " · tour " + (r.laps + 1) : "") : "PRÊT"; $("echoCount").textContent = r ? clock(Math.floor(el)) : "0:00"; $("echoNext").textContent = r ? "" : ECHO_PROGS[echo.prog][0]; $("echoTarget").textContent = "";
   }
@@ -5181,38 +5291,36 @@ function renderEcho() {
   var acts = $("echoActs"), home = r ? $("echoLive") : $("echoCfgCard"); if (acts.parentNode !== home) { if (r) home.appendChild(acts); else home.insertBefore(acts, $("echoNoBike")); }
   // Frise du programme
   var tl = $("echoTimeline"); if (r && r.phases.length) {
-    var tot = r.phases.reduce(function (s, x) { return s + x.d; }, 0); if (tl.dataset.sig !== echo.prog + echo.ref) { tl.dataset.sig = echo.prog + echo.ref; tl.innerHTML = r.phases.map(function (x) { return '<span style="width:' + x.d / tot * 100 + "%;background:" + ECHO_KIND[x.kind][1] + '"></span>'; }).join("") + '<i id="echoCursor"></i>'; }
+    var tot = r.phases.reduce(function (s, x) { return s + x.d; }, 0); if (tl.dataset.sig !== echo.prog + echo.ref + tot) { tl.dataset.sig = echo.prog + echo.ref + tot; tl.innerHTML = r.phases.map(function (x) { return '<span style="width:' + x.d / tot * 100 + "%;background:" + ECHO_KIND[x.kind][1] + '"></span>'; }).join("") + '<i id="echoCursor"></i>'; }
     $("echoCursor").style.left = Math.min(100, el / tot * 100) + "%"; tl.hidden = false;
     $("echoLeft").textContent = "Reste " + clock(Math.max(0, Math.ceil(tot - el))) + " sur " + clock(tot);
   } else { tl.hidden = true; tl.dataset.sig = ""; $("echoLeft").textContent = r ? "" : $("echoLeft").textContent; }
-  var rc = !r && echo.recap && echo.recap.length ? "<h3>Bilan de la séance</h3>" + echoTableHtml(echo.recap) : ""; if (rc && echo.testAvg) rc += echo.testD >= 1080 ? '<p>Moyenne du test : <b>' + echo.testAvg + ' W</b>. <button class="btn-sm btn-main" id="echoUseRef">Utiliser ' + echo.testAvg + ' W comme référence</button></p>'
-    : echo.testRef ? '<p>Test écourté (' + clock(echo.testD) + ') : moyenne <b>' + echo.testAvg + ' W</b>. Sur 20 min tu tiendrais environ <b>' + echo.testRef + ' W</b> (estimation). <button class="btn-sm btn-main" id="echoUseRef">Utiliser ' + echo.testRef + ' W comme référence</button></p><p class="muted">Un test de 20 min donne une référence mesurée, sans estimation.</p>'
-    : '<p class="muted">Test trop court (' + clock(echo.testD) + ') pour en tirer une référence.</p>';
+  var rc = !r && echo.recap && echo.recap.length ? "<h3>Bilan de la séance</h3>" + echoTableHtml(echo.recap) : ""; if (rc && echo.testAvg) { var us = '<button class="btn-sm btn-main" id="echoUseRef">Utiliser ' + echo.testRef + " W comme référence</button>";
+    rc += echo.testKind === "pal" ? '<p>Meilleure minute du test : <b>' + echo.testAvg + " W</b>. Référence estimée : environ <b>" + echo.testRef + " W</b>. " + us + '</p><p class="muted">Estimation : le test de 20 min la mesure vraiment.</p>'
+    : echo.testRef ? "<p>" + (echo.testD >= 1080 ? "Moyenne du test : <b>" + echo.testAvg + " W</b>. " : "Test écourté (" + clock(echo.testD) + ") : moyenne <b>" + echo.testAvg + " W</b>. Sur 20 min tu tiendrais environ <b>" + echo.testRef + " W</b> (estimation). ") + us + "</p>"
+    : '<p class="muted">Test trop court (' + clock(echo.testD) + ") pour en tirer une référence.</p>"; }
   $("echoRecap").innerHTML = rc; $("echoRecap").hidden = !rc;
-  if ($("echoUseRef")) $("echoUseRef").onclick = function () { echo.ref = echo.testD >= 1080 ? echo.testAvg : echo.testRef; $("echoRef").value = echo.ref; echoSave(); echoPlanText(); echo.testAvg = null; renderEcho(); };
-}
-function echoReco() {
-  var dl = false; try { dl = !!(jget("polar-plan", {}) || {}).deload; } catch (e) { quiet(e); }
-  return dl ? { id: "z2", why: "semaine d’allègement de la musculation : endurance facile seulement" } : { id: ECHO_BLOCK[echo.week - 1], why: "bloc d’intervalles de 4 semaines" };
+  if ($("echoUseRef")) $("echoUseRef").onclick = function () { echoSetRef(echo.testRef); $("echoRef").value = echo.ref; echoPlanText(); echo.testAvg = null; renderEcho(); };
 }
 function echoPlanText() {
-  var R = echoReco(); $("echoReco").innerHTML = "Conseillé cette semaine : <b>" + esc(ECHO_PROGS[R.id][0]) + "</b> (" + esc(R.why) + "). Une séance d’endurance de plus peut remplacer une marche nordique du matin.";
-  $("echoWeek").value = echo.week; $("echoProg").value = echo.prog;
-  var P = echoBuild(echo.prog), tot = P.reduce(function (s, x) { return s + x.d; }, 0), w = P.filter(function (x) { return x.kind === "work"; })[0], t = w ? echoTarget(w) : null;
-  $("echoDesc").textContent = ECHO_PROGS[echo.prog][1]; $("echoPlan").textContent = (tot ? "Durée " + clock(tot) : "Durée libre") + (t ? " · effort : " + echoTargetText(t) : "") + " · référence " + echo.ref + " W";
+  var R = echoReco(), st = echoStep(); $("echoReco").innerHTML = "Conseillé : <b>" + esc(ECHO_PROGS[R.id][0]) + "</b> (" + esc(R.why) + "). Par semaine : une séance d’intervalles et une d’endurance." + (echoRefKnown() ? "" : " <b>Ta référence n’a jamais été mesurée</b> : commence par un test.");
+  $("echoWeek").value = st + 1; $("echoProg").value = echo.prog; if (document.activeElement !== $("echoRef")) $("echoRef").value = echo.ref; $("echoPersoBox").hidden = echo.prog !== "perso";
+  var P = echoBuild(echo.prog), tot = P.reduce(function (s, x) { return s + x.d; }, 0), G = echoGoal(echo.prog), t = G ? { lo: G.lo, hi: G.hi } : null, z = P.filter(function (x) { return x.kind === "steady"; })[0]; if (!t && z) t = echoTarget(z);
+  $("echoDesc").textContent = ECHO_PROGS[echo.prog][1]; $("echoPlan").innerHTML = (t ? '<span class="echo-goal">' + (G ? "Cible des efforts : " : "Cible : ") + "<b>" + echoRpmText(t) + "</b> (" + echoTargetText(t) + ")</span> " + (G ? esc(G.why) + ". " : "") : "") + (echo.prog === "paliers" ? "Durée selon ton niveau" : tot ? "Durée " + clock(tot) : "Durée libre") + " · référence " + echo.ref + " W.";
 }
 function initEcho() {
   if (!$("echoProg")) return; echoLoad();
-  $("echoProg").innerHTML = Object.keys(ECHO_PROGS).map(function (k) { return '<option value="' + k + '">' + esc(ECHO_PROGS[k][0]) + "</option>"; }).join(""); $("echoProg").value = echo.prog; $("echoRef").value = echo.ref;
+  $("echoProg").innerHTML = ECHO_GROUPS.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (k) { return '<option value="' + k + '">' + esc(ECHO_PROGS[k][0]) + "</option>"; }).join("") + "</optgroup>"; }).join(""); $("echoProg").value = echo.prog; $("echoRef").value = echo.ref;
   $("echoProg").onchange = function () { echo.prog = $("echoProg").value; echoSave(); echoPlanText(); $("echoTimeline").dataset.sig = ""; };
-  $("echoRef").onchange = function () { var v = +$("echoRef").value; if (v >= 40 && v <= 600) { echo.ref = v; echoSave(); } else $("echoRef").value = echo.ref; echoPlanText(); };
+  $("echoRef").onchange = function () { var v = +$("echoRef").value; if (!echoSetRef(v)) $("echoRef").value = echo.ref; echoPlanText(); };
   $("echoMusCad").checked = mus.cad; $("echoMusCad").onchange = function () { mus.cad = $("echoMusCad").checked; echoSave(); };
   $("echoMus").checked = mus.on; $("echoVol").value = Math.round(mus.vol * 100);
   $("echoMus").onchange = function () { mus.on = $("echoMus").checked; if (!mus.on) musStop(); echoSave(); };
   $("echoMusStyle").value = mus.style; $("echoMusStyle").onchange = function () { mus.style = $("echoMusStyle").value; echoSave(); if (mus.live) { var t = musTarget(echo.run && echo.run.i >= 0 ? echo.run.phases[echo.run.i] : null); mus.tgtBpm = t[0]; mus.drive = t[1]; } };
   $("echoVol").oninput = function () { musVolume(+$("echoVol").value / 100); }; $("echoVol").onchange = echoSave;
   $("echoMusTest").onclick = function () { if (mus.live) { musStop(); return; } var was = mus.on; mus.on = true; unlockAudio(); musStart(); musPhase({ kind: "work", lo: 1.3 }); setTimeout(function () { musPhase({ kind: "rest" }); }, 7000); setTimeout(function () { if (!echo.run) musStop(); mus.on = was; }, 14000); };
-  $("echoWeek").onchange = function () { echo.week = +$("echoWeek").value; echoSave(); echoPlanText(); };
+  $("echoWeek").onchange = function () { echoSave({ step: { i: +$("echoWeek").value - 1, s: Date.now() } }); echoPlanText(); };
+  var pf = { echoPn: "n", echoPw: "work", echoPr: "rest", echoPp: "pct" }, pv = echoPerso(); Object.keys(pf).forEach(function (id) { $(id).value = pv[pf[id]]; $(id).onchange = function () { var c = echoPerso(); c[pf[id]] = +$(id).value; c = echoPerso(c); $(id).value = c[pf[id]]; echoSave({ perso: c }); echoPlanText(); }; });
   $("echoPickInt").onclick = function () { echo.prog = echoReco().id; $("echoProg").value = echo.prog; echoSave(); echoPlanText(); $("echoTimeline").dataset.sig = ""; };
   $("echoPickEnd").onclick = function () { echo.prog = "z2l"; $("echoProg").value = echo.prog; echoSave(); echoPlanText(); $("echoTimeline").dataset.sig = ""; };
   $("echoGo").onclick = function () { return echoStart(); }; $("echoLap").onclick = echoLap;
