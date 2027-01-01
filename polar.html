@@ -1624,7 +1624,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.18";
+var APP_VERSION = "6.19";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2655,6 +2655,14 @@ function echoReco(c) {
   if (lv === "low") return { id: "z2", why: "récupération incomplète aujourd’hui : endurance facile plutôt que des intervalles" };
   if (dl) return { id: "rehit", why: "semaine allégée : deux sprints courts suffisent" };
   var st = echoStep(c.hist); return { id: ECHO_BLOCK[st], why: "séance " + (st + 1) + " sur 4 du bloc" };
+}
+
+/* Dépense d'une séance (kcal totales, repos compris) d'après la puissance, la durée et le poids : équation ACSM du vélo,
+   VO2 = 10,8 × W + 3,5 × poids (jambes à vide) + 3,5 × poids (repos), en ml/min ; 4,9 kcal par litre d'O2. Précision : environ ± 15 %.
+   La console divise seulement le travail par 1 200 J, soit un rendement de 29 % que personne n'atteint (20 % environ), et ignore le poids. */
+function echoKcal(joules, durS, pedS, kg) {
+  if (!(joules > 0) || !(durS > 0) || !(kg >= 35 && kg <= 250)) return null;
+  return Math.round((10.8 * joules / 60 + 3.5 * kg * Math.min(pedS, durS) / 60 + 3.5 * kg * durS / 60) * 0.0049);
 }
 
 /* ===== Cartes : fond Plan IGN (Géoplateforme, libre et sans clé) + tracé coloré + profil d'altitude =====

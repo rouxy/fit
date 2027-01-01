@@ -1367,7 +1367,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.18";
+var APP_VERSION = "6.19";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2400,6 +2400,14 @@ function echoReco(c) {
   var st = echoStep(c.hist); return { id: ECHO_BLOCK[st], why: "séance " + (st + 1) + " sur 4 du bloc" };
 }
 
+/* Dépense d'une séance (kcal totales, repos compris) d'après la puissance, la durée et le poids : équation ACSM du vélo,
+   VO2 = 10,8 × W + 3,5 × poids (jambes à vide) + 3,5 × poids (repos), en ml/min ; 4,9 kcal par litre d'O2. Précision : environ ± 15 %.
+   La console divise seulement le travail par 1 200 J, soit un rendement de 29 % que personne n'atteint (20 % environ), et ignore le poids. */
+function echoKcal(joules, durS, pedS, kg) {
+  if (!(joules > 0) || !(durS > 0) || !(kg >= 35 && kg <= 250)) return null;
+  return Math.round((10.8 * joules / 60 + 3.5 * kg * Math.min(pedS, durS) / 60 + 3.5 * kg * durS / 60) * 0.0049);
+}
+
 /* ===== Cartes : fond Plan IGN (Géoplateforme, libre et sans clé) + tracé coloré + profil d'altitude =====
    Points attendus : {lat, lon, alt|ele, hr, t} (t en secondes). Dépend de Leaflet (src/shared/vendor/leaflet.js). */
 // Le Suivi définit sa propre variable globale « L » : on garde donc Leaflet sous un autre nom, avant que ce script ne l'écrase.
@@ -2959,7 +2967,7 @@ if(otherTotal>0){var existingOther=G.filter(function(x){return x.d===day.d&&["ve
 return out}
 function grender(){
 var summary=document.getElementById("activitySummary"),table=document.getElementById("activityTable"),count=document.getElementById("activityCount"),weekEl=document.getElementById("activityWeeks"),filter=document.getElementById("activityFilter"),period=document.getElementById("activityPeriod");
-var detailed=G.map(function(x){return Object.assign({},x,{category:classifyActivity(x),count:1,summary:false})}),aggregated=dailyActivityRows(),categorized=detailed.concat(App.veloRows?App.veloRows():[],aggregated).sort(function(a,b){var x=a.d+(a.h||""),y=b.d+(b.h||"");return x<y?1:(x>y?-1:0)});
+var detailed=G.map(function(x){var o=Object.assign({},x,{category:classifyActivity(x),count:1,summary:false}),v=App.veloTwin?App.veloTwin(x.id):null;if(v){o.category="assault_bike";o.n="Echo Bike";o.calw=x.cal;o.cal=App.veloKcal(v)}return o}),aggregated=dailyActivityRows(),categorized=detailed.concat(App.veloRows?App.veloRows():[],aggregated).sort(function(a,b){var x=a.d+(a.h||""),y=b.d+(b.h||"");return x<y?1:(x>y?-1:0)});
 drawActivityTrend(categorized);
 if(!categorized.length){summary.innerHTML='<p class="empty">Aucune activité pour l’instant. <label class="mini-button" for="gf" style="display:inline-flex;align-items:center">Importer garmin_suivi.json</label></p>';table.innerHTML="";weekEl.innerHTML="";count.textContent="0 activité";return}
 var periodValue=period&&period.value?period.value:"365",latest=categorized.reduce(function(v,x){return x.d>v?x.d:v},""),cutoff=null;if(periodValue!=="all"&&latest){var cutoffDate=new Date(latest+"T12:00:00");cutoffDate.setDate(cutoffDate.getDate()-Number(periodValue)+1);cutoff=cutoffDate.getFullYear()+"-"+String(cutoffDate.getMonth()+1).padStart(2,"0")+"-"+String(cutoffDate.getDate()).padStart(2,"0")}var periodRows=categorized.filter(function(x){return !cutoff||x.d>=cutoff}),counts={};periodRows.forEach(function(x){counts[x.category]=(counts[x.category]||0)+(x.count||1)});
@@ -2971,7 +2979,7 @@ var walkMiss=aggregated.filter(function(x){return x.category==="marche"&&(x.dp==
 summary.innerHTML='<div class="activity-cards">'+cards+'</div>'+cardioLine+walkNote+(periodRows.some(function(x){return x.dpw!=null})?'<p class="note">D+ corrigé avec l’altitude du terrain (IGN) quand l’altimètre de la montre a dérivé. La valeur de la montre reste indiquée dessous.</p>':"")+'<p class="note">'+totalSessions+' séances estimées dans la période · '+periodRows.length+' lignes de suivi · '+G.length+' séances détaillées. Les totaux du résumé quotidien complètent les détails sans les compter deux fois.</p>';
 var key=filter.value||"all",visible=periodRows.filter(function(x){if(key==="all")return true;if(key==="cardio")return cardioCategory(x.category);if(key==="autre")return x.category==="autre";return x.category===key});
 count.textContent=visible.reduce(function(a,x){return a+(x.count||1)},0)+" séances / "+visible.length+" lignes affichées";
-table.innerHTML=visible.length?'<table class="activity-table"><thead><tr><th>Date</th><th>Discipline</th><th>Activité</th><th>Distance</th><th>Durée</th><th>FC moy. / max</th><th>D+</th><th>Calories</th></tr></thead><tbody>'+visible.slice(0,80).map(function(x){var title=esc(echoName(x.n||x.t||"—"))+(x.summary?' · '+x.count+' séance(s) agrégée(s)':'');return'<tr><td>'+ds(x.d)+' '+esc(x.h||"")+'</td><td>'+ACTIVITY_LABELS[x.category]+'</td><td>'+title+'</td><td>'+(x.km==null?"—":f1(x.km)+" km")+'</td><td>'+(x.min==null?"—":fm(x.min)+" min")+'</td><td>'+fm(x.hr)+' / '+fm(x.hm)+'</td><td>'+(x.dp==null?"—":fm(x.dp)+" m"+(x.dpw==null?"":'<br><span class="note"'+dpTitle(x)+">montre "+fm(x.dpw)+" m</span>"))+'</td><td>'+(x.cal==null?"—":fm(x.cal))+'</td></tr>'}).join("")+'</tbody></table>'+(visible.length>80?'<p class="note">Affichage limité aux 80 lignes les plus récentes. Les données locales restent complètes.</p>':""):'<p class="empty">Aucune activité dans cette catégorie pour cette période.</p>';
+table.innerHTML=visible.length?'<table class="activity-table"><thead><tr><th>Date</th><th>Discipline</th><th>Activité</th><th>Distance</th><th>Durée</th><th>FC moy. / max</th><th>D+</th><th>Calories</th></tr></thead><tbody>'+visible.slice(0,80).map(function(x){var title=esc(echoName(x.n||x.t||"—"))+(x.summary?' · '+x.count+' séance(s) agrégée(s)':'');return'<tr><td>'+ds(x.d)+' '+esc(x.h||"")+'</td><td>'+ACTIVITY_LABELS[x.category]+'</td><td>'+title+'</td><td>'+(x.km==null?"—":f1(x.km)+" km")+'</td><td>'+(x.min==null?"—":fm(x.min)+" min")+'</td><td>'+fm(x.hr)+' / '+fm(x.hm)+'</td><td>'+(x.dp==null?"—":fm(x.dp)+" m"+(x.dpw==null?"":'<br><span class="note"'+dpTitle(x)+">montre "+fm(x.dpw)+" m</span>"))+'</td><td>'+(x.cal==null?"—":fm(x.cal)+(x.calw==null?"":'<br><span class="note">montre '+fm(x.calw)+"</span>"))+'</td></tr>'}).join("")+'</tbody></table>'+(visible.length>80?'<p class="note">Affichage limité aux 80 lignes les plus récentes. Les données locales restent complètes.</p>':""):'<p class="empty">Aucune activité dans cette catégorie pour cette période.</p>';
 var weeks={};periodRows.forEach(function(x){var w=activityWeek(x.d),c=x.category;if(!weeks[w])weeks[w]={};if(!weeks[w][c])weeks[w][c]={count:0,min:0,km:0};weeks[w][c].count+=(x.count||1);if(x.min!=null)weeks[w][c].min+=x.min;if(x.km!=null)weeks[w][c].km+=x.km});
 var weekKeys=Object.keys(weeks).sort().reverse().slice(0,12);
 weekEl.innerHTML=weekKeys.length?'<h3>Volume d’activité par semaine</h3><div id="actWeeksViz"></div><details class="fold"><summary>Détail chiffré (séances · minutes)</summary><table class="activity-table"><thead><tr><th>Semaine</th><th>Marche</th><th>Musculation</th><th>Echo Bike</th><th>Corde à sauter</th><th>Rameur</th><th>Raquette</th><th>Autre cardio</th></tr></thead><tbody>'+weekKeys.map(function(w){function stat(keys){var n=0,m=0;keys.forEach(function(k){var a=weeks[w][k];if(a){n+=a.count;m+=a.min}});return n?n+" · "+Math.round(m)+" min":"—"}return'<tr><td>'+ds(w)+'</td><td>'+stat(["marche"])+'</td><td>'+stat(["musculation"])+'</td><td>'+stat(["assault_bike"])+'</td><td>'+stat(["corde_sauter"])+'</td><td>'+stat(["rameur"])+'</td><td>'+stat(["raquette"])+'</td><td>'+stat(["velo","course","cardio"])+'</td></tr>'}).join("")+'</tbody></table></details><p class="note">Les lignes « résumé quotidien » proviennent des compteurs journaliers Garmin. Les séances détaillées importées priment et ne sont pas recomptées.</p>':'<p class="empty">Aucun volume hebdomadaire disponible.</p>';
@@ -4398,7 +4406,7 @@ refreshAll();
   function dedupeList(a){var by={},out=[],ch=false;a.forEach(function(v){if(!v||!v.startMs){out.push(v);return}var o=by[v.startMs];if(!o){by[v.startMs]=v;out.push(v);return}ch=true;if(vscore(v)>vscore(o)){out[out.indexOf(o)]=v;by[v.startMs]=v}});return{list:out,changed:ch}}
   function persistDedupe(){var r=dedupeList(readArr(KEY));r.list.forEach(function(v){if(upgrade(v))r.changed=true});if(r.changed){CACHE=null;sset(KEY,JSON.stringify(r.list))}}
   function load(){var del=echoDeleted();return dedupeList(readArr(KEY)).list.filter(function(v){return v&&v.id&&!del[String(v.startMs)]&&/^\d{4}-\d\d-\d\d$/.test(String(v.date))}).sort(function(a,b){return a.startMs-b.startMs})}
-  var CACHE=null;function save(a){CACHE=null;return sset(KEY,JSON.stringify(a))}
+  var CACHE=null;function save(a){CACHE=PAIR=null;return sset(KEY,JSON.stringify(a))}
   function ref(){return echoRefGet()}
   function mean(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
   /* La console remet distance et énergie à zéro après une coupure : on additionne les segments */
@@ -4439,11 +4447,24 @@ refreshAll();
     if(!save(all))return name+" : stockage du navigateur indisponible";
     return name+" : séance Echo Bike du "+ds(rec.date)+" ("+Math.round(rec.dur/60)+" min)"};
   /* Même sortie que la montre : une séance déjà enregistrée par Garmin le même jour, à moins de 45 min, n'est pas comptée deux fois */
-  function dupOf(v){var m=new Date(v.startMs).getHours()*60+new Date(v.startMs).getMinutes();
-    return G.some(function(g){if(g.d!==v.date||!cardioCategory(classifyActivity(g)))return false;var q=/^(\d\d):(\d\d)/.exec(g.h||"");return q?Math.abs(+q[1]*60+ +q[2]-m)<45:false})}
+  var PAIR=null;
+  /* Chaque séance Live va avec une seule activité Garmin : même jour, type vélo ou cardio, qui se recouvrent (à 10 min près), la plus proche d'abord */
+  function pairs(){if(PAIR&&PAIR.src===G&&PAIR.n===G.length)return PAIR;var c=[],p={v:{},g:{},src:G,n:G.length};
+    load().forEach(function(v){var d=new Date(v.startMs),m=d.getHours()*60+d.getMinutes(),e=m+v.dur/60;
+      G.forEach(function(g){if(g.d!==v.date||["assault_bike","velo","cardio"].indexOf(classifyActivity(g))<0)return;var q=/^(\d\d):(\d\d)/.exec(g.h||"");if(!q)return;var a=+q[1]*60+ +q[2],z=a+(g.min||0);if(a<=e+10&&m<=z+10&&Math.abs(a-m)<45)c.push([Math.abs(a-m),v.id,g.id])})});
+    c.sort(function(x,y){return x[0]-y[0]}).forEach(function(x){if(!p.v[x[1]]&&!p.g[x[2]]){p.v[x[1]]=x[2];p.g[x[2]]=x[1]}});return PAIR=p}
+  onRefresh(function(){PAIR=null},true);
+  function dupOf(v){return!!pairs().v[v.id]}
+  /* Séance Live qui correspond à une activité Garmin, et inversement : une seule ligne à l'écran */
+  App.veloTwin=function(gid){var id=pairs().g[gid];return id?load().filter(function(v){return v.id===id})[0]||null:null};
+  App.veloGarmin=function(v){var id=pairs().v[v.id];return id?G.filter(function(g){return g.id===id})[0]||null:null};
+  function kgAt(d){var w=null;series(W,"w").forEach(function(p){if(p[0]<=d||w===null)w=p[1]});return w||PROFILE.startWeight||null}
+  /* Calories estimées avec la puissance et le poids du moment ; à défaut, celles de la console */
+  App.veloKcal=function(v){var s=v.series||[],j=0,ped=0;s.forEach(function(w){j+=w*5;if(w>10)ped+=5});return echoKcal(j,v.dur,ped,kgAt(v.date))||v.kcal||0};
+  App.veloKcalText=function(v){var g=App.veloGarmin(v),k=App.veloKcal(v);return"≈ "+k+" kcal (console "+v.kcal+(g&&g.cal?", montre "+Math.round(g.cal):"")+")"};
   /* Lignes d'activité pour le tableau, les totaux et le graphique « Temps cardio par semaine » (même catégorie que les anciennes séances d'assault bike) */
   App.veloRows=function(){return load().filter(function(v){return !dupOf(v)}).map(function(v){var d=new Date(v.startMs);
-    return{d:v.date,h:("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2),n:"Echo Bike (Polar)",t:"indoor_cycling",category:"assault_bike",count:1,summary:false,min:v.dur/60,km:v.dist/1000,hr:v.hr,hm:v.hrMax,cal:v.kcal,dp:null}})};
+    return{d:v.date,h:("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2),n:"Echo Bike (Polar)",t:"indoor_cycling",category:"assault_bike",count:1,summary:false,min:v.dur/60,km:v.dist/1000,hr:v.hr,hm:v.hrMax,cal:App.veloKcal(v),dp:null}})};
   /* FC douteuse : trop basse pour la puissance (capteur glissé ou contact perdu) */
   function suspect(v){var r=ref(),b=hrBounds();if(!v.hrMax)return false;var w=v.phases.filter(function(p){return p.k==="work"}),pw=w.length>=3?mean(w.map(function(p){return p.w})):v.np;
     return v.hrMax<0.78*b.max&&pw>=(w.length>=3?1.2:1)*r}
@@ -4485,7 +4506,7 @@ refreshAll();
     else{title="Plan de la semaine fait";items.push("Rien de plus à ajouter côté vélo");items.push("Prochaine séance d’intervalles : "+esc(ECHO_PROGS[ECHO_BLOCK[echoStep(H)]][0]))}
     items.push("Référence : "+r+" W"+(echoRefKnown()?"":" (par défaut : fais un test, par paliers ou de 20 min)"));
     return{title:title,tag:tag,items:items}};
-  App.veloKcalDay=function(d){return load().filter(function(v){return v.date===d&&!dupOf(v)}).reduce(function(a,v){return a+(v.kcal||0)},0)};
+  App.veloKcalDay=function(d){return load().filter(function(v){return v.date===d&&!dupOf(v)}).reduce(function(a,v){return a+App.veloKcal(v)},0)};
   App.veloAll=function(){return load().filter(function(v){return !dupOf(v)})};
   App.veloHas=function(d){if(!CACHE){CACHE={};load().forEach(function(v){CACHE[v.date]=1})}return!!CACHE[d]};
   function extras(L){
@@ -4526,7 +4547,7 @@ refreshAll();
     h+=extras(L)+'<h4>Dernières séances</h4>';
     L.slice().reverse().slice(0,6).forEach(function(v){
       var sus=suspect(v),ld=Math.round(loadOf(v)),w=v.phases.filter(function(p){return p.k==="work"});
-      h+='<div class="rir-day"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>'+ds(v.date)+" · "+(v.startMs?new Date(v.startMs).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"")+" · "+ECHO_TYPES[typeOf(v)]+'</b> <button type="button" class="btn-sm" data-vdel="'+esc(v.id)+'" title="Supprimer cette séance" aria-label="Supprimer cette séance">✕</button></div><div class="note">'+clk(v.dur)+" · "+(v.dist/1000).toFixed(2).replace(".",",")+" km · "+v.kcal+' kcal (console)</div>'+
+      h+='<div class="rir-day"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>'+ds(v.date)+" · "+(v.startMs?new Date(v.startMs).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"")+" · "+ECHO_TYPES[typeOf(v)]+'</b> <button type="button" class="btn-sm" data-vdel="'+esc(v.id)+'" title="Supprimer cette séance" aria-label="Supprimer cette séance">✕</button></div><div class="note">'+clk(v.dur)+" · "+(v.dist/1000).toFixed(2).replace(".",",")+" km · "+App.veloKcalText(v)+'</div>'+
       '<div class="figs" style="display:flex;gap:6px 18px;flex-wrap:wrap;margin:6px 0"><div><b>'+(v.avgW==null?"--":v.avgW)+'</b> W moy. en pédalant</div><div><b>'+v.np+'</b> W normalisés</div><div><b>'+v.b10+'</b> W max 10 s</div><div><b>'+v.maxW+'</b> W max</div>'+(effOf(v)?'<div><b>'+effOf(v).toString().replace('.',',')+'</b> W/bpm</div>':'')+'<div><b>'+(v.rpm==null?"--":v.rpm)+'</b> tr/min</div><div><b>'+(v.hr==null?"--":v.hr)+'</b> bpm moy. ('+(v.hrMax==null?"--":v.hrMax)+' max)</div><div><b>'+ld+'</b> charge'+(v.hr&&!sus?"":" estimée")+'</div></div>'+chart(v);
       if(sus)h+='<p class="note">⚠ FC trop basse pour cette puissance (capteur glissé ?) : la charge est estimée avec la puissance.</p>';
       if(w.length>1){var mw=Math.round(mean(w.map(function(p){return p.w})));h+='<p class="note">'+w.length+" efforts · <b>"+mw+" W</b> en moyenne (≈ "+echoRpm(mw)+" tr/min) · baisse moyenne "+String(decOf(v)).replace(".",",")+" %"+(v.lag?" · puissance recalée de "+v.lag+" s":"")+".</p>"}
@@ -5326,7 +5347,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.18" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.19" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
@@ -5390,7 +5411,7 @@ refreshAll();
   function build(){
     var D={};function day(d){return D[d]||(D[d]={d:d,acts:[],lifts:[],pulls:[],health:null,w:null,polar:[],velo:[]})}
     var detail=G.map(function(x){return Object.assign({},x,{category:classifyActivity(x),count:1})}),agg=[];try{agg=dailyActivityRows()}catch (e) { quiet(e); }
-    detail.concat(agg).forEach(function(x){if(x.d)day(x.d).acts.push(x)});
+    detail.concat(agg).forEach(function(x){if(x.d&&!(App.veloTwin&&x.id&&App.veloTwin(x.id)))day(x.d).acts.push(x)});
     try{garminLifts().forEach(function(x){if(x.d)day(x.d).lifts.push(x)})}catch (e) { quiet(e); }
     try{garminPullupsRaw().forEach(function(p){if(p[1])day(p[1]).pulls.push(p)})}catch (e) { quiet(e); }
     S.forEach(function(r){if(r.d)day(r.d).health=r});
@@ -5462,7 +5483,7 @@ refreshAll();
     h+='<div class="panel cal-detail"><h3 style="margin-top:0">'+esc(dayLabel(d))+"</h3>";
     if(m.length)h+='<p class="note">'+esc(m.join(" · "))+(g.health&&g.health.bb_max!=null?" · Body Battery "+nf(g.health.bb_min)+"–"+nf(g.health.bb_max):"")+"</p>";
     var acts=sortActs(g.acts);
-    var vl=g.velo.map(function(v){var hh=new Date(v.startMs),p=[("0"+hh.getHours()).slice(-2)+":"+("0"+hh.getMinutes()).slice(-2),Math.round(v.dur/60)+" min",nf(v.dist/1000,2)+" km",(v.avgW==null?"--":v.avgW)+" W moy. en pédalant",v.np+" W normalisés","max 10 s "+v.b10+" W"];if(v.hr)p.push("FC moy. "+v.hr+" / max "+v.hrMax);p.push(v.kcal+" kcal");return"<li><b>Echo Bike</b> <span class=\"note\">"+esc(p.join(" · "))+"</span></li>"}).join("");
+    var vl=g.velo.map(function(v){var hh=new Date(v.startMs),p=[("0"+hh.getHours()).slice(-2)+":"+("0"+hh.getMinutes()).slice(-2),Math.round(v.dur/60)+" min",nf(v.dist/1000,2)+" km",(v.avgW==null?"--":v.avgW)+" W moy. en pédalant",v.np+" W normalisés","max 10 s "+v.b10+" W"];if(v.hr)p.push("FC moy. "+v.hr+" / max "+v.hrMax);p.push(App.veloKcalText(v));return"<li><b>Echo Bike</b> <span class=\"note\">"+esc(p.join(" · "))+"</span></li>"}).join("");
     if(acts.length||vl)h+="<h4>Activités</h4><ul>"+vl+acts.map(function(x){var p=[];if(x.h)p.push(x.h);if(x.min)p.push(nf(x.min)+" min");if(x.km)p.push(nf(x.km,2)+" km");if(x.dp)p.push("D+ "+nf(x.dp)+" m"+(x.dpw==null?"":" (montre "+nf(x.dpw)+")"));if(x.hr)p.push("FC moy. "+nf(x.hr)+(x.hm?" / max "+nf(x.hm):""));if(x.cal)p.push(nf(x.cal)+" kcal");return"<li><b>"+esc(x.category==="marche"&&x.n?x.n:chipLabel(x))+"</b> <span class=\"note\">"+esc(p.join(" · "))+"</span></li>"}).join("")+"</ul>";
     var L=g.lifts.filter(function(x){return!/^(Stabilité|Banded|Abs)/i.test(x.n)||true});
     if(L.length||g.pulls.length){h+="<h4>Musculation (Garmin)</h4><ul>"+g.pulls.map(function(p){return"<li><b>Tractions "+(p[0]==="s"?"supination":"pronation")+'</b> <span class="note">'+(p[6]||"?")+"×"+nf(p[2])+(p[3]?" à +"+nf(p[3],1)+" kg":"")+"</span></li>"}).join("")+L.map(function(x){return"<li><b>"+esc(x.n)+'</b> <span class="note">'+(x.kg?nf(x.kg,1)+" kg · ":"")+esc(String(x.sr||""))+(x.rir!==""&&x.rir!=null?" · RIR "+esc(String(x.rir)):"")+"</span></li>"}).join("")+"</ul>"}
