@@ -1255,6 +1255,9 @@ body.salle-on { overflow: hidden }
 .salle-set p{margin:0;font-size:16px;opacity:.85}
 .salle.saisie .salle-hr b{font-size:clamp(56px,18vw,110px)}.salle.saisie .salle-clock{font-size:clamp(44px,13vw,90px)}.salle.saisie .salle-lbl{margin-top:6px}.salle.saisie .salle-zone{font-size:18px;padding:3px 14px}
 
+.salle-name{font-size:clamp(24px,7vw,34px);font-weight:800;line-height:1.2}.salle-tip{max-width:520px;font-size:17px;line-height:1.4;opacity:.9}.salle.saisie .salle-clock.salle-ab{font-size:clamp(90px,30vw,180px)}.salle{overflow-y:auto}.salle-act button{max-width:60vw}@media(max-width:420px){.salle-act{gap:10px}.salle-act button{padding:0 16px;font-size:20px}}
+.g-help{text-align:left;max-width:560px;margin:8px auto 0}.g-help p{margin:4px 0}
+
 </style>
 </head>
 <body>
@@ -1549,7 +1552,7 @@ body.salle-on { overflow: hidden }
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.09";
+var APP_VERSION = "6.10";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1619,7 +1622,7 @@ var Journal = (function () {
   /* Écran « État » : version, espace utilisé, dernières synchronisations, journal ; bouton de copie du diagnostic */
   function render(host, extra) {
     if (!host) return; var prev = host.querySelector("details.etat-j"), wasOpen = !!(prev && prev.open), s = sizes(), L = load().slice(-25).reverse(), ex = extra ? extra() : [];
-    host.innerHTML = '<p class="note">Version <b>' + esc(typeof APP_VERSION !== "undefined" ? APP_VERSION : "?") + '</b> · stockage local utilisé : <b>' + kb(s.total) + '</b><span id="etatQuota"></span></p>' +
+    host.innerHTML = '<p class="note">Version <b>' + esc(typeof APP_VERSION !== "undefined" ? APP_VERSION : "?") + '</b> · stockage local utilisé : <b>' + kb(s.total) + '</b> sur 10 Mo (' + Math.round(s.total / 104857.6) + ' %)</p>' +
       (ex.length ? '<ul class="note">' + ex.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") +
       '<details><summary>Plus gros éléments stockés</summary><table class="mini"><tbody>' + s.rows.slice(0, 8).map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + kb(r[1]) + "</td></tr>"; }).join("") + "</tbody></table></details>" +
       '<details class="etat-j"' + (wasOpen ? " open" : "") + '><summary>Journal (' + L.length + ' derniers événements)</summary><div class="etat-log" role="log" tabindex="0" aria-label="Journal des événements">' + (L.length ? L.map(function (x) { return '<div class="etat-' + esc(x.k) + '">' + esc(new Date(x.t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" })) + " · <b>" + esc(x.k) + "</b> · " + esc(x.m) + "</div>"; }).join("") : '<div class="note">Aucun événement.</div>') + '</div></details>' +
@@ -1627,7 +1630,6 @@ var Journal = (function () {
     host.querySelector("#etatCopy").onclick = function () { var t = report(ex), m = host.querySelector("#etatMsg"); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { m.textContent = "Diagnostic copié (sans jeton ni mot de passe)."; }, function () { m.textContent = "Copie impossible ici : sélectionne le texte du journal."; }); };
     host.querySelector("#etatSave").onclick = function () { var m = host.querySelector("#etatMsg"); try { download(new Blob([report(ex)], { type: "text/plain" }), "diagnostic-" + new Date().toISOString().slice(0, 10) + ".txt"); } catch (e) { m.textContent = "Enregistrement impossible : " + e.message + ". Utilise « Copier »."; } };
     host.querySelector("#etatClear").onclick = function () { clear(); render(host, extra); };
-    try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { var q = host.querySelector("#etatQuota"); if (q && e.quota) q.textContent = " sur environ " + kb(e.quota) + " disponibles"; }); } catch (e) { /* non pris en charge */ }
   }
   return { add: add, load: load, clear: clear, report: report, render: render, sizes: sizes };
 })();
@@ -2162,10 +2164,10 @@ function plotWidth(def) { var w = window.innerWidth || def; return w <= 760 ? Ma
    re / pull / perSide / noLoad : aide au rapprochement avec les séries Garmin dans le suivi */
 var PROGRAMME = (function () {
   var ABS = {
-    A: [{ n: "Dead bug", s: 3, r: 10, side: 1 }, { n: "Pallof press", s: 3, r: 15, side: 1 }, { n: "Planche", s: 3, hold: 60 }],
-    B: [{ n: "Dead bug", s: 3, r: 10, side: 1 }, { n: "Glute bridge sur coussin", s: 3, r: 15 }, { n: "Gainage latéral", s: 3, hold: 45, side: 1 }],
-    C: [{ n: "Crunch lesté 12 kg", s: 3, r: 15 }, { n: "Reverse crunch", s: 3, r: 15 }, { n: "Pallof press", s: 3, r: 15, side: 1 }],
-    D: [{ n: "Suitcase march 16 kg", s: 3, hold: 40, side: 1 }, { n: "Planche", s: 3, hold: 60 }, { n: "Dead bug", s: 3, r: 10, side: 1 }]
+    A: [{ n: "Dead bug", h: "deadbug", s: 3, r: 10, side: 1 }, { n: "Pallof press", h: "pallof", s: 3, r: 15, side: 1 }, { n: "Planche", h: "planche", s: 3, hold: 60 }],
+    B: [{ n: "Dead bug", h: "deadbug", s: 3, r: 10, side: 1 }, { n: "Glute bridge sur coussin", h: "bridge", s: 3, r: 15 }, { n: "Gainage latéral", h: "lateral", s: 3, hold: 45, side: 1 }],
+    C: [{ n: "Crunch lesté 12 kg", h: "crunch", s: 3, r: 15 }, { n: "Reverse crunch", h: "reverse", s: 3, r: 15 }, { n: "Pallof press", h: "pallof", s: 3, r: 15, side: 1 }],
+    D: [{ n: "Suitcase march 16 kg", h: "suitcase", s: 3, hold: 40, side: 1 }, { n: "Planche", h: "planche", s: 3, hold: 60 }, { n: "Dead bug", h: "deadbug", s: 3, r: 10, side: 1 }]
   };
   var SESSIONS = {
     pushA: { name: "Push A", tag: "force", abs: "A", ex: [
@@ -2192,6 +2194,31 @@ var PROGRAMME = (function () {
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 10, hi: 12, load: 56, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
       { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 13, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] }
+  };
+  /* Consignes courtes affichées pendant la séance (h des abdos, id des exercices) : position, mouvement, erreur à éviter */
+  function H(pos, cue, no) { return { pos: pos, cue: cue, no: no }; }
+  var HELP = {
+    deadbug: H("sur le dos, genoux au-dessus des hanches, bras à la verticale.", "souffle, colle le bas du dos au sol, allonge une jambe et le bras opposé, puis reviens lentement.", "le bas du dos qui se décolle. Si une épaule gêne, garde les bras à la verticale."),
+    pallof: H("élastique fixé sur le côté à hauteur de poitrine, pieds largeur de hanches.", "tends les bras devant toi, garde une seconde, reviens ; le buste ne tourne pas.", "laisser l’élastique te faire pivoter ou hausser les épaules."),
+    planche: H("avant-bras au sol, coudes sous les épaules, pieds joints ou peu écartés.", "serre fessiers et abdos, corps aligné de la tête aux talons, respire normalement.", "bassin qui tombe ou qui monte. Arrête si le bas du dos tire."),
+    bridge: H("sur le dos, pieds sur le coussin, genoux pliés.", "pousse dans les talons, monte le bassin, serre les fessiers une seconde, redescends lentement.", "cambrer en haut ou pousser sur la pointe des pieds."),
+    lateral: H("sur le côté, coude sous l’épaule, pieds superposés ou décalés.", "monte le bassin, corps en ligne droite, pousse le sol avec l’avant-bras.", "s’affaisser dans l’épaule. Si elle gêne : genoux au sol, ou passe ce côté."),
+    crunch: H("sur le dos, genoux pliés, charge tenue contre la poitrine.", "enroule le haut du dos en soufflant, pause en haut, redescends en 2 s.", "tirer sur la nuque ou prendre de l’élan."),
+    reverse: H("sur le dos, genoux pliés à 90°, mains au sol le long du corps.", "enroule le bassin pour décoller les fesses, redescends lentement.", "balancer les jambes ou creuser le bas du dos."),
+    suitcase: H("debout, kettlebell dans une seule main, épaules à la même hauteur.", "marche sur place ou avance à pas lents, buste droit, abdos serrés.", "se pencher du côté de la charge ou du côté opposé."),
+    bench_barre: H("omoplates serrées, pieds au sol, poignets droits.", "descends la barre sous contrôle au milieu de la poitrine, coudes à environ 45°, pousse.", "rebondir sur la poitrine ou écarter les coudes à 90°."),
+    squat_kb: H("kettlebell contre la poitrine, pieds un peu plus larges que les hanches.", "descends entre tes jambes, genoux dans l’axe des pieds, remonte par les talons.", "talons qui se décollent ou dos qui s’arrondit."),
+    pompes_lest: H("mains un peu plus larges que les épaules, lest haut sur le dos.", "corps gainé, descends la poitrine près du sol, pousse jusqu’en haut.", "bassin qui s’affaisse ou coudes écartés à 90°."),
+    lat_elast: H("buste droit, coudes légèrement pliés.", "monte sur les côtés jusqu’à la hauteur des épaules, redescends lentement.", "monter au-dessus des épaules ou hausser les trapèzes."),
+    tri_elast: H("élastique fixé devant toi, coudes collés au corps.", "tends les bras vers le bas, serre les triceps, reviens lentement.", "coudes qui avancent ou buste qui balance."),
+    tractions_sup: H("paumes vers toi, mains à largeur d’épaules.", "abaisse les épaules, tire la poitrine vers la barre, redescends sous contrôle.", "prendre de l’élan ou relâcher les épaules d’un coup en bas."),
+    tractions_pro: H("paumes vers l’avant, mains un peu plus larges que les épaules.", "abaisse les épaules, tire les coudes vers les côtes, redescends sous contrôle.", "prendre de l’élan ou relâcher les épaules d’un coup en bas."),
+    rowing_barre: H("buste penché, dos plat, genoux légèrement fléchis.", "tire la barre vers le nombril, serre les omoplates, redescends lentement.", "se redresser à chaque répétition."),
+    rdl: H("barre contre les cuisses, genoux légèrement pliés.", "recule les hanches, descends en 3 s le long des jambes, dos plat, puis serre les fessiers.", "arrondir le dos ou éloigner la barre."),
+    curl_ez: H("debout, coudes contre le corps, abdos serrés.", "monte sans bouger les coudes, redescends en 2 à 3 s.", "balancer le buste."),
+    curl_alt: H("debout, un haltère par main, coudes contre le corps.", "monte en tournant la paume vers le haut, redescends en 2 à 3 s.", "balancer le buste ou avancer le coude."),
+    swings: H("pieds un peu plus larges que les hanches, kettlebell devant toi.", "recule les hanches, puis projette-les vers l’avant ; les bras suivent jusqu’à la poitrine.", "s’accroupir, lever avec les bras ou monter au-dessus des épaules."),
+    bulgarian: H("pied arrière sur le banc, pied avant assez loin pour garder le talon au sol.", "descends en 3 s, buste légèrement penché, pousse dans le talon avant.", "genou qui rentre vers l’intérieur.")
   };
   var ORDER = ["pushA", "pullA", "pushB", "pullB"];
   function fmtKg(v) { return (+v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); }
@@ -2221,7 +2248,7 @@ var PROGRAMME = (function () {
     });
     return hit && hit.hi > hit.lo ? hit.hi : null;
   }
-  return { ABS: ABS, SESSIONS: SESSIONS, ORDER: ORDER, advice: advice, ceilFor: ceilFor };
+  return { HELP: HELP, ABS: ABS, SESSIONS: SESSIONS, ORDER: ORDER, advice: advice, ceilFor: ceilFor };
 })();
 
 /* ---- Règles de charge communes (Polar : séance guidée ; Suivi : cibles) ---- */
@@ -7564,6 +7591,12 @@ function sourcesHtml(S) {
 // ================= Mode salle : FC, chrono et charge en très gros, lisibles de loin (séance guidée) =================
 var salle = { el: null, timer: null };
 function salleClose() { if (salle.timer) clearInterval(salle.timer); salle.timer = null; if (salle.el) { salle.el.remove(); salle.el = null; } document.body.classList.remove("salle-on"); }
+// Consigne en une ou deux lignes : pendant un exercice tenu, seulement le mouvement
+function salleHelp(h, short) { return h ? '<div class="salle-tip">' + (short ? "" : "<b>Position :</b> " + esc(h.pos) + "<br>") + "<b>Mouvement :</b> " + esc(h.cue) + "</div>" : ""; }
+function salleInfo(e, G) {
+  if (!window.guided.infoOf) return ""; var i = window.guided.infoOf(e, G.key), a = []; if (i.rir) a.push("RIR visé " + i.rir); if (i.last) a.push("Dernière fois " + i.last);
+  return (a.length ? '<div class="salle-tip">' + esc(a.join(" · ")) + "</div>" : "") + (i.help ? '<div class="salle-tip">' + esc(i.help.cue.charAt(0).toUpperCase() + i.help.cue.slice(1)) + "</div>" : "");
+}
 function salleDraw() {
   var G = window.guided && window.guided.state().g, el = salle.el; if (!el) return; if (!G) return salleClose();
   var b = zoneBounds(profile), cur = typeof lastCur === "number" && Date.now() - (hrSeen || 0) < 8000 ? lastCur : null, z = cur === null ? 0 : zoneIndex(cur, b), Z = ZONES[z] || ZONES[0], it = G.items && G.items[G.i], e = it && it.def, h = "", ctl = "", saisie = false;
@@ -7575,13 +7608,15 @@ function salleDraw() {
     var left = Math.max(0, Math.ceil((G.restUntil - Date.now()) / 1000));
     h += '<div class="salle-lbl">Repos</div><div class="salle-clock">' + clock(left) + "</div>";
     var next = it ? (it.sets.length > 0 && it.sets.length < window.guided.totalSets(it) ? "Prochaine : série " + window.guided.serieTxt(it, it.sets.length + 1) + " · " : "Exercice suivant · ") + esc(e.name) : "";
-    h += '<div class="salle-next">' + next + (G.cur ? "<br><b>" + fr(G.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" : "") + "</div>";
+    h += '<div class="salle-next">' + next + (G.cur ? "<br><b>" + fr(G.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" : "") + "</div>" + (e ? salleInfo(e, G) : "");
     ctl = '<div class="salle-act"><button data-s="r30">+30 s</button><button data-s="skiprest" class="main">Repartir</button></div>';
   } else if (G.phase === "abs") {
-    h += '<div class="salle-lbl">Abdos</div>';
+    var v = window.guided.abView(); saisie = true;
+    h += '<div class="salle-lbl">' + esc(v.step + (v.label ? " · " + v.label : "")) + '</div><div class="salle-name">' + esc(v.name) + '</div><div class="salle-lbl">' + esc(v.state) + '</div><div class="salle-clock salle-ab">' + esc(v.clock) + "</div>" + (v.note ? '<div class="salle-tip">' + esc(v.note) + "</div>" : "") + salleHelp(v.help, v.m === "hold");
+    ctl = '<div class="salle-act">' + v.btns.map(function (b) { return '<button data-s="' + b[0] + '"' + (b[2] ? ' class="main"' : "") + ">" + esc(b[1]) + "</button>"; }).join("") + "</div>";
   } else if (e) {
     var j = it.sets.length + 1, st = window.guided.serieTxt(it, j).split(" · ");
-    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>";
+    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" + salleInfo(e, G);
     if (G.phase === "warm") ctl = '<div class="salle-act"><button data-s="warmdone" class="main">Échauffement fait</button></div>';
     else if (G.cur) {
       saisie = true; var pm = function (id, v, lab) { return '<div class="salle-pm"><button data-s="' + id + '-" aria-label="Moins de ' + id + '">−</button><span>' + v + "<small>" + lab + '</small></span><button data-s="' + id + '+" aria-label="Plus de ' + id + '">+</button></div>'; };
@@ -7684,9 +7719,9 @@ function bilanShare() {
 
   // ---- Stockage ----
   var SENSORS = ["avant-bras", "haut du bras", "poignet"];
-  var P = { next: "pushB", over: {}, noWarm: false, noAbs: false, absPending: "", sensor: "", deload: false, absOver: {}, quiet: false, light: false }, g = null, wl = null, tickT = null, gView = null, absSel = "";
+  var P = { next: "pushB", over: {}, noWarm: false, noAbs: false, absPending: "", sensor: "", deload: false, absOver: {}, quiet: false, light: false, absRest: 45 }, g = null, wl = null, tickT = null, gView = null, absSel = "";
   // sans plan enregistré : même prochaine séance que l'accueil et Suivi
-  (function () { var sm = jget("perflab-summary", null), nk = sm && sm.next && sm.next.key; P.next = DEF[nk] ? nk : "pushA"; var o = jget(KEY_PLAN, null); if (o && typeof o === "object") { P.next = DEF[o.next] ? o.next : P.next; P.over = o.over && typeof o.over === "object" ? o.over : {}; P.noWarm = !!o.noWarm; P.noAbs = !!o.noAbs; P.absPending = /^[A-D]$/.test(o.absPending) ? o.absPending : ""; P.sensor = SENSORS.indexOf(o.sensor) >= 0 ? o.sensor : ""; P.deload = !!o.deload; P.absOver = o.absOver && typeof o.absOver === "object" ? o.absOver : {}; P.quiet = !!o.quiet; P.light = !!o.light; P.adaptOff = typeof o.adaptOff === "string" ? o.adaptOff : ""; } })();
+  (function () { var sm = jget("perflab-summary", null), nk = sm && sm.next && sm.next.key; P.next = DEF[nk] ? nk : "pushA"; var o = jget(KEY_PLAN, null); if (o && typeof o === "object") { P.next = DEF[o.next] ? o.next : P.next; P.over = o.over && typeof o.over === "object" ? o.over : {}; P.noWarm = !!o.noWarm; P.noAbs = !!o.noAbs; P.absPending = /^[A-D]$/.test(o.absPending) ? o.absPending : ""; P.sensor = SENSORS.indexOf(o.sensor) >= 0 ? o.sensor : ""; P.deload = !!o.deload; P.absOver = o.absOver && typeof o.absOver === "object" ? o.absOver : {}; P.quiet = !!o.quiet; P.light = !!o.light; P.absRest = [20, 30, 45, 60, 75, 90].indexOf(+o.absRest) >= 0 ? +o.absRest : 45; P.adaptOff = typeof o.adaptOff === "string" ? o.adaptOff : ""; } })();
   // Abdos : objectifs du programme + progression automatique (durée +5 s, répétitions +2) mémorisée dans le plan
   function absDef(L) { var ov = P.absOver[L] || {}; return ABS[L].map(function (a) { var o = ov[a.n] || {}, x = Object.assign({}, a); if (a.hold && o.hold >= a.hold && o.hold <= 120) x.hold = Math.round(o.hold); if (!a.hold && o.r >= a.r && o.r <= 40) x.r = Math.round(o.r); return x; }); }
   function absAdvise(L, done) {
@@ -7762,7 +7797,7 @@ function bilanShare() {
     clearInterval(tickT); tickT = setInterval(tick, 250); render();
   }
   function resumeRun(c) {
-    g = c; g.polar = Object.assign({}, g.polar, { recorded: false, lost: true }); g.cur = g.cur || null; if (g.phase === "set" && !g.cur) newCur();
+    g = c; if (g.ab && g.ab.until) { g.ab.m = "ready"; g.ab.until = 0; } g.polar = Object.assign({}, g.polar, { recorded: false, lost: true }); g.cur = g.cur || null; if (g.phase === "set" && !g.cur) newCur();
     liftCfg.auto = true; setCurrent(); wake(); clearInterval(tickT); tickT = setInterval(tick, 250); render();
   }
 
@@ -7826,6 +7861,72 @@ function bilanShare() {
     if (key && !R.deload && !R.adapt) blocEx(key, R.date).forEach(function (d) { var o = (P.over[key] || {})[d.id] || {}, def = Object.assign({}, d, { lo: d.lo, hi: d.hi }, { step: d.step }), ss = R.sets.filter(function (x) { return x.ex === d.id; }); if (ss.length) { var a = advice(def, ss); if (a) adv[d.id] = a; } });
     R.advice = adv; R.edite = true; delete R.savedMs; l[i] = R; jset(KEY_DONE, l);
     gView = { R: R, adv: adv }; render();
+  }
+
+  // ---- Abdos guidés : exercice en cours, compte à rebours avant les exercices tenus, chrono, repos ----
+  // g.ab = { k : exercice, m : "ready" | "lead" | "hold" | "rest" | "end", until, total } ; les séries faites restent dans g.absDone
+  var AB_LEAD = 10, AB_RESTS = [20, 30, 45, 60, 75, 90];
+  function abTotal(a) { return a.s * (a.side ? 2 : 1); }
+  function abDone(a) { return g.absDone[a.n] || 0; }
+  function abNext(from) { var L = absDef(g.abs), i, k; for (i = 0; i < L.length; i++) { k = (from + i) % L.length; if (abDone(L[k]) < abTotal(L[k])) return k; } return -1; }
+  function abState() { if (!g.ab) { var k = abNext(0); g.ab = { k: Math.max(0, k), m: k < 0 ? "end" : "ready", until: 0, total: 0 }; } return g.ab; }
+  function abSet(m, sec) { var s = abState(); s.m = m; s.total = sec || 0; s.until = sec ? Date.now() + sec * 1000 : 0; s.b = -1; s.note = ""; }
+  function abLabel(a) { var d = Math.min(abDone(a), abTotal(a) - 1); return "série " + (a.side ? Math.floor(d / 2) + 1 : d + 1) + "/" + a.s + (a.side ? " · côté " + (d % 2 ? "droit" : "gauche") : ""); }
+  function abLead() { var a = absDef(g.abs)[abState().k]; abSet("lead", AB_LEAD); if (liftCfg.voice) sayQ(a.n + ", " + abLabel(a).replace("/" + a.s, "").replace(" · ", ", ")); else beepQ(SOUNDS.dans); }
+  function abAdd() { // une série de plus pour l'exercice en cours, puis la suite logique
+    var s = abState(), a = absDef(g.abs)[s.k], d = g.absDone[a.n] = abDone(a) + 1;
+    if (d < abTotal(a)) { if (a.side && d % 2) { if (a.hold) abLead(); else abSet("ready"); } else abSet("rest", P.absRest); }
+    else { var k = abNext(s.k); if (k < 0) { abSet("end"); beepQ(SOUNDS.fin); } else { s.k = k; abSet("rest", P.absRest); } }
+    buzz(40); persist(); render();
+  }
+  function abAfterRest() { var a = absDef(g.abs)[abState().k]; if (a.hold) abLead(); else { abSet("ready"); beepQ(SOUNDS.haut); buzz([200, 100, 200]); } persist(); render(); }
+  function abTick() {
+    var s = abState(); if (!s.until) return; var left = Math.ceil((s.until - Date.now()) / 1000), c = $g("gAbClock"); if (c) c.textContent = clock(Math.max(0, left));
+    if (left > 0) {
+      if (s.b === left) return; s.b = left;
+      if (left <= 3) beepQ(SOUNDS.tick); else if (left === 10 && s.m !== "lead" && s.total > 15) { beepQ(SOUNDS.dans); buzz(80); } // « encore 10 s »
+      return;
+    }
+    if (s.m === "lead") { if (Date.now() - s.until > 4000) { abSet("ready"); return render(); } /* page restée en veille : on ne démarre pas sans toi */ var a = absDef(g.abs)[s.k]; abSet("hold", a.hold); beepQ(SOUNDS.effort); buzz(300); persist(); return render(); }
+    if (s.m === "hold") { beepQ(SOUNDS.fin); buzz([300, 100, 300]); return abAdd(); }
+    if (s.m === "rest") return abAfterRest();
+  }
+  function abClick(a, p) { // vrai si le bouton concernait les abdos
+    var s = abState(), L = absDef(g.abs);
+    if (a === "abgo") abLead();
+    else if (a === "abadd") { abAdd(); return true; }
+    else if (a === "abnow") { abSet("hold", L[s.k].hold); beepQ(SOUNDS.effort); buzz(300); }
+    else if (a === "abstop") { var was = s.m, t = Math.max(0, Math.round(s.total - (s.until - Date.now()) / 1000)); abSet("ready"); if (was === "hold") s.note = "Arrêté à " + t + " s : série pas encore comptée."; }
+    else if (a === "ab30") { s.until += 30000; s.total += 30; s.b = -1; }
+    else if (a === "abskip") { abAfterRest(); return true; }
+    else if (p[0] === "abpick") { s.k = +p[1]; abSet("ready"); }
+    else if (p[0] === "abs") { if (+p[1] === s.k && s.m !== "end" && s.m !== "rest") { abAdd(); return true; } var n = L[+p[1]].n; g.absDone[n] = (g.absDone[n] || 0) + 1; if (abNext(0) < 0) abSet("end"); else if (abDone(L[s.k]) >= abTotal(L[s.k])) s.k = abNext(s.k); }
+    else if (p[0] === "absm") { var m = L[+p[1]].n; g.absDone[m] = Math.max(0, (g.absDone[m] || 0) - 1); s.k = +p[1]; abSet("ready"); }
+    else return false;
+    persist(); render(); return true;
+  }
+  /* Ce qu'il faut afficher maintenant : même contenu sur la page et en mode salle */
+  function abView() {
+    var L = absDef(g.abs), s = abState(), a = L[s.k], per = a.hold ? a.hold + " s" : a.r + " rép.", left = s.until ? clock(Math.max(0, Math.ceil((s.until - Date.now()) / 1000))) : "";
+    var v = { m: s.m, step: "Exercice " + (s.k + 1) + "/" + L.length, name: a.n, label: abLabel(a), help: PROGRAMME.HELP[a.h] || null, note: s.note || "", clock: left || per, state: "", btns: [] };
+    if (s.m === "end") { v.step = "Abdos " + g.abs; v.name = "Toutes les séries sont faites"; v.label = ""; v.help = null; v.clock = "✓"; v.btns = [["finish", "Terminer la séance", 1]]; }
+    else if (s.m === "rest") { v.state = "Repos"; v.name = "Ensuite : " + a.n + " · " + per; v.btns = [["ab30", "+30 s"], ["abskip", a.hold ? "Passer le repos" : "Repartir", 1]]; }
+    else if (s.m === "lead") { v.state = "En position, départ dans"; v.btns = [["abstop", "Annuler"], ["abnow", "Partir maintenant", 1]]; }
+    else if (s.m === "hold") { v.state = a.h === "suitcase" ? "En mouvement" : "Tiens la position"; v.btns = [["abstop", "Arrêter"]]; }
+    else if (a.hold) { v.state = "À tenir"; v.btns = [["abadd", s.note ? "Compter quand même" : "Déjà faite"], ["abgo", "▶ Lancer le chrono", 1]]; }
+    else { v.state = "À faire"; v.btns = [["abadd", "Série faite", 1]]; }
+    return v;
+  }
+  function helpHtml(h) { return h ? '<div class="g-help"><p><b>Position :</b> ' + esc(h.pos) + "</p><p><b>Mouvement :</b> " + esc(h.cue) + "</p><p><b>À éviter :</b> " + esc(h.no) + "</p></div>" : ""; }
+  function absHtml() {
+    var v = abView(), s = abState(), h = '<div class="card g-rest g-abnow"><div class="g-banner">' + esc(v.step + (v.label ? " · " + v.label : "")) + '</div><div class="g-title">' + esc(v.name) + '</div><div class="muted">' + esc(v.state) + '</div><div class="g-clock" id="gAbClock">' + esc(v.clock) + "</div>" + (v.note ? '<p class="muted" role="status">' + esc(v.note) + "</p>" : "") +
+      '<div class="actions" style="justify-content:center;margin:12px 0">' + v.btns.map(function (b) { return '<button class="' + (b[2] ? "btn-main g-big" : "btn-outline") + '" data-g="' + b[0] + '">' + esc(b[1]) + "</button>"; }).join("") + "</div>" + helpHtml(v.help) + "</div>";
+    h += '<div class="card"><div class="section-head"><h2>Abdos ' + g.abs + '</h2></div><div class="opts"><label>Repos entre les séries<select id="gAbsRest">' + AB_RESTS.map(function (r) { return '<option value="' + r + '"' + (r === P.absRest ? " selected" : "") + ">" + r + " s</option>"; }).join("") + "</select></label></div>";
+    absDef(g.abs).forEach(function (a, k) {
+      h += '<div class="g-abs"><div><b>' + (k === s.k && s.m !== "end" ? "▸ " : "") + esc(a.n) + "</b><div class=\"muted\">" + a.s + " × " + (a.hold ? a.hold + " s" : a.r + " rép.") + (a.side ? " par côté" : "") + " · " + abDone(a) + "/" + abTotal(a) + ' faites</div></div><div class="actions">' +
+        (k !== s.k ? '<button class="btn-sm btn-outline" data-g="abpick|' + k + '">Choisir</button>' : "") + '<button class="btn-sm btn-outline" data-g="abs|' + k + '" aria-label="+1 série, ' + esc(a.n) + '">+1</button><button class="btn-sm btn-ghost" data-g="absm|' + k + '" aria-label="−1 série, ' + esc(a.n) + '">−1</button></div></div>';
+    });
+    return h + (s.m === "end" ? "" : '<div class="actions" style="margin-top:14px"><button class="btn-outline g-big" data-g="finish">Terminer la séance</button></div>') + "</div>";
   }
 
   // ---- Fin ----
@@ -8003,8 +8104,8 @@ function bilanShare() {
     var it = curItem(), e = it && it.def, h = "", total = g.items.reduce(function (a, x) { return a + totalSets(x); }, 0), made = g.items.reduce(function (a, x) { return a + x.sets.length; }, 0);
     h += '<div class="card g-head"><div class="section-head"><h2>' + esc(g.name) + ' · <span id="gT">0:00</span></h2><div class="actions"><button class="btn-sm btn-outline" data-g="salle">⛶ Mode salle</button><span id="gPol">' + polarBadge() + '</span><button class="btn-sm btn-outline" id="gConnBtn" data-g="conn"' + (polarOn() ? " hidden" : "") + '>Connexion</button>' + (g.phase === "abs" ? musBtn("abdos", "Musique") : musBtn(g.key + "_effort", "Musique")) + '</div></div><div class="progress"><div style="width:' + Math.round(100 * made / (total || 1)) + '%;background:var(--c-60a5fa,#60a5fa)"></div></div><p class="muted" style="margin-top:6px">' + (g.solo ? "Séance abdos seule" : made + " / " + total + " séries") + (g.polar.lost ? " · Polar non enregistré (reprise de séance)" : "") + "</p></div>";
     // pendant une série ou un échauffement, la saisie passe avant la carte FC ; au repos, la FC reste en tête
-    var hrLast = g.phase !== "abs" && g.phase !== "rest"; if (!hrLast) h += hrCardHtml();
-    if (g.phase === "abs") return h + absHtml();
+    var hrLast = g.phase !== "abs" && g.phase !== "rest"; if (!hrLast && g.phase !== "abs") h += hrCardHtml();
+    if (g.phase === "abs") return h + absHtml() + hrCardHtml();
     var next = g.items[g.i];
     if (g.phase === "rest") {
       var n = it.sets.length + 1, same = it.sets.length > 0 && it.sets.length < totalSets(it);
@@ -8020,7 +8121,7 @@ function bilanShare() {
     var j = it.sets.length + 1, N = totalSets(it), c = g.cur, live = lift && lift.det.cur ? liftCount() : null;
     h += '<div class="card"><div class="g-banner">' + (g.i + 1) + "/" + g.items.length + " · série " + serieTxt(it, j) + " · " + nf(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + '</div><div class="g-title">' + esc(e.name) + "</div>" +
       (e.alt ? '<div class="muted">' + (e.limb === "jambe" ? "Jambe gauche puis jambe droite" : "Bras gauche puis bras droit") + " sans repos entre les deux. Valide chaque côté.</div>" : "") +
-      '<details class="g-tips"><summary>Conseils · RIR visé ' + esc(e.rir) + "</summary>" + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, g.key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, g.key)) + "</div>" : "") + "<div>" + sensorHint(e) + "</div></details>" +
+      '<details class="g-tips"><summary>Conseils · RIR visé ' + esc(e.rir) + "</summary>" + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, g.key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, g.key)) + "</div>" : "") + helpHtml(PROGRAMME.HELP[e.id]) + "<div>" + sensorHint(e) + "</div></details>" +
       '<div class="g-polar" id="gPolar">' + polarLine0(e, c, live) + "</div>" +
       '<div class="g-row">' + repsBox(nf(c.load), "charge") + repsBox(c.reps, "reps") + "</div>" +
       '<div class="muted" style="margin:10px 0 6px">RIR (reps en réserve) :</div>' + rirSuggest() + '<div class="g-rir">' + [0, 1, 2, 3, 4].map(function (r) { return '<button data-g="rir|' + r + '">' + (r === 4 ? "4+" : r) + "</button>"; }).join("") + "</div>" +
@@ -8037,15 +8138,6 @@ function bilanShare() {
     if (live !== null) return "Polar compte : <b>" + live + "</b>";
     if (c.polarReps !== null) return "Polar a compté <b>" + c.polarReps + "</b> répétitions" + (c.polarReps !== c.reps ? ' <span class="badge warn">différent de ta saisie</span>' : "") + (relOf(e) !== "bon" ? ' <span class="muted">(comptage ' + (relOf(e) === "non" ? "non fiable" : relOf(e)) + " pour ce mouvement)</span>" : "");
     return '<span class="muted">Polar : en attente de la série' + (relOf(e) !== "bon" ? " (comptage " + (relOf(e) === "non" ? "non fiable" : relOf(e)) + " pour ce mouvement)" : "") + "</span>";
-  }
-  function absHtml() {
-    var h = '<div class="card"><h2>Abdos ' + g.abs + "</h2>";
-    absDef(g.abs).forEach(function (a, k) {
-      var d = g.absDone[a.n] || 0, T = a.s * (a.side ? 2 : 1), per = a.hold ? a.hold + " s" : a.r + " rép.";
-      h += '<div class="g-abs"><div><b>' + esc(a.n) + "</b><div class=\"muted\">" + a.s + " × " + per + (a.side ? " par côté" : "") + " · " + d + "/" + T + ' faites</div></div><div class="actions">' +
-        (a.hold ? '<button class="btn-sm btn-outline" data-g="hold|' + k + '">⏱ ' + a.hold + " s</button>" : "") + '<button class="btn-sm btn-main" data-g="abs|' + k + '">+1</button><button class="btn-sm btn-ghost" data-g="absm|' + k + '">−1</button></div></div>';
-    });
-    return h + '<div id="gHold" class="g-clock" hidden></div><div class="actions" style="margin-top:14px"><button class="btn-main g-big" data-g="finish">Terminer la séance</button></div></div>';
   }
   function summaryHtml() {
     var R = gView.R, adv = gView.adv, ids = []; R.sets.forEach(function (s) { if (ids.indexOf(s.ex) < 0) ids.push(s.ex); });
@@ -8082,6 +8174,7 @@ function bilanShare() {
     if (lastCur !== null) { if (lastCur > g.hrMax) g.hrMax = lastCur; if (g.cur && lastCur > g.cur.hrMax) g.cur.hrMax = lastCur; }
     var pb = $g("gPol"), po = polarOn() ? "1" : "0"; if (pb && pb.dataset.on !== po) { pb.dataset.on = po; pb.innerHTML = polarBadge(); var cb = $g("gConnBtn"); if (cb) cb.hidden = po === "1"; }
     hrCardFill();
+    if (g.phase === "abs") return abTick();
     if (g.phase === "rest") { var left = Math.ceil((g.restUntil - Date.now()) / 1000), r = $g("gRest"); if (r) r.textContent = clock(Math.max(0, left)); if (left <= 3 && left > 0 && g.lastBeep !== left) { g.lastBeep = left; beepQ(SOUNDS.tick); }
       /* repos guidé par la FC : revenue assez bas = prêt ; encore très haute à la fin du chrono = jusqu'à 3 fois 20 s de plus */
       var LV = window.live, hn = LV && LV.hr && LV.hr.length && Date.now() - hrSeen < 6000 ? LV.hr[LV.hr.length - 1] : null, hx = hrMaxOf(profile), rh = $g("gRestHr");
@@ -8093,11 +8186,6 @@ function bilanShare() {
       } else if (rh) rh.textContent = "";
       if (left <= 0) { g.extraRest = 0; g.readyBeep = false; endRest(); } }
     if (g.phase === "set" && g.cur) { var p = $g("gPolar"), live = lift && lift.det.cur ? liftCount() : null; if (p && g.cur.liveShown !== live) { g.cur.liveShown = live; p.innerHTML = polarLine0(curItem().def, g.cur, live); } if (live !== null && !g.cur.touched) { /* la saisie suit le compteur à la fin de la série */ } }
-  }
-  var holdT = null;
-  function hold(k) {
-    var a = absDef(g.abs)[k], left = a.hold, el = $g("gHold"); clearInterval(holdT); el.hidden = false; el.textContent = left; beepQ(SOUNDS.haut);
-    holdT = setInterval(function () { left--; el.textContent = left > 0 ? left : "✓"; if (left > 0 && left <= 3) beepQ(SOUNDS.tick); if (left <= 0) { clearInterval(holdT); beepQ(SOUNDS.plafond); buzz([300, 100, 300]); g.absDone[a.n] = (g.absDone[a.n] || 0) + 1; persist(); setTimeout(render, 700); } }, 1000);
   }
 
   // ---- Actions ----
@@ -8138,14 +8226,13 @@ function bilanShare() {
     if (a === "more") { curItem().extra++; persist(); return render(); }
     if (a === "r30") { g.restUntil += 30000; g.restTotal += 30; return; }
     if (a === "skiprest") return endRest();
-    if (p[0] === "abs") { var n1 = absDef(g.abs)[+p[1]].n; g.absDone[n1] = (g.absDone[n1] || 0) + 1; persist(); return render(); }
-    if (p[0] === "absm") { var n2 = absDef(g.abs)[+p[1]].n; g.absDone[n2] = Math.max(0, (g.absDone[n2] || 0) - 1); persist(); return render(); }
-    if (p[0] === "hold") return hold(+p[1]);
+    if (g.phase === "abs" && a !== "finish" && abClick(a, p)) return;
     if (a === "finish") return finish();
   }
   function onChange(ev) {
     var t = ev.target;
     if (t.id === "gAbsSel") { absSel = t.value; return render(); }
+    if (t.id === "gAbsRest") { P.absRest = +t.value || 45; saveP(); return; }
     if (t.id === "gQuiet") { P.quiet = t.checked; saveP(); return; }
     if (t.id === "gLight") { P.light = t.checked; saveP(); return; }
     if (t.id === "gSel") { P.next = t.value; saveP(); return render(); }
@@ -8168,7 +8255,8 @@ function bilanShare() {
   var _rd = restDone; restDone = function (w) { return g ? false : _rd(w); }; // le repos est géré par la séance guidée
   document.addEventListener("visibilitychange", function () { if (g && document.visibilityState === "visible") wake(); });
   var host = $g("gBody"); host.addEventListener("click", onClick); host.addEventListener("change", onChange);
-  window.guided = { DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
+  window.guided = { abView: function () { return abView(); }, absTick: abTick,
+    infoOf: function (e, key) { return { help: PROGRAMME.HELP[e.id] || null, rir: e.rir || "", note: e.note || "", last: e.id ? lastText(e.id, key) : "" }; }, DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* refusé : sans conséquence */ }
   render();
 })();

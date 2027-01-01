@@ -1331,7 +1331,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.09";
+var APP_VERSION = "6.10";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1401,7 +1401,7 @@ var Journal = (function () {
   /* Écran « État » : version, espace utilisé, dernières synchronisations, journal ; bouton de copie du diagnostic */
   function render(host, extra) {
     if (!host) return; var prev = host.querySelector("details.etat-j"), wasOpen = !!(prev && prev.open), s = sizes(), L = load().slice(-25).reverse(), ex = extra ? extra() : [];
-    host.innerHTML = '<p class="note">Version <b>' + esc(typeof APP_VERSION !== "undefined" ? APP_VERSION : "?") + '</b> · stockage local utilisé : <b>' + kb(s.total) + '</b><span id="etatQuota"></span></p>' +
+    host.innerHTML = '<p class="note">Version <b>' + esc(typeof APP_VERSION !== "undefined" ? APP_VERSION : "?") + '</b> · stockage local utilisé : <b>' + kb(s.total) + '</b> sur 10 Mo (' + Math.round(s.total / 104857.6) + ' %)</p>' +
       (ex.length ? '<ul class="note">' + ex.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") +
       '<details><summary>Plus gros éléments stockés</summary><table class="mini"><tbody>' + s.rows.slice(0, 8).map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + kb(r[1]) + "</td></tr>"; }).join("") + "</tbody></table></details>" +
       '<details class="etat-j"' + (wasOpen ? " open" : "") + '><summary>Journal (' + L.length + ' derniers événements)</summary><div class="etat-log" role="log" tabindex="0" aria-label="Journal des événements">' + (L.length ? L.map(function (x) { return '<div class="etat-' + esc(x.k) + '">' + esc(new Date(x.t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" })) + " · <b>" + esc(x.k) + "</b> · " + esc(x.m) + "</div>"; }).join("") : '<div class="note">Aucun événement.</div>') + '</div></details>' +
@@ -1409,7 +1409,6 @@ var Journal = (function () {
     host.querySelector("#etatCopy").onclick = function () { var t = report(ex), m = host.querySelector("#etatMsg"); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { m.textContent = "Diagnostic copié (sans jeton ni mot de passe)."; }, function () { m.textContent = "Copie impossible ici : sélectionne le texte du journal."; }); };
     host.querySelector("#etatSave").onclick = function () { var m = host.querySelector("#etatMsg"); try { download(new Blob([report(ex)], { type: "text/plain" }), "diagnostic-" + new Date().toISOString().slice(0, 10) + ".txt"); } catch (e) { m.textContent = "Enregistrement impossible : " + e.message + ". Utilise « Copier »."; } };
     host.querySelector("#etatClear").onclick = function () { clear(); render(host, extra); };
-    try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (e) { var q = host.querySelector("#etatQuota"); if (q && e.quota) q.textContent = " sur environ " + kb(e.quota) + " disponibles"; }); } catch (e) { /* non pris en charge */ }
   }
   return { add: add, load: load, clear: clear, report: report, render: render, sizes: sizes };
 })();
@@ -1944,10 +1943,10 @@ function plotWidth(def) { var w = window.innerWidth || def; return w <= 760 ? Ma
    re / pull / perSide / noLoad : aide au rapprochement avec les séries Garmin dans le suivi */
 var PROGRAMME = (function () {
   var ABS = {
-    A: [{ n: "Dead bug", s: 3, r: 10, side: 1 }, { n: "Pallof press", s: 3, r: 15, side: 1 }, { n: "Planche", s: 3, hold: 60 }],
-    B: [{ n: "Dead bug", s: 3, r: 10, side: 1 }, { n: "Glute bridge sur coussin", s: 3, r: 15 }, { n: "Gainage latéral", s: 3, hold: 45, side: 1 }],
-    C: [{ n: "Crunch lesté 12 kg", s: 3, r: 15 }, { n: "Reverse crunch", s: 3, r: 15 }, { n: "Pallof press", s: 3, r: 15, side: 1 }],
-    D: [{ n: "Suitcase march 16 kg", s: 3, hold: 40, side: 1 }, { n: "Planche", s: 3, hold: 60 }, { n: "Dead bug", s: 3, r: 10, side: 1 }]
+    A: [{ n: "Dead bug", h: "deadbug", s: 3, r: 10, side: 1 }, { n: "Pallof press", h: "pallof", s: 3, r: 15, side: 1 }, { n: "Planche", h: "planche", s: 3, hold: 60 }],
+    B: [{ n: "Dead bug", h: "deadbug", s: 3, r: 10, side: 1 }, { n: "Glute bridge sur coussin", h: "bridge", s: 3, r: 15 }, { n: "Gainage latéral", h: "lateral", s: 3, hold: 45, side: 1 }],
+    C: [{ n: "Crunch lesté 12 kg", h: "crunch", s: 3, r: 15 }, { n: "Reverse crunch", h: "reverse", s: 3, r: 15 }, { n: "Pallof press", h: "pallof", s: 3, r: 15, side: 1 }],
+    D: [{ n: "Suitcase march 16 kg", h: "suitcase", s: 3, hold: 40, side: 1 }, { n: "Planche", h: "planche", s: 3, hold: 60 }, { n: "Dead bug", h: "deadbug", s: 3, r: 10, side: 1 }]
   };
   var SESSIONS = {
     pushA: { name: "Push A", tag: "force", abs: "A", ex: [
@@ -1974,6 +1973,31 @@ var PROGRAMME = (function () {
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 10, hi: 12, load: 56, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
       { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 13, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
       { id: "swings", name: "Kettlebell swings", re: "^(pont fessier|kettlebell swing)", sets: 3, lo: 20, hi: 20, load: 16, step: 0, rest: 60, rir: "2", rirMin: 1, polar: "non" }] }
+  };
+  /* Consignes courtes affichées pendant la séance (h des abdos, id des exercices) : position, mouvement, erreur à éviter */
+  function H(pos, cue, no) { return { pos: pos, cue: cue, no: no }; }
+  var HELP = {
+    deadbug: H("sur le dos, genoux au-dessus des hanches, bras à la verticale.", "souffle, colle le bas du dos au sol, allonge une jambe et le bras opposé, puis reviens lentement.", "le bas du dos qui se décolle. Si une épaule gêne, garde les bras à la verticale."),
+    pallof: H("élastique fixé sur le côté à hauteur de poitrine, pieds largeur de hanches.", "tends les bras devant toi, garde une seconde, reviens ; le buste ne tourne pas.", "laisser l’élastique te faire pivoter ou hausser les épaules."),
+    planche: H("avant-bras au sol, coudes sous les épaules, pieds joints ou peu écartés.", "serre fessiers et abdos, corps aligné de la tête aux talons, respire normalement.", "bassin qui tombe ou qui monte. Arrête si le bas du dos tire."),
+    bridge: H("sur le dos, pieds sur le coussin, genoux pliés.", "pousse dans les talons, monte le bassin, serre les fessiers une seconde, redescends lentement.", "cambrer en haut ou pousser sur la pointe des pieds."),
+    lateral: H("sur le côté, coude sous l’épaule, pieds superposés ou décalés.", "monte le bassin, corps en ligne droite, pousse le sol avec l’avant-bras.", "s’affaisser dans l’épaule. Si elle gêne : genoux au sol, ou passe ce côté."),
+    crunch: H("sur le dos, genoux pliés, charge tenue contre la poitrine.", "enroule le haut du dos en soufflant, pause en haut, redescends en 2 s.", "tirer sur la nuque ou prendre de l’élan."),
+    reverse: H("sur le dos, genoux pliés à 90°, mains au sol le long du corps.", "enroule le bassin pour décoller les fesses, redescends lentement.", "balancer les jambes ou creuser le bas du dos."),
+    suitcase: H("debout, kettlebell dans une seule main, épaules à la même hauteur.", "marche sur place ou avance à pas lents, buste droit, abdos serrés.", "se pencher du côté de la charge ou du côté opposé."),
+    bench_barre: H("omoplates serrées, pieds au sol, poignets droits.", "descends la barre sous contrôle au milieu de la poitrine, coudes à environ 45°, pousse.", "rebondir sur la poitrine ou écarter les coudes à 90°."),
+    squat_kb: H("kettlebell contre la poitrine, pieds un peu plus larges que les hanches.", "descends entre tes jambes, genoux dans l’axe des pieds, remonte par les talons.", "talons qui se décollent ou dos qui s’arrondit."),
+    pompes_lest: H("mains un peu plus larges que les épaules, lest haut sur le dos.", "corps gainé, descends la poitrine près du sol, pousse jusqu’en haut.", "bassin qui s’affaisse ou coudes écartés à 90°."),
+    lat_elast: H("buste droit, coudes légèrement pliés.", "monte sur les côtés jusqu’à la hauteur des épaules, redescends lentement.", "monter au-dessus des épaules ou hausser les trapèzes."),
+    tri_elast: H("élastique fixé devant toi, coudes collés au corps.", "tends les bras vers le bas, serre les triceps, reviens lentement.", "coudes qui avancent ou buste qui balance."),
+    tractions_sup: H("paumes vers toi, mains à largeur d’épaules.", "abaisse les épaules, tire la poitrine vers la barre, redescends sous contrôle.", "prendre de l’élan ou relâcher les épaules d’un coup en bas."),
+    tractions_pro: H("paumes vers l’avant, mains un peu plus larges que les épaules.", "abaisse les épaules, tire les coudes vers les côtes, redescends sous contrôle.", "prendre de l’élan ou relâcher les épaules d’un coup en bas."),
+    rowing_barre: H("buste penché, dos plat, genoux légèrement fléchis.", "tire la barre vers le nombril, serre les omoplates, redescends lentement.", "se redresser à chaque répétition."),
+    rdl: H("barre contre les cuisses, genoux légèrement pliés.", "recule les hanches, descends en 3 s le long des jambes, dos plat, puis serre les fessiers.", "arrondir le dos ou éloigner la barre."),
+    curl_ez: H("debout, coudes contre le corps, abdos serrés.", "monte sans bouger les coudes, redescends en 2 à 3 s.", "balancer le buste."),
+    curl_alt: H("debout, un haltère par main, coudes contre le corps.", "monte en tournant la paume vers le haut, redescends en 2 à 3 s.", "balancer le buste ou avancer le coude."),
+    swings: H("pieds un peu plus larges que les hanches, kettlebell devant toi.", "recule les hanches, puis projette-les vers l’avant ; les bras suivent jusqu’à la poitrine.", "s’accroupir, lever avec les bras ou monter au-dessus des épaules."),
+    bulgarian: H("pied arrière sur le banc, pied avant assez loin pour garder le talon au sol.", "descends en 3 s, buste légèrement penché, pousse dans le talon avant.", "genou qui rentre vers l’intérieur.")
   };
   var ORDER = ["pushA", "pullA", "pushB", "pullB"];
   function fmtKg(v) { return (+v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }); }
@@ -2003,7 +2027,7 @@ var PROGRAMME = (function () {
     });
     return hit && hit.hi > hit.lo ? hit.hi : null;
   }
-  return { ABS: ABS, SESSIONS: SESSIONS, ORDER: ORDER, advice: advice, ceilFor: ceilFor };
+  return { HELP: HELP, ABS: ABS, SESSIONS: SESSIONS, ORDER: ORDER, advice: advice, ceilFor: ceilFor };
 })();
 
 /* ---- Règles de charge communes (Polar : séance guidée ; Suivi : cibles) ---- */
@@ -4992,7 +5016,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.09" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.10" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
