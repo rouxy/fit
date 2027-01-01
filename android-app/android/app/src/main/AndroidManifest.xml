@@ -40,6 +40,9 @@
         </provider>
     </application>
 
+    <!-- Voix : Android 11+ ne laisse voir le moteur de synthèse vocale que s'il est déclaré ici -->
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

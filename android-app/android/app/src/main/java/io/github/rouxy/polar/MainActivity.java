@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeBlePlugin.class);
         registerPlugin(NativeFilePlugin.class);
         registerPlugin(NativeGpsPlugin.class);
+        registerPlugin(NativeSpeechPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

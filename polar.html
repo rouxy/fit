@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.opentopomap.org https://data.geopf.fr; connect-src 'self' https://api.github.com https://world.openfoodfacts.org https://fr.openfoodfacts.org https://*.tile.opentopomap.org https://data.geopf.fr; media-src blob: data:; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.opentopomap.org https://data.geopf.fr https://tilecache.rainviewer.com; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://api.github.com https://world.openfoodfacts.org https://fr.openfoodfacts.org https://*.tile.opentopomap.org https://data.geopf.fr; media-src blob: data:; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1275,6 +1275,13 @@ body.salle-on { overflow: hidden }
 .salle-act button{font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;max-width:none}
 .salle{color:var(--c-f1f5f9,#f8fafc)}[data-theme="light"] .salle-hr b,[data-theme="light"] .g-hrnum{filter:brightness(.68)}
 label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center;justify-content:flex-start;text-align:left;gap:10px;min-height:44px}label>input[type=checkbox]{flex:none;width:22px;height:22px;margin:0}
+/* Météo de la sortie */
+.mt-head { margin: 12px 0 2px; color: var(--c-94a3b8) } .mt-main { font-size: 18px; font-weight: 700; margin: 0 0 6px } .mt-best { border-left: 3px solid #a3e635; padding-left: 10px; margin: 10px 0 }
+.mt-strip { display: flex; gap: 4px; overflow-x: auto; margin: 10px 0 4px; padding-bottom: 4px } .mt-col { flex: 1 0 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px } .mt-col small { font-size: 12px; white-space: nowrap }
+.mt-bar { height: 64px; width: 22px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--c-64748b) } .mt-bar i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: #38bdf8 } .mt-bar .mt-k0 { background: var(--c-64748b) } .mt-bar .mt-k2 { background: #2563eb } .mt-bar .mt-k3 { background: #c026d3 }
+#gpsCard.gps-plein #mtHud { order: 2 }
+.st-ok { color: var(--c-34d399) } .st-mid { color: var(--c-fbbf24) } .st-bad { color: var(--c-f87171) }
+.pc-prof { display: block; width: 100%; height: 58px; margin-top: 10px } .pp-all { fill: var(--c-475569); opacity: 0.55 } .pp-done { fill: #7c3aed; opacity: 0.8 } .pp-me { fill: #a3e635; stroke: #1b1b18; stroke-width: 2 } .pp-ghost { fill: #fff; stroke: #7c3aed; stroke-width: 3 } .pp-lab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px }
 
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
@@ -1383,9 +1390,17 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <label class="check"><input type="checkbox" id="sKeep"> Garder la page active écran éteint (expérimental : son inaudible, consomme un peu plus de batterie)</label>
       <div class="stack" id="arm2Box"><button class="btn-outline" type="button" id="arm2Btn">Connecter un second capteur (bras droit)</button><p class="muted" id="arm2Status" role="status"></p></div>
       <label class="check"><input type="checkbox" id="sGps"> GPS de cet appareil (téléphone, en extérieur)</label>
-      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button></div>
+      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" hidden>Ajouter le relief (IGN)</button></div>
       <label class="check"><input type="checkbox" id="pcTurns" checked> Indications de virage (voix, son ou vibration selon « Alertes »)</label>
+      <label class="check"><input type="checkbox" id="pcTalk" checked> Annonce à chaque kilomètre : fantôme et heure d’arrivée (si « Alertes » = voix)</label>
       <p class="muted" id="pcInfo"></p>
+      <details id="mtBox"><summary>Météo de la sortie</summary>
+        <div class="opts" style="margin-top:10px"><label>Où<select id="mtWhere"><option value="route">Sur le parcours choisi</option><option value="here">Autour de moi</option><option value="place">Dans un lieu</option></select></label><label id="mtPlaceL" hidden>Lieu<input id="mtPlace" type="search" autocomplete="off" placeholder="Commune"></label><label id="mtDurL" hidden>Durée<select id="mtDur"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>1 h</option><option value="90">1 h 30</option><option value="120">2 h</option><option value="180">3 h</option></select></label>
+          <button class="btn-sm btn-main" id="mtGo">Voir la météo</button><button class="btn-sm btn-outline" id="mtRadar">Voir le radar</button></div>
+        <div id="mtOut" role="status"></div>
+        <label class="check"><input type="checkbox" id="mtWatch"> Surveiller la pluie pendant la sortie (toutes les 10 min, avec du réseau)</label>
+        <div class="opts"><label>Ma page météo (facultatif)<input id="mtLink" type="url" placeholder="https://…"></label><a class="btn-sm btn-outline" id="mtLinkGo" target="_blank" rel="noopener noreferrer" hidden>Ouvrir ma page météo</a></div>
+        <p class="muted">Rien n’est envoyé tant que tu n’appuies pas sur un bouton ou ne coches pas la surveillance. Les services reçoivent une position arrondie à environ 1 km. Prévision : Open-Meteo, d’après le modèle AROME de Météo-France (CC BY 4.0). Radar : <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a>.</p></details>
       <details><summary>Enchaînement libre (pilates, mobilité, circuit)</summary>
         <div class="stack" style="margin-top:10px"><label>Un exercice par ligne, avec sa durée<textarea id="flowText" rows="6" style="width:100%" spellcheck="false"></textarea></label>
           <div class="opts"><button class="btn-sm btn-main" id="flowStart">▶ Lancer l’enchaînement</button><b id="flowState" role="status"></b></div>
@@ -1412,7 +1427,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
     <div class="notice info" id="profileHint" hidden><span>Les zones utilisent des valeurs par défaut (40 ans, repos 60 bpm). Renseigne ton profil pour qu’elles te correspondent.</span><button class="btn-sm btn-outline" id="goProfile">Régler mon profil</button></div>
     <div class="card g-hrcard" id="liveHero"></div>
     <div hidden><span id="hrVal">--</span><span id="zoneLabel"></span><div id="liveHrDial"></div><span id="avgVal">--</span><span id="sessTime"></span><span id="minVal">--</span><span id="maxVal">--</span><span id="batVal">--</span><div class="progress"><div id="batBar"></div></div></div>
-    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="gpsFull">⛶ Plein écran</button></div></div>
+    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><div id="mtHud" class="pc-hud" hidden></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="rdBtn" aria-pressed="false">Radar de pluie</button><button class="btn-sm btn-outline" id="gpsFull">⛶ Plein écran</button></div></div>
     <div class="card" id="gaitCard" hidden><div class="section-head"><h2>Marche et course, d’après le Polar</h2><button class="btn-sm btn-outline" id="gCalib" hidden>Étalonner</button></div>
       <div class="figs"><div><span class="kpi mid" id="gMode">--</span></div><div><span class="kpi mid" id="gSteps">--</span> <span class="unit">pas</span></div><div><span class="kpi mid" id="gCad">--</span> <span class="unit">pas/min</span></div><div><span class="kpi mid" id="gPace">--</span> <span class="unit">min/km, estimé</span></div><div><span class="kpi mid" id="gDist">--</span> <span class="unit">estimés</span></div></div><p class="muted" id="gNote"></p></div>
     <div class="card" id="bikeCard" hidden><div class="section-head"><h2>Vélo · Echo Bike</h2></div><div class="figs"><div><span class="kpi mid" id="bkPow">--</span> <span class="unit">W</span></div><div><span class="kpi mid" id="bkCad">--</span> <span class="unit">tr/min</span></div><div><span class="kpi mid" id="bkSpd">--</span> <span class="unit">km/h</span></div><div><span class="kpi mid" id="bkDist">--</span> <span class="unit">km</span></div><div><span class="kpi mid" id="bkKcal">--</span> <span class="unit">kcal</span></div></div><p class="muted" id="bkNote"></p></div>
@@ -1586,7 +1601,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.14";
+var APP_VERSION = "6.15";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -3732,12 +3747,12 @@ function routeBuild(points, name, src) {
   points.forEach(function (p) {
     if (!isFinite(p.lat) || !isFinite(p.lon)) return;
     if (last) { var st = haversine(last.lat, last.lon, p.lat, p.lon); if (st < 3) return; d += st; }
-    last = { lat: p.lat, lon: p.lon, d: d, t: hasT ? Math.max(0, (p.ms - t0) / 1000) : null }; pts.push(last);
+    last = { lat: p.lat, lon: p.lon, d: d, t: hasT ? Math.max(0, (p.ms - t0) / 1000) : null, alt: typeof p.alt === "number" && isFinite(p.alt) ? p.alt : null }; pts.push(last);
   });
   if (pts.length > 2500) { var k = Math.ceil(pts.length / 2500); pts = pts.filter(function (q, i) { return i % k === 0 || i === pts.length - 1; }); }
   if (hasT) { var tm = 0; pts = pts.filter(function (q) { if (q.t < tm) return false; tm = q.t; return true; }); } // le temps ne recule jamais
   var r = { name: name || "Parcours", src: src || "", hasTime: hasT && pts.length > 1 && pts[pts.length - 1].t > 0, total: pts.length ? pts[pts.length - 1].d : 0, dur: pts.length && hasT ? pts[pts.length - 1].t : 0, pts: pts, turns: [] };
-  r.turns = routeTurns(r); return r;
+  r.turns = routeTurns(r); r.prof = routeProfile(r); return r;
 }
 // Distance d'un point à un segment (plan local en mètres) : { dist, f (0..1) }
 function segProj(la, lo, a, b) {
@@ -3775,41 +3790,189 @@ function routeDistAtTime(r, t) { // distance du fantôme à l'instant t
 }
 function bearing(a, b) { var r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r); return (Math.atan2(y, x) / r + 360) % 360; }
 function angDiff(a, b) { var d = (b - a + 540) % 360 - 180; return d; } // -180..180 ; > 0 = vers la droite
-// Virages : cap sur les 30 m qui précèdent et les 30 m qui suivent, tous les 10 m
+// Virages : tracé lissé (le bruit du GPS créait de faux virages), puis cap sur 40 m avant et après en sautant 8 m de part et d'autre.
+// On ne garde que les changements nets (50° et plus) concentrés sur une trentaine de mètres : un sentier qui serpente n'est pas une suite de virages.
 function routeTurns(r) {
-  var out = [], N = Math.floor(r.total / 10), S = [], i, raw = [];
-  if (N < 8) return out;
-  for (i = 0; i <= N; i++) S.push(routeAtDist(r, i * 10));
-  for (i = 3; i <= N - 3; i++) { var dl = angDiff(bearing(S[i - 3], S[i]), bearing(S[i], S[i + 3])); raw.push({ d: i * 10, a: dl }); }
-  var k = 0; while (k < raw.length) {
-    if (Math.abs(raw[k].a) < 40) { k++; continue; }
-    var best = raw[k], j = k; while (j < raw.length && Math.abs(raw[j].a) >= 30 && Math.sign(raw[j].a) === Math.sign(raw[k].a)) { if (Math.abs(raw[j].a) > Math.abs(best.a)) best = raw[j]; j++; }
+  var out = [], st = 5, N = Math.floor(r.total / st), S = [], M = [], i, k, raw = [];
+  if (N < 24) return out;
+  for (i = 0; i <= N; i++) S.push(routeAtDist(r, i * st));
+  for (i = 0; i <= N; i++) { var w = 0, la = 0, lo = 0; for (k = -5; k <= 5; k++) { var q = S[Math.max(0, Math.min(N, i + k))], g = Math.exp(-k * k / 11); w += g; la += g * q.lat; lo += g * q.lon; } M.push({ lat: la / w, lon: lo / w }); }
+  var turn = function (x, gap, arm) { return x - gap - arm < 0 || x + gap + arm > N ? 0 : angDiff(bearing(M[x - gap - arm], M[x - gap]), bearing(M[x + gap], M[x + gap + arm])); };
+  for (i = 0; i <= N; i++) { var a = turn(i, 2, 8), b = turn(i, 2, 2); raw.push({ d: i * st, a: Math.abs(a) >= 50 && Math.abs(b) >= 0.7 * Math.abs(a) && Math.sign(a) === Math.sign(b) ? a : 0 }); }
+  for (k = 0; k < raw.length;) {
+    if (!raw[k].a) { k++; continue; } var best = raw[k], j = k; while (j < raw.length && raw[j].a && Math.sign(raw[j].a) === Math.sign(raw[k].a)) { if (Math.abs(raw[j].a) > Math.abs(best.a)) best = raw[j]; j++; }
     out.push({ d: best.d, deg: Math.round(best.a), dir: best.a > 0 ? "droite" : "gauche" }); k = Math.max(j, k + 1);
   }
   return out.filter(function (t, x) { return x === 0 || t.d - out[x - 1].d >= 25; });
 }
 function turnWords(t) { var a = Math.abs(t.deg); return a >= 135 ? "faire demi-tour" : a >= 70 ? "tourner à " + t.dir : "légèrement à " + t.dir; }
-function routeNextTurn(r, s) { for (var i = 0; i < r.turns.length; i++) if (r.turns[i].d > s - 5) return { turn: r.turns[i], inM: r.turns[i].d - s }; return null; }
+function routeNextTurn(r, s, dir) { // dir = -1 : parcours suivi à l'envers, les virages changent de côté
+  var i; if (dir === -1) { for (i = r.turns.length - 1; i >= 0; i--) if (r.turns[i].d < s + 5) { var t = r.turns[i]; return { turn: { d: t.d, deg: -t.deg, dir: t.dir === "droite" ? "gauche" : "droite" }, inM: s - t.d }; } return null; }
+  for (i = 0; i < r.turns.length; i++) if (r.turns[i].d > s - 5) return { turn: r.turns[i], inM: r.turns[i].d - s }; return null; }
+// Tronçons du parcours à portée (lim m) d'une position : un candidat par passage (boucle, croisement, aller-retour)
+function routeCands(r, lat, lon, lim) {
+  var P = r.pts, out = [], run = null, near = null;
+  for (var i = 0; i < P.length - 1; i++) { var q = segProj(lat, lon, P[i], P[i + 1]), c = { off: q.dist, s: P[i].d + q.f * (P[i + 1].d - P[i].d) }; if (!near || c.off < near.off) near = c;
+    if (c.off > lim) { run = null; continue; } if (!run) { run = { b: c, seg: [] }; out.push(run); } run.seg.push(c); if (c.off < run.b.off) run.b = c; }
+  return { near: near, list: out };
+}
+// Suivi sur le parcours : plusieurs hypothèses (position, sens) gardées en parallèle ; la bonne est celle qui explique la distance réellement marchée.
+// Permet de partir de n'importe où, dans les deux sens, de faire demi-tour et de quitter puis reprendre le parcours.
+function RouteTracker(r) { this.r = r; this.H = null; this.cur = null; this.walk = 0; this.offD = 0; this.offN = 0; this.offT = null; this.out = false; this.alt = 0; this.off = null; this.lim = 40; }
+// fix : { t, lat, lon, acc } ; d : distance marchée depuis l'appel précédent (m). Renvoie { s, dir, off, on, sure, turned, left, back }
+RouteTracker.prototype.step = function (f, d) {
+  var me = this, acc = Math.max(5, Math.min(30, f.acc || 8)), lim = Math.max(40, 25 + 2 * acc), C = routeCands(this.r, f.lat, f.lon, lim), ev = { left: false, back: false, turned: false }, tot = this.r.total; d = Math.max(0, d || 0);
+  if (!C.near) return null; this.lim = lim; this.off = C.near.off; this.walk += d;
+  if (!C.list.length) { // trop loin du tracé : il faut 3 positions de suite et 8 s avant de prévenir
+    this.offD += d; this.offN++; if (this.offT === null) this.offT = f.t; if (!this.out && this.cur && this.offN >= 3 && f.t - this.offT >= 8) { this.out = true; ev.left = true; }
+    return this.res(ev);
+  }
+  if (this.out) { if (C.near.off > 0.6 * lim) { this.offD += d; return this.res(ev); } this.out = false; ev.back = true; }
+  var slack = this.offD, N = []; this.offD = 0; this.offN = 0; this.offT = null;
+  var sg = Math.max(8, acc);
+  C.list.forEach(function (run) {
+    [1, -1].forEach(function (dir) {
+      if (!me.H) { N.push({ s: run.b.s, dir: dir, c: (dir < 0 ? 2 : 0) + (dir > 0 && run.b.s < 60 ? -1 : 0) }); return; }
+      var best = null;
+      me.H.forEach(function (h) {
+        var exp = h.s + (slack ? 0 : dir * d), tol = slack ? slack + 50 : 15 + 0.3 * d, c = null, v = Infinity;
+        run.seg.forEach(function (x) { var u = 0.5 * Math.pow(x.off / sg, 2) + 0.5 * Math.pow((x.s - exp) / tol, 2); if (u < v) { v = u; c = x; } }); // point du tronçon qui concilie la mesure et la progression attendue
+        var k = h.c + Math.min(20, Math.abs(c.s - exp) / (slack ? slack + 50 : 10 + 0.3 * d)) + Math.min(2, 0.12 * Math.pow(c.off / sg, 2)) + (h.dir === dir ? 0 : 4.5); // l'écart au tracé pèse peu : le bruit du GPS dure plusieurs positions
+        if (!best || k < best.c) best = { s: c.s, dir: dir, c: k };
+      });
+      N.push(best);
+    });
+  });
+  N.sort(function (a, b) { return a.c - b.c; }); var m = N[0].c; this.H = N.filter(function (h) { h.c -= m; return h.c < 30; }).slice(0, 24);
+  var top = this.H[0], cur = this.cur;
+  if (!cur) { var riv = this.H.filter(function (h) { return h.dir !== top.dir || Math.abs(h.s - top.s) > 60; })[0]; if (this.walk >= 30 && (!riv || riv.c >= 1.5)) { this.cur = { s: top.s, dir: top.dir }; this.ext = top.s; this.H = this.H.filter(function (h) { return Math.abs(h.s - top.s) < 60; }); } // la branche jumelle d'un aller-retour n'est plus envisagée qu'au prix d'un saut
+    return this.res(ev, top); }
+  // l'hypothèse affichée ne change de sens ou d'endroit que si une autre est nettement meilleure trois fois de suite
+  var same = this.H.filter(function (h) { return h.dir === cur.dir && Math.abs(h.s - cur.s) <= 60 + 1.6 * d + slack; })[0];
+  if (same && (same === top || same.c < 3.5 || ++this.alt < 3)) { if (same === top || same.c < 3.5) this.alt = 0; cur.s = same.s; }
+  else { // demi-tour prévu par le parcours (aller-retour) : même point, mais sur la branche retour ; on continue dans le même sens
+    var x = this.ext, tw = top.dir === cur.dir ? null : this.H.filter(function (h) { return h.dir === cur.dir && Math.abs(Math.abs(h.s - x) - Math.abs(x - top.s)) <= 40 && (h.s - x) * cur.dir > 0 && (x - top.s) * cur.dir > 0; })[0];
+    if (tw) { tw.c = 0; this.H = this.H.filter(function (h) { return h === tw || Math.abs(h.s - tw.s) < 60; }); } var nw = tw || top;
+    ev.turned = nw.dir !== cur.dir; ev.moved = !ev.turned && !tw; ev.top = x; this.cur = { s: nw.s, dir: nw.dir }; this.alt = 0; this.ext = nw.s;
+  }
+  this.ext = this.cur.dir > 0 ? Math.max(this.ext, this.cur.s) : Math.min(this.ext, this.cur.s);
+  return this.res(ev);
+};
+RouteTracker.prototype.res = function (ev, top) { var c = this.cur || top; return Object.assign(ev, { s: c ? c.s : 0, dir: c ? c.dir : 1, off: this.off, on: !this.out, sure: !!this.cur, left: ev.left, back: ev.back }); };
 // Lecture d'un fichier GPX (trace ou itinéraire) ou TCX : positions, avec l'heure si le fichier en contient
 function routePointsOf(text) {
   var doc = new DOMParser().parseFromString(text, "application/xml"), all = function (n, t) { return Array.from(n.getElementsByTagNameNS("*", t)); }; if (all(doc, "parsererror").length) throw new Error("fichier illisible");
-  var root = doc.documentElement.localName, pts = [], tm = function (p) { var e = all(p, "time")[0] || all(p, "Time")[0]; return e ? Date.parse(e.textContent.trim()) : NaN; };
+  var root = doc.documentElement.localName, pts = [], tm = function (p) { var e = all(p, "time")[0] || all(p, "Time")[0]; return e ? Date.parse(e.textContent.trim()) : NaN; }, num = function (p, t) { var e = all(p, t)[0]; return e ? parseFloat(e.textContent) : NaN; };
   if (root === "gpx") {
     var tp = all(doc, "trkpt"); if (!tp.length) tp = all(doc, "rtept");
-    pts = tp.map(function (p) { return { lat: parseFloat(p.getAttribute("lat")), lon: parseFloat(p.getAttribute("lon")), ms: tm(p) }; });
+    pts = tp.map(function (p) { return { lat: parseFloat(p.getAttribute("lat")), lon: parseFloat(p.getAttribute("lon")), ms: tm(p), alt: num(p, "ele") }; });
   } else if (root === "TrainingCenterDatabase") {
-    all(doc, "Trackpoint").forEach(function (p) { var la = all(p, "LatitudeDegrees")[0], lo = all(p, "LongitudeDegrees")[0]; if (la && lo) pts.push({ lat: parseFloat(la.textContent), lon: parseFloat(lo.textContent), ms: tm(p) }); });
+    all(doc, "Trackpoint").forEach(function (p) { var la = all(p, "LatitudeDegrees")[0], lo = all(p, "LongitudeDegrees")[0]; if (la && lo) pts.push({ lat: parseFloat(la.textContent), lon: parseFloat(lo.textContent), ms: tm(p), alt: num(p, "AltitudeMeters") }); });
   } else throw new Error("ce n’est ni un fichier GPX ni un fichier TCX");
   pts = pts.filter(function (p) { return isFinite(p.lat) && isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180; });
   if (pts.length < 5) throw new Error("moins de 5 positions dans ce fichier");
   var nm = all(doc, "name")[0]; return { points: pts, name: nm ? nm.textContent.trim().slice(0, 60) : "" };
 }
-function routeToStore(r) { return { name: r.name, src: r.src, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round(q.t * 10) / 10]; }) }; }
+function routeToStore(r) { return { name: r.name, src: r.src, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round(q.t * 10) / 10].concat(q.alt === null ? [] : [Math.round(q.alt * 10) / 10]); }) }; }
 function routeFromStore(o) {
   if (!o || !Array.isArray(o.p) || o.p.length < 2) return null;
-  var hasT = o.p.every(function (q) { return q[2] !== null && isFinite(q[2]); }), pts = o.p.map(function (q) { return { lat: q[0], lon: q[1], ms: hasT ? q[2] * 1000 : NaN }; });
+  var hasT = o.p.every(function (q) { return q[2] !== null && isFinite(q[2]); }), pts = o.p.map(function (q) { return { lat: q[0], lon: q[1], ms: hasT ? q[2] * 1000 : NaN, alt: q[3] }; });
   return routeBuild(pts, o.name, o.src);
 }
+// ---- Relief ----
+// Altitude tous les 20 m, lissée sur une centaine de mètres (le bruit du GPS gonfle le dénivelé). null si trop de points sans altitude.
+function routeProfile(r) {
+  var P = r.pts.filter(function (q) { return q.alt !== null && q.alt !== undefined; }), N = Math.floor(r.total / 20), A = [], o = [], k = 0, i, j; if (P.length < 10 || P.length < 0.6 * r.pts.length || N < 10) return null;
+  for (i = 0; i <= N; i++) { var s = i * 20; while (k < P.length - 2 && P[k + 1].d <= s) k++; var a = P[k], b = P[k + 1], f = Math.max(0, Math.min(1, (s - a.d) / Math.max(0.1, b.d - a.d))); A.push(a.alt + f * (b.alt - a.alt)); }
+  for (i = 0; i <= N; i++) { var w = 0, v = 0; for (j = -3; j <= 3; j++) { var q = Math.max(0, Math.min(N, i + j)), g = Math.exp(-j * j / 5); w += g; v += g * A[q]; } o.push(v / w); }
+  return o;
+}
+function profAt(r, s) { var A = r.prof, x = Math.max(0, Math.min(A.length - 1, s / 20)), i = Math.min(A.length - 2, Math.floor(x)); return A[i] + (x - i) * (A[i + 1] - A[i]); }
+function profUp(r, s0, s1) { // montée cumulée de s0 à s1 (dans ce sens), seuil de 3 m
+  var up = 0, ref = profAt(r, s0), n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / 20)), pend = 0; for (var i = 1; i <= n; i++) { var a = profAt(r, s0 + (s1 - s0) * i / n); if (a < ref) { ref = a; } else if (a - ref >= 3) { up += a - ref; ref = a; pend = 0; } else pend = a - ref; } return up + pend;
+}
+// Montées du parcours dans le sens de marche : au moins 20 m de gain à 4 % et plus ; un replat de moins de 100 m ne coupe pas la montée
+function routeClimbs(r, dir) {
+  if (!r.prof) return []; var A = dir < 0 ? r.prof.slice().reverse() : r.prof, out = [], n = A.length, i = 0;
+  while (i < n - 3) {
+    if (A[i + 3] - A[i] < 2.4) { i++; continue; } var top = i, j = i + 1; while (j < n && j - top <= 5 && A[j] > A[top] - 5) { if (A[j] >= A[top]) top = j; j++; }
+    while (top - i > 8 && A[i + 4] - A[i] < 2.4) i++; while (top - i > 8 && A[top] - A[top - 4] < 2.4) top--; // replats rognés aux deux bouts (moins de 3 % sur 80 m), sinon la pente est sous-estimée
+    var gain = A[top] - A[i], len = (top - i) * 20; if (gain >= 20 && gain / len >= 0.04) { var from = i * 20, to = top * 20, L = (n - 1) * 20; out.push({ from: dir < 0 ? L - from : from, to: dir < 0 ? L - to : to, gain: gain, len: len, pct: 100 * gain / len }); i = top; } else i++;
+  } return out;
+}
+// Vitesse relative au plat selon la pente, d'après le coût énergétique mesuré par Minetti et coll. (2002) ; en descente on plafonne, personne ne marche deux fois plus vite
+function slopeF(i, run) { i = Math.max(-0.4, Math.min(0.4, i)); var c = run ? 155.4 * Math.pow(i, 5) - 30.4 * Math.pow(i, 4) - 43.3 * Math.pow(i, 3) + 46.3 * i * i + 19.5 * i + 3.6 : 280.5 * Math.pow(i, 5) - 58.7 * Math.pow(i, 4) - 76.8 * Math.pow(i, 3) + 51.9 * i * i + 19.6 * i + 2.5; return Math.max(0.3, Math.min(1.12, (run ? 3.6 : 2.5) / Math.max(0.5, c))); }
+function flatEq(r, s0, s1, run) { // distance « à plat » équivalente entre deux positions
+  var L = Math.abs(s1 - s0); if (!r.prof || L < 1) return L; var n = Math.ceil(L / 20), eq = 0, st = (s1 - s0) / n; for (var i = 0; i < n; i++) { var a = s0 + st * i; eq += Math.abs(st) / slopeF((profAt(r, a + st) - profAt(r, a)) / Math.abs(st), run); } return eq;
+}
+// Secondes restantes : d'après le fantôme (à ton rythme par rapport au sien), sinon d'après ta vitesse depuis le départ et la pente. v : vitesse de repli (m/s)
+function routeEta(r, from, s, dir, el, run, v) {
+  var end = dir > 0 ? r.total : 0, k; if (r.hasTime && dir > 0) { var ref = routeTimeAt(r, s) - routeTimeAt(r, from); k = el > 300 && ref > 120 ? Math.max(0.6, Math.min(1.8, el / ref)) : 1; return k * (r.dur - routeTimeAt(r, s)); }
+  var left = flatEq(r, s, end, run), done = flatEq(r, from, s, run); return left / (el > 300 && done > 200 ? done / el : v);
+}
+
+// ================= 2 octies. MÉTÉO ET RADAR (fonctions pures) =================
+// Prévision : Open-Meteo (modèle AROME de Météo-France, pas de 15 min sur 6 h). Radar : images RainViewer toutes les 10 min.
+function mtRound(v) { return Math.round(v * 100) / 100; } // environ 1 km : la position exacte n'est jamais envoyée
+var MT_PACE = { course: 2.6, nordique: 1.65, autre: 1.4, velo: 5.5 };
+// Points de passage le long du parcours : { lat, lon (arrondis), km, t (s depuis le départ) } ; 6 au plus
+function mtPoints(r, v, dur) {
+  if (r.place) return [{ lat: mtRound(r.place.lat), lon: mtRound(r.place.lon), km: 0, t: 0 }, { lat: mtRound(r.place.lat), lon: mtRound(r.place.lon), km: null, t: dur }];
+  var n = Math.max(2, Math.min(6, Math.ceil(r.total / 1500) + 1)), out = [];
+  for (var i = 0; i < n; i++) { var s = r.total * i / (n - 1), p = routeAtDist(r, s); out.push({ lat: mtRound(p.lat), lon: mtRound(p.lon), km: s / 1000, t: r.hasTime ? routeTimeAt(r, s) : s / v }); } return out;
+}
+function mtRain(mm15) { return mm15 < 0.1 ? 0 : mm15 < 0.6 ? 1 : mm15 < 1.9 ? 2 : 3; } // mm en 15 min : sec, faible (< 2,5 mm/h), modérée (< 7,6), forte
+var MT_RAIN = ["sec", "pluie faible", "pluie modérée", "pluie forte"];
+// Réponse « 15 min » d'Open-Meteo (un objet ou une liste) → [{ t: [s], rain, snow, gust, temp, code }]
+function mtParse(j) {
+  return (Array.isArray(j) ? j : [j]).map(function (x) { var m = x && x.minutely_15; if (!m || !Array.isArray(m.time) || !Array.isArray(m.precipitation)) throw new Error("réponse météo inattendue");
+    return { t: m.time, rain: m.precipitation, snow: m.snowfall || [], gust: m.wind_gusts_10m || [], temp: m.temperature_2m || [], code: m.weather_code || [] }; });
+}
+function mtKm(P, t) { if (P[P.length - 1].km === null) return null; for (var i = 1; i < P.length; i++) if (t <= P[i].t) return P[i - 1].km + (P[i].km - P[i - 1].km) * (t - P[i - 1].t) / Math.max(1, P[i].t - P[i - 1].t); return P[P.length - 1].km; }
+// Ce que tu rencontrerais en partant à t0 (s). null si la prévision ne couvre pas toute la sortie.
+function mtTrip(P, W, t0) {
+  var dur = P[P.length - 1].t, out = { t0: t0, mm: 0, max: 0, snow: 0, gust: 0, tmin: 99, storm: false, steps: [] };
+  for (var t = 0; t < dur; t += 900) {
+    var k = 0; P.forEach(function (p, i) { if (Math.abs(p.t - t - 450) < Math.abs(P[k].t - t - 450)) k = i; });
+    var w = W[k], at = t0 + t, part = Math.min(900, dur - t) / 900, i = -1; for (var z = 0; z < w.t.length; z++) if (w.t[z] - 900 <= at + 1 && at < w.t[z]) { i = z; break; } // cumul des 15 min qui précèdent l'heure indiquée
+    if (i < 0 || w.rain[i] === null || w.rain[i] === undefined) return null;
+    var s = { at: at, km: mtKm(P, t), mm: w.rain[i], snow: w.snow[i] || 0, gust: w.gust[i] || 0, temp: w.temp[i], storm: w.code[i] >= 95 }; out.steps.push(s);
+    out.mm += s.mm * part; out.max = Math.max(out.max, s.mm); out.snow += s.snow * part; out.gust = Math.max(out.gust, s.gust); if (isFinite(s.temp) && s.temp !== null) out.tmin = Math.min(out.tmin, s.temp); out.storm = out.storm || s.storm;
+  }
+  out.score = out.mm * 10 + out.max * 10 + Math.max(0, out.gust - 40) / 5 + (out.storm ? 60 : 0); return out;
+}
+// Départ maintenant et meilleur créneau des prochaines heures. sunset : coucher du soleil (s), pour ne pas proposer un départ qui finirait de nuit
+function mtPlan(P, W, now, sunset) {
+  var dur = P[P.length - 1].t, cur = mtTrip(P, W, now), best = null, q = Math.ceil(now / 900) * 900;
+  for (var t = q; t <= now + 6 * 3600; t += 900) { if (sunset && now + dur < sunset && t + dur > sunset) break; var x = mtTrip(P, W, t); if (x && (!best || x.score < best.score - 1)) best = x; }
+  return { now: cur, best: cur && best && best.score < cur.score - 4 && best.score < 0.6 * cur.score ? best : null };
+}
+// ---- Radar : carte de niveaux (0 rien, 1 traces, 2 faible, 3 modérée, 4 forte) ----
+function rdLevel(r, g, b, a) { return a < 40 ? 0 : a < 255 ? 1 : r > 200 && b < 200 || r > g + 40 ? 4 : g >= 150 ? 2 : 3; }
+// Déplacement de la pluie entre deux images (en pixels), par recherche de la meilleure superposition ; null si trop peu de pluie ou superposition médiocre
+function rdMotion(A, B, n, max) {
+  var H = n >> 1, d = function (M) { var o = new Uint8Array(H * H); for (var y = 0; y < H; y++) for (var x = 0; x < H; x++) { var i = 2 * y * n + 2 * x; o[y * H + x] = Math.max(M[i], M[i + 1], M[i + n], M[i + n + 1]); } return o; }, a = d(A), b = d(B), m = max >> 1, best = null, wet = 0, i;
+  for (i = 0; i < b.length; i++) if (b[i] > 1) wet++; if (wet < 60) return null;
+  var cost = function (dx, dy, st) { var c = 0, u = 0; for (var y = Math.max(0, dy); y < Math.min(H, H + dy); y += st) for (var x = Math.max(0, dx); x < Math.min(H, H + dx); x += st) { var p = b[y * H + x], q = a[(y - dy) * H + x - dx]; if (p || q) { u += Math.max(p, q); c += Math.min(p, q); } } return u ? c / u : 0; };
+  for (var dy = -m; dy <= m; dy += 2) for (var dx = -m; dx <= m; dx += 2) { var c = cost(dx, dy, 2) - 0.0004 * Math.hypot(dx, dy); if (!best || c > best.c) best = { c: c, dx: dx, dy: dy }; }
+  var fin = null; for (dy = best.dy - 2; dy <= best.dy + 2; dy++) for (dx = best.dx - 2; dx <= best.dx + 2; dx++) { var f = cost(dx, dy, 1) - 0.0004 * Math.hypot(dx, dy); if (!fin || f > fin.c) fin = { c: f, dx: dx, dy: dy }; }
+  return fin.c < 0.3 ? null : { dx: fin.dx * 2, dy: fin.dy * 2, q: fin.c };
+}
+function rdAt(M, n, x, y, rad) { var v = 0; x = Math.round(x); y = Math.round(y); for (var j = -rad; j <= rad; j++) for (var i = -rad; i <= rad; i++) { var X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= n || Y >= n) continue; v = Math.max(v, M[Y * n + X]); } return v; }
+// Pluie attendue au point (x, y) dans 0, 5, … 30 min (au-delà, prolonger le mouvement n'est plus fiable) ; mv : déplacement sur stepMin minutes ; path(min) : où tu seras (pixels)
+function rdAhead(M, n, mv, stepMin, path) {
+  var out = []; for (var t = 0; t <= 30; t += 5) { var p = path(t), x = p.x - mv.dx * t / stepMin, y = p.y - mv.dy * t / stepMin; out.push(x < 2 || y < 2 || x > n - 3 || y > n - 3 ? null : rdAt(M, n, x, y, t ? 1 : 0)); } return out;
+}
+// Phrase courte à partir des niveaux : { k: "sec|arrive|pleut|inconnu", in: min, end: min, lvl }
+function rdSum(L) {
+  if (!L || L[0] === null) return { k: "inconnu" }; var i, on = function (v) { return v !== null && v >= 2; };
+  if (on(L[0])) { for (i = 1; i < L.length - 1; i++) if (L[i] !== null && !on(L[i]) && !on(L[i + 1])) break; return { k: "pleut", end: i < L.length - 1 ? i * 5 : null, lvl: L[0] }; }
+  for (i = 1; i < L.length - 1; i++) if (on(L[i]) && on(L[i + 1])) return { k: "arrive", in: i * 5, lvl: Math.max(L[i], L[i + 1]) };
+  return { k: "sec" };
+}
+// Mouvement assez net pour donner une heure d'arrivée ? Averses dispersées (superposition < 0,5) : plus de la moitié des arrivées annoncées étaient fausses sur de vraies images
+function rdSure(mv) { return !!mv && mv.q >= 0.5; }
+function rdPix(lat, lon, z) { var n = Math.pow(2, z) * 256; return { x: (lon + 180) / 360 * n, y: (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n }; }
 
 // ================= 2 sexies. MUSCULATION : séries et répétitions (fonctions pures) =================
 // Le bras pivote à chaque répétition : la direction de la gravité, vue par le capteur, oscille.
@@ -5755,7 +5918,7 @@ function seek(t) { if (!replay) return; replay.t = Math.min(replay.dur, Math.max
 function renderReplay() {
   if (!replay) return; replay.r = analyseSession(replay.S);
   var r = replay.r, m = replay.S.meta;
-  $("rMeta").textContent = frDate(m.startMs).slice(0, 16) + " · durée " + clock(replay.dur) + (r.avg === null ? "" : " · moyenne " + Math.round(r.avg) + " bpm · min " + r.min + " · max " + r.max) + (!replay.S.streams.hr && replay.S.whr1 ? " · FC de la montre" : "") + (m.simulated ? " · données simulées" : "");
+  $("rMeta").textContent = frDate(m.startMs).slice(0, 16) + " · durée " + clock(replay.dur) + (r.avg === null ? "" : " · moyenne " + Math.round(r.avg) + " bpm · min " + r.min + " · max " + r.max) + (!replay.S.streams.hr && replay.S.whr1 ? " · FC de la montre" : "") + (m.simulated ? " · données simulées" : "") + (m.meteo ? " · météo prévue au départ : " + fr(m.meteo.temp) + " °C, " + fr(m.meteo.mm, 1) + " mm, rafales " + fr(m.meteo.gust) + " km/h" : "");
   renderReplayWatch();
   $("rEffort").innerHTML = hrvHtml(m) + effortHtml(r, null, false, repsOf(m.markers, replay.S.hr1), replay.sig);
   $("rCadBox").hidden = !(replay.sig && replay.sig.cadence !== null) && !replay.S.cad1; $("rQual").hidden = !(replay.sig && replay.sig.good);
@@ -5916,7 +6079,7 @@ function init() {
   $("btnMemRefresh").onclick = refreshMemory; $("btnMemStatus").onclick = memoryStatus; $("btnMemSession").onclick = function () { offline([[TYPE.ACC, "mouvement"], [OFFLINE_HR, "FC"]], true); }; $("btnMemStart").onclick = function () { offline([[TYPE.PPG, "PPG"]], true); }; $("btnMemStop").onclick = function () { offline([[TYPE.ACC, "mouvement"], [TYPE.GYRO, "gyroscope"], [OFFLINE_HR, "FC"], [TYPE.PPG, "PPG"]], false); };
   addEventListener("beforeunload", function (e) { if (rec) { flush(rec).catch(function () {}); e.preventDefault(); } });
   addEventListener("resize", function () { dirty = true; renderReplay(); if (tab === "form") renderForm(); if (tab === "lift") renderLiftTab(); });
-  initDiag(); Modules.mount($("modulesBox"), { canReload: function () { return !rec; } }); initPlus(); initWatch(); initBike(); initEcho(); initGait(); initGps(); initArm2(); initFlow(); initParcours(); initLift();
+  initDiag(); Modules.mount($("modulesBox"), { canReload: function () { return !rec; } }); initPlus(); initWatch(); initBike(); initEcho(); initGait(); initGps(); initArm2(); initFlow(); initParcours(); initMeteo(); initLift();
   setInterval(function () { if (calib && tab === "profile") renderCalib(); if (tab !== "live" && tab !== "free") lastCur = curNow(); if (dirty || ready()) { dirty = false; renderLive(); renderEcho(); } }, 250);
   Store.open().then(function (ok) { if (!ok) showError("Stockage local indisponible : les séances seront perdues à la fermeture. Pense à les exporter."); renderSessions(); hrObsRefresh().then(refreshSummaries).then(function () { previewProfile(); }); liftFields(); });
   if (window.self !== window.top) showError("Dans un aperçu intégré, le Bluetooth peut être bloqué. Ouvre le fichier directement dans Chrome.");
@@ -5944,7 +6107,7 @@ var alertLog = [];
 function announce(k, words) {
   if (setup.alert === "aucune") return;
   alertLog.push(k); if (alertLog.length > 50) alertLog.shift();
-  if (setup.alert === "voix" && k !== "tick" && window.speechSynthesis) { var u = new SpeechSynthesisUtterance(words || WORDS[k]); u.lang = "fr-FR"; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+  if (setup.alert === "voix" && k !== "tick" && (voiceNative() || window.speechSynthesis)) say(words || WORDS[k]);
   else beep(SOUNDS[k]);
 }
 var zoneAlert = new ZoneAlert(), zoneMsg = "";
@@ -6594,11 +6757,11 @@ function onFix(p) {
   var now = Date.now(), ms = Math.abs(p.timestamp - now) < 15000 ? p.timestamp : now, c = p.coords, num = function (v) { return typeof v === "number" && isFinite(v) ? v : null; };
   gps.acc = num(c.accuracy); gps.last = now; dirty = true;
   var f = { t: (ms - live.startMs) / 1000, lat: c.latitude, lon: c.longitude, alt: num(c.altitude), acc: gps.acc, spd: num(c.speed), dist: null }; if (f.t < 0) return;
-  live.track.add(f, 8); liveMapFix(f); try { pcFix(f); } catch (e) { quiet(e); }
+  live.track.add(f, 8); liveMapFix(f); try { pcFix(f); } catch (e) { quiet(e); } try { mtTick(f); } catch (e) { quiet(e); }
   if (rec) { rec.meta.gpsSrc = "telephone"; var I = function (v, k) { return v === null ? NA : Math.round(v * k); }; record("gps", [ms], [[Math.round(f.lat * 1e7), Math.round(f.lon * 1e7), I(f.alt, 10), I(f.acc, 10), I(f.spd, 1000), NA]]); }
 }
 function renderGps() {
-  $("gpsCard").hidden = !gps.on && !(live.track.p.length > 1) && !pc.route; if ($("gpsCard").hidden) { if ($("gpsCard").classList.contains("gps-plein")) pcFull(false); return; }
+  $("gpsCard").hidden = !gps.on && !(live.track.p.length > 1) && !pc.route && !mt.radar; if ($("gpsCard").hidden) { if ($("gpsCard").classList.contains("gps-plein")) pcFull(false); return; }
   var T = live.track, v = gps.on ? T.pace((Date.now() - live.startMs) / 1000) : null, fresh = gps.on && Date.now() - gps.last < 10000;
   ensureLiveCarte(); $("pDist").textContent = km(T.dist); $("pPace").textContent = v === null ? "--" : v < 0.5 ? "à l’arrêt" : paceText(v).replace(" /km", ""); $("pAcc").textContent = fresh && gps.acc !== null ? "± " + fr(gps.acc) : "--";
   $("pNote").textContent = !gps.on ? "GPS arrêté." : !fresh ? "Recherche des satellites… Reste à ciel ouvert." : gps.acc > 30 ? "Signal trop imprécis : distance en pause." : (window.__nativeGps ? "GPS de l’appli : le suivi continue écran verrouillé." : "Garde l’écran allumé et cette page au premier plan : sinon le suivi s’arrête.");
@@ -6717,17 +6880,18 @@ function initGps() {
 
 // ================= 9 bis. PARCOURS EN DIRECT : séance précédente (fantôme), itinéraire à suivre, indications, plein écran =================
 // Le parcours choisi reste dans cet appareil (jamais synchronisé : il contient des positions).
-var pc = { arrow: null, line: null, route: null, turns: true, s: 0, hint: null, off: null, t0: null, delta: null, gap: null, said: -1, offSaid: false, layer: null, ghostDot: null, ghostAt: 0 };
+var pc = { route: null, turns: true, line: null, layer: null, ghostDot: null }; pcReset();
 function pcLoad() { try { var o = JSON.parse(sget("polar-parcours") || "null"); pc.route = routeFromStore(o); } catch (e) { pc.route = null; quiet(e); } pc.turns = sget("polar-parcours-virages") !== "0"; }
 function pcSave() { if (pc.route) sset("polar-parcours", JSON.stringify(routeToStore(pc.route))); else try { localStorage.removeItem("polar-parcours"); } catch (e) { quiet(e); } }
-function pcReset() { pc.s = 0; pc.lastD = 0; pc.hint = null; pc.off = null; pc.t0 = null; pc.delta = null; pc.gap = null; pc.said = -1; pc.offSaid = false; }
+function pcReset() { Object.assign(pc, { trk: null, s: 0, dir: 1, sure: false, on: true, weak: false, done: false, g0: null, gBase: 0, from: 0, lastD: 0, off: null, t0: null, delta: null, gap: null, said: -1, saidNow: false, km: 0, eta: null, arrow: null }); }
 function pcSet(r) {
-  pc.route = r; pcReset(); pcSave(); if (r && !setup.gps) { setup.gps = true; $("sGps").checked = true; saveSetup(); }
+  pc.route = r; pcReset(); pcSave(); mtRoute(); if (r && !setup.gps) { setup.gps = true; $("sGps").checked = true; saveSetup(); }
   pcInfo(); pcDraw(); renderGps(); pcHud();
 }
 function pcInfo() {
   var r = pc.route, e = $("pcInfo"); if (!e) return;
-  e.textContent = !r ? "Aucun parcours : l’enregistrement GPS se fait librement." : r.name + " · " + km(r.total) + (r.hasTime ? " · fantôme actif : tu verras ton avance ou ton retard (" + clock(r.dur) + " à l’époque)." : " · à suivre, sans chrono de référence.") + (r.turns.length ? " " + r.turns.length + " virage(s) repéré(s)." : "");
+  e.textContent = !r ? "Aucun parcours : l’enregistrement GPS se fait librement." : r.name + " · " + km(r.total) + (r.hasTime ? " · fantôme actif : tu verras ton avance ou ton retard (" + clock(r.dur) + " à l’époque)." : " · à suivre, sans chrono de référence.") + (r.turns.length ? " " + r.turns.length + " virage(s) repéré(s)." : "") + (r.prof ? " Montée totale : environ " + fr(profUp(r, 0, r.total)) + " m." : " Relief inconnu.") + (r.hasTime && !(setup.cap >= 60) ? " Conseil : règle un « Plafond FC » pour ne pas courir après le fantôme les jours faciles." : "");
+  $("pcAlt").hidden = !r || !!r.prof
   $("pcClear").hidden = !r;
 }
 // Sorties Garmin avec trace (celles des cartes du Suivi) : lues dans le stockage de la page Suivi, si elle est sur la même origine
@@ -6744,7 +6908,7 @@ function pcGarmin() {
 }
 function pcFromGarmin(id) {
   var g = pcGarmin(), x = g.list.filter(function (a) { return String(a.id) === id; })[0], rows = g.tr && g.tr[id]; if (!x || !rows) throw new Error("trace Garmin introuvable");
-  var r = routeBuild(rows.map(function (q) { return { lat: q[0], lon: q[1], ms: isFinite(q[4]) && q[4] !== null ? q[4] * 1000 : NaN }; }), (x.n || "Activité") + " · " + x.d, "garmin:" + id);
+  var r = routeBuild(rows.map(function (q) { return { lat: q[0], lon: q[1], alt: q[2], ms: isFinite(q[4]) && q[4] !== null ? q[4] * 1000 : NaN }; }), (x.n || "Activité") + " · " + x.d, "garmin:" + id);
   if (!r.total) throw new Error("trace trop courte"); return r;
 }
 async function pcFillList() {
@@ -6757,7 +6921,7 @@ async function pcFillList() {
 }
 async function pcFromSession(id) {
   var S = await loadSession(id), T = trackOf(S); if (!T || T.p.length < 5) throw new Error("cette séance n’a pas de trace GPS exploitable");
-  var t0 = S.meta.startMs + T.p[0].t * 1000, r = routeBuild(T.p.map(function (p) { return { lat: p.lat, lon: p.lon, ms: S.meta.startMs + p.t * 1000 }; }), S.meta.name + " · " + frDate(S.meta.startMs).slice(0, 10), "séance:" + id);
+  var t0 = S.meta.startMs + T.p[0].t * 1000, r = routeBuild(T.p.map(function (p) { return { lat: p.lat, lon: p.lon, alt: p.alt, ms: S.meta.startMs + p.t * 1000 }; }), S.meta.name + " · " + frDate(S.meta.startMs).slice(0, 10), "séance:" + id);
   if (!r.total) throw new Error("trace trop courte"); return r;
 }
 // ---- Carte ----
@@ -6773,50 +6937,97 @@ function pcDraw() {
   if (!gps.on) { c.bounds = Leaf.latLngBounds(ll); c.moved = false; c.fresh = false; c.resize(); }
 }
 // ---- Calcul à chaque position ----
+function pcSay(words, buzz, notes) { // voix, sinon vibration et bip
+  if (setup.alert === "voix") return say(words); try { if (navigator.vibrate) navigator.vibrate(buzz); } catch (e) { quiet(e); } if (setup.alert === "son") beep(notes || SOUNDS.tick); }
+function pcLeft() { var r = pc.route; return pc.dir < 0 ? pc.s : Math.max(0, r.total - pc.s); }
 function pcFix(f) {
-  var r = pc.route; if (!r || typeof f.lat !== "number") return;
-  var T = live.track, exp = (pc.s || 0) + Math.max(0, T.dist - (pc.lastD || 0)), q = routeProject(r, f.lat, f.lon, pc.hint, exp); if (!q) return;
-  pc.hint = q.i; pc.off = q.off; var onRoute = q.off <= 40;
+  var r = pc.route; if (!r || typeof f.lat !== "number" || pc.done) return;
+  var T = live.track; if (f.acc > 50) { pc.weak = true; return; } pc.weak = false; // position trop vague : on ne conclut rien
+  if (!pc.trk) pc.trk = new RouteTracker(r);
+  var lp = T.p[T.p.length - 1], pp = T.p[T.p.length - 2], s0 = pc.s, q = pc.trk.step(f, T.dist - (pc.lastD || 0)); if (!q) return;
+  pc.off = q.off; pc.on = q.on; pc.sure = q.sure; var onRoute = q.on && q.off <= pc.trk.lim;
   // Trou de GPS (écran verrouillé) : le compteur n'a ajouté que la ligne droite entre les deux points. Sur le parcours, on connaît la distance réellement suivie : on complète (jamais plus que 3,5 m/s).
-  var lp = T.p[T.p.length - 1], pp = T.p[T.p.length - 2];
-  if (onRoute && pc.s > 0 && lp && pp && lp.gap && lp.t === f.t) { var rs = q.s - pc.s, gs = lp.d - pp.d; if (rs > gs + 20 && rs < (lp.t - pp.t) * 3.5) { T.dist += rs - gs; lp.d += rs - gs; } }
-  pc.lastD = T.dist; if (onRoute) pc.s = Math.max(pc.s - 20, q.s); // on ne recule pas d'un coup
-  if (pc.t0 === null && T.dist >= 15) pc.t0 = f.t; // le chrono du fantôme part quand on a vraiment commencé à marcher
-  if (r.hasTime && pc.t0 !== null) {
-    var el = f.t - pc.t0, dRef = routeDistAtTime(r, el), mine = onRoute ? pc.s : T.dist, tRef = routeTimeAt(r, mine);
-    pc.delta = tRef === null ? null : el - tRef; pc.gap = dRef === null ? null : dRef - mine; // delta > 0 : en retard ; gap > 0 : fantôme devant
+  if (q.sure && onRoute && s0 > 0 && !q.turned && !q.moved && lp && pp && lp.gap && lp.t === f.t) { var rs = Math.abs(q.s - s0), gs = lp.d - pp.d; if (rs > gs + 20 && rs < (lp.t - pp.t) * 3.5) { T.dist += rs - gs; lp.d += rs - gs; } }
+  pc.lastD = T.dist;
+  if (q.sure) {
+    if (q.turned) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, q.top) - routeTimeAt(r, pc.g0)); pc.g0 = q.top; } pc.said = -1; }
+    else if (q.moved && pc.g0 !== null && Math.abs(q.s - s0) > 150) { pc.gBase += Math.abs(routeTimeAt(r, s0) - routeTimeAt(r, pc.g0)); pc.g0 = q.s; } // même endroit sur l'autre branche d'un aller-retour : l'écart ne doit pas bouger // demi-tour : le fantôme repart du point le plus loin atteint
+    pc.s = q.s; pc.dir = q.dir;
+    if (pc.t0 === null) { pc.t0 = Math.max(0, f.t - pcWalkS(T)); pc.from = Math.max(0, Math.min(r.total, q.s - q.dir * pc.trk.walk)); if (pc.from < 15) pc.from = 0; if (r.hasTime) pc.g0 = pc.from; } // chrono calé sur le moment où tu as commencé à avancer, et sur l'endroit d'où tu es parti
+  }
+  if (r.hasTime && pc.g0 !== null && onRoute) {
+    var el = f.t - pc.t0, ref = pc.gBase + Math.abs(routeTimeAt(r, pc.s) - routeTimeAt(r, pc.g0)); pc.delta = el - ref; // delta > 0 : en retard
+    var tg0 = routeTimeAt(r, pc.g0) + pc.dir * (el - pc.gBase), dRef = routeDistAtTime(r, Math.max(0, tg0)); pc.gap = dRef === null ? null : (dRef - pc.s) * pc.dir; // gap > 0 : fantôme devant
     if (pc.ghostDot && dRef !== null) { var g = routeAtDist(r, dRef); if (g) pc.ghostDot.setLatLng([g.lat, g.lon]); }
     // couleur : vert quand on gagne du temps sur le fantôme, orange quand on en perd
-    var cc = pc.delta === null ? "#7c3aed" : pc.delta > 2 ? "#f97316" : pc.delta < -2 ? "#22c55e" : "#7c3aed";
+    var cc = pc.delta > 2 ? "#f97316" : pc.delta < -2 ? "#22c55e" : "#7c3aed";
     try { if (pc.ghostDot) pc.ghostDot.setStyle({ fillColor: cc }); if (pc.line) pc.line.setStyle({ color: cc }); } catch (e) { quiet(e); }
   }
   // cap : direction à prendre (vers 25 m plus loin sur le parcours, ou vers le tracé si on s'en est écarté) par rapport à la marche
   var P = T.p, me = P[P.length - 1], k = P.length - 2; while (k > 0 && haversine(P[k].lat, P[k].lon, me.lat, me.lon) < 8) k--;
-  if (k >= 0 && P[k] !== me && haversine(P[k].lat, P[k].lon, me.lat, me.lon) >= 8) {
-    var tg = routeAtDist(r, q.off > 40 ? q.s : Math.min(r.total, pc.s + 25)); pc.arrow = tg ? angDiff(bearing(P[k], me), bearing(me, tg)) : null;
+  if (q.sure && k >= 0 && P[k] !== me && haversine(P[k].lat, P[k].lon, me.lat, me.lon) >= 8) {
+    var tg = onRoute ? routeAtDist(r, Math.max(0, Math.min(r.total, pc.s + 25 * pc.dir))) : routeAtDist(r, routeProject(r, f.lat, f.lon, null).s); pc.arrow = tg ? angDiff(bearing(P[k], me), bearing(me, tg)) : null;
   }
-  // indications
-  var nx = pc.turns && onRoute ? routeNextTurn(r, pc.s) : null;
-  if (nx && nx.inM <= 80 && pc.said !== nx.turn.d) { pc.said = nx.turn.d; var w = "Dans " + Math.max(10, Math.round(nx.inM / 10) * 10) + " mètres, " + turnWords(nx.turn); if (setup.alert === "voix") say(w); else { try { if (navigator.vibrate) navigator.vibrate(nx.turn.dir === "droite" ? [200] : [120, 80, 120]); } catch (e) { quiet(e); } if (setup.alert === "son") beep(SOUNDS.tick); } }
-  if (q.off > 40 && !pc.offSaid) { pc.offSaid = true; if (setup.alert === "voix") say("Tu t’écartes du parcours"); else try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) { quiet(e); } }
-  if (q.off <= 25) pc.offSaid = false;
+  // indications : annonce une vingtaine de secondes avant le virage, rappel sur place
+  var nx = pc.turns && q.sure && onRoute ? routeNextTurn(r, pc.s, pc.dir) : null, far = Math.max(40, Math.min(90, 22 * (T.pace(f.t) || 1.5)));
+  if (nx && nx.inM <= far && pc.said !== nx.turn.d) { pc.said = nx.turn.d; pc.saidNow = nx.inM <= 15; pcSay("Dans " + Math.max(10, Math.round(nx.inM / 10) * 10) + " mètres, " + turnWords(nx.turn), nx.turn.dir === "droite" ? [200] : [120, 80, 120]); }
+  else if (nx && nx.inM <= 12 && pc.said === nx.turn.d && !pc.saidNow && Math.abs(nx.turn.deg) >= 60) { pc.saidNow = true; pcSay("Maintenant, " + turnWords(nx.turn), nx.turn.dir === "droite" ? [400] : [200, 80, 200]); }
+  if (q.left) pcSay("Tu t’écartes du parcours", [300, 150, 300], SOUNDS.bas); else if (q.back) pcSay("De retour sur le parcours", [100], SOUNDS.dans); else if (q.turned) pcSay("Demi-tour pris en compte", [100, 60, 100]);
+  if (q.sure && onRoute) { var es = routeEta(r, pc.from, pc.s, pc.dir, f.t - pc.t0, setup.activity === "course", MT_PACE[setup.activity] || 1.4); pc.eta = isFinite(es) ? live.startMs + (f.t + es) * 1000 : null; }
+  pcKm();
+  if (q.sure && onRoute && pcLeft() <= 15 && pc.trk.walk > 100) { pc.done = true; pcSay("Arrivée" + (pc.delta === null ? "" : ". " + pcGhostWords()), [300, 100, 300, 100, 300], SOUNDS.fin); }
   pcHud();
 }
+function pcCapOver() { return setup.cap >= 60 && lastCur >= setup.cap && Date.now() - hrSeen < 10000; }
+function pcKm() { // annonce à chaque kilomètre (voix seulement)
+  var k = Math.floor(live.track.dist / 1000); if (k <= pc.km) return; pc.km = k; if (setup.alert !== "voix" || !pc.talk) return;
+  var w = "Kilomètre " + k + "."; if (pc.delta !== null && pc.on) w += pcCapOver() ? " Fréquence cardiaque au-dessus de ton plafond : ralentis, laisse partir le fantôme." : " " + pcGhostWords() + "."; if (pc.eta) w += " Arrivée vers " + new Date(pc.eta).toLocaleTimeString("fr-FR", { hour: "numeric", minute: "2-digit" }).replace(":", " heures ") + "."; say(w);
+}
+function pcClimb() { // montée en cours, ou qui commence dans moins de 300 m
+  var r = pc.route, key = pc.dir; if (!r.prof) return null; if (!r.climbs) r.climbs = {}; var L = r.climbs[key] = r.climbs[key] || routeClimbs(r, key);
+  for (var i = 0; i < L.length; i++) { var c = L[i], a = (pc.s - c.from) * pc.dir, b = (c.to - pc.s) * pc.dir; if (b > 20 && a > -300) return { in: Math.max(0, -a), left: Math.min(b, c.len), up: Math.max(0, profAt(r, c.to) - profAt(r, a > 0 ? pc.s : c.from)), pct: c.pct }; } return null;
+}
+function pcProfile() { // profil : parcouru en clair, position et fantôme
+  var r = pc.route, A = r.prof; if (!A) return ""; var W = 320, H = 58, mn = Math.min.apply(null, A), mx = Math.max(mn + 20, Math.max.apply(null, A)), n = A.length - 1, X = function (s) { return (W * Math.max(0, Math.min(1, s / (n * 20)))).toFixed(1); }, Y = function (a) { return (H - 12 - (H - 18) * (a - mn) / (mx - mn)).toFixed(1); };
+  if (!r.svg) r.svg = "M0 " + H + " " + A.map(function (a, i) { return "L" + X(i * 20) + " " + Y(a); }).join(" ") + " L" + W + " " + H + " Z";
+  var go = pc.sure, x = X(pc.s), rtl = pc.dir < 0, g = go && pc.gap !== null && !pc.done ? Math.max(0, Math.min(r.total, pc.s + pc.dir * pc.gap)) : null;
+  return '<svg class="pc-prof" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Profil d’altitude, de ' + Math.round(mn) + " à " + Math.round(mx) + ' m"><path d="' + r.svg + '" class="pp-all"/>' + (go ? '<clipPath id="ppc"><rect x="' + (rtl ? x : 0) + '" y="0" width="' + (rtl ? W - x : x) + '" height="' + H + '"/></clipPath><path d="' + r.svg + '" class="pp-done" clip-path="url(#ppc)"/>' : "") + (g !== null ? '<circle cx="' + X(g) + '" cy="' + Y(profAt(r, g)) + '" r="4.5" class="pp-ghost"/>' : "") + (go ? '<circle cx="' + x + '" cy="' + Y(profAt(r, pc.s)) + '" r="5.5" class="pp-me"/>' : "") + "</svg><div class=\"muted pp-lab\"><span>" + Math.round(mn) + "–" + Math.round(mx) + " m</span><span>" + (go ? "reste " + fr(profUp(r, pc.s, pc.dir > 0 ? r.total : 0)) + " m de montée" : fr(profUp(r, 0, r.total)) + " m de montée") + "</span></div>";
+}
+// Relief manquant (itinéraire sans altitude) : altitudes du terrain demandées à l'IGN, sur appui
+async function pcIgn() {
+  var r = pc.route, b = $("pcAlt"); if (!r) return; b.disabled = true;
+  try {
+    var n = Math.min(150, Math.max(12, Math.ceil(r.total / 50))), Q = []; for (var i = 0; i <= n; i++) Q.push(routeAtDist(r, r.total * i / n));
+    var u = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?resource=ign_rge_alti_wld&zonly=true&delimiter=%7C&lon=" + Q.map(function (q) { return q.lon.toFixed(5); }).join("%7C") + "&lat=" + Q.map(function (q) { return q.lat.toFixed(5); }).join("%7C"), j = await (await mtGet(u, 20000)).json(), Z = j && j.elevations;
+    if (!Array.isArray(Z) || Z.length !== Q.length) throw new Error("réponse inattendue"); Z = Z.map(function (z) { return typeof z === "number" ? z : z && z.z; }); if (Z.some(function (z) { return !(z > -100 && z < 9000); })) throw new Error("altitude inconnue sur une partie du parcours");
+    r.pts.forEach(function (q) { var x = q.d / r.total * n, k = Math.min(n - 1, Math.floor(x)); q.alt = Z[k] + (x - k) * (Z[k + 1] - Z[k]); }); r.prof = routeProfile(r); r.svg = r.climbs = null; pcSave(); pcInfo(); pcHud();
+  } catch (e) { showError("Relief : " + e.message + "."); } b.disabled = false;
+}
+function pcWalkS(T) { var P = T.p, n = P.length; if (n < 2) return 0; var k = 0; while (k < n - 1 && P[k + 1].d < 2) k++; return P[n - 1].t - P[k].t; } // secondes depuis le premier vrai pas
+function pcGhostWords() { var a = Math.abs(Math.round(pc.delta)), m = Math.floor(a / 60), t = (m ? m + " minute" + (m > 1 ? "s " : " ") : "") + (a % 60 || !m ? a % 60 + " seconde" + (a % 60 > 1 ? "s" : "") : ""); return a <= 2 ? "Au niveau du fantôme" : t.trim() + (pc.delta > 0 ? " de retard" : " d’avance"); }
 function pcDeltaText(s) { var a = Math.abs(Math.round(s)); return Math.floor(a / 60) + ":" + ("0" + (a % 60)).slice(-2); }
 function pcHud() {
   var e = $("pcHud"); if (!e) return; var r = pc.route; e.hidden = !r; if (!r) return;
-  var h = "";
+  var h = "", go = pc.off !== null, late = pc.delta > 2, early = pc.delta < -2, away = go && pc.sure && !pc.on;
+  if (pc.done) h += '<div class="pc-big st-ok">Arrivée</div>';
+  else if (go && !pc.sure) h += '<div class="pc-big">' + (pc.off > 60 ? "Parcours à " + km(pc.off) : "Je te situe sur le parcours…") + '</div><div class="muted">' + (pc.off > 60 ? "Rejoins-le où tu veux : le suivi commencera à cet endroit." : "Avance d’une trentaine de mètres, dans le sens que tu veux.") + "</div>";
   if (r.hasTime) {
-    if (pc.delta === null) h += '<div class="pc-big">Fantôme prêt</div><div class="muted">Démarre : le chrono part après 15 m de marche.</div>';
-    else { var late = pc.delta > 2, early = pc.delta < -2; h += '<div class="pc-big ' + (late ? "st-bad" : early ? "st-ok" : "") + '">' + (late ? "En retard de " : early ? "En avance de " : "Au niveau du fantôme · ") + (late || early ? pcDeltaText(pc.delta) : "") + "</div>";
-      if (pc.gap !== null) h += '<div class="muted">Fantôme ' + (pc.gap >= 0 ? "devant de " : "derrière de ") + km(Math.abs(pc.gap)) + "</div>"; }
+    if (pc.delta === null) { if (!go) h += '<div class="pc-big">Fantôme prêt</div><div class="muted">Pars d’où tu veux : il partira du même endroit que toi.</div>'; }
+    else { h += '<div class="pc-big ' + (away ? "" : late ? "st-bad" : early ? "st-ok" : "") + '">' + (late ? "En retard de " : early ? "En avance de " : "Au niveau du fantôme") + (late || early ? pcDeltaText(pc.delta) : "") + "</div>";
+      if (away) h += '<div class="muted">Écart au moment où tu as quitté le parcours.</div>'; else if (pc.gap !== null && !pc.done) h += '<div class="muted">Fantôme ' + (pc.gap >= 0 ? "devant de " : "derrière de ") + km(Math.abs(pc.gap)) + (pc.dir < 0 ? " · sens inverse : montées et descentes inversées, écart indicatif" : "") + "</div>"; }
   }
-  if (pc.off !== null) {
-    var rest = Math.max(0, r.total - pc.s); h += '<div class="' + (pc.off > 40 ? "st-bad" : "") + '">' + (pc.off > 40 ? "Hors parcours : " + km(pc.off) + " du tracé" : "Sur le parcours") + " · reste " + km(rest) + "</div>";
-    var nx = pc.turns && pc.off <= 40 ? routeNextTurn(r, pc.s) : null; if (nx && nx.inM < 400) h += '<div class="pc-turn">' + (nx.turn.dir === "droite" ? "↱" : "↰") + " Dans " + km(Math.round(nx.inM / 10) * 10) + " : " + esc(turnWords(nx.turn)) + "</div>";
-  } else h += '<div class="muted">' + esc(r.name) + " · " + km(r.total) + (gps.on ? " · en attente d’une position" : "") + "</div>";
-  if (pc.arrow !== null && pc.arrow !== undefined && pc.off !== null) h = '<div class="pc-row"><svg class="pc-arrow" viewBox="-30 -30 60 60" width="64" height="64" role="img" aria-label="Direction à suivre"><g transform="rotate(' + Math.round(pc.arrow) + ')"><path d="M0 -24 L16 14 L0 6 L-16 14 Z" fill="currentColor"/></g></svg><div>' + h + "</div></div>";
-  e.innerHTML = h;
+  if (go && pc.sure && !pc.done) {
+    h += '<div class="' + (away ? "st-bad" : "") + '">' + (away ? "Hors parcours : " + km(pc.off) + " du tracé" : pc.dir < 0 ? "Sens inverse" : "Sur le parcours") + " · reste " + km(pcLeft()) + (pc.dir < 0 ? " jusqu’au départ" : "") + "</div>";
+    var nx = pc.turns && !away ? routeNextTurn(r, pc.s, pc.dir) : null; if (nx && nx.inM < 400) h += '<div class="pc-turn">' + (nx.turn.dir === "droite" ? "↱" : "↰") + " Dans " + km(Math.max(0, Math.round(nx.inM / 10) * 10)) + " : " + esc(turnWords(nx.turn)) + "</div>";
+  } else if (!go) h += '<div class="muted">' + esc(r.name) + " · " + km(r.total) + (gps.on ? " · en attente d’une position" : "") + "</div>";
+  if (go && pc.sure && !pc.done && !away) {
+    var cl = pcClimb(); if (cl) h += "<div>" + (cl.in > 0 ? "↗ Montée dans " + km(Math.round(cl.in / 10) * 10) + " : " : "↗ Montée : encore ") + fr(cl.up) + " m sur " + km(Math.round(cl.left / 10) * 10) + " (" + fr(cl.pct) + " %)</div>";
+    if (pc.eta) h += "<div>Arrivée" + (pc.dir < 0 ? " au départ" : "") + " vers " + mtHour(pc.eta / 1000) + "</div>";
+    if (pcCapOver()) h += '<div class="st-bad"><b>FC ' + lastCur + " : plafond de " + setup.cap + " dépassé." + (pc.delta > 2 ? " Ralentis, laisse partir le fantôme." : " Ralentis.") + "</b></div>";
+  }
+  if (pc.weak) h += '<div class="muted">GPS imprécis : position en attente.</div>';
+  if (pc.arrow !== null && pc.arrow !== undefined && go && pc.sure && !pc.done) h = '<div class="pc-row"><svg class="pc-arrow" viewBox="-30 -30 60 60" width="64" height="64" role="img" aria-label="Direction à suivre"><g transform="rotate(' + Math.round(pc.arrow) + ')"><path d="M0 -24 L16 14 L0 6 L-16 14 Z" fill="currentColor"/></g></svg><div>' + h + "</div></div>";
+  e.innerHTML = h + pcProfile();
 }
 // ---- Plein écran ----
 function pcFull(on) {
@@ -6826,6 +7037,7 @@ function pcFull(on) {
   setTimeout(function () { if (liveCarte) liveCarte.resize(); }, 120);
 }
 function initParcours() {
+  pc.talk = sget("polar-annonce-km") !== "0"; $("pcTalk").checked = pc.talk; $("pcTalk").onchange = function () { pc.talk = this.checked; sset("polar-annonce-km", this.checked ? "1" : "0"); }; $("pcAlt").onclick = pcIgn;
   pcLoad(); pcInfo(); $("pcTurns").checked = pc.turns;
   $("pcSel").onchange = async function () {
     var v = this.value; clearError();
@@ -6845,6 +7057,110 @@ function initParcours() {
   renderGps(); pcHud();
 }
 
+// ================= 9 ter. MÉTÉO DE LA SORTIE ET RADAR DE PLUIE =================
+// Aucun envoi sans action de l'utilisateur ; positions arrondies à environ 1 km ; sans données récentes on affiche « inconnu », jamais « pas de pluie ».
+var mt = { cfg: { watch: false, link: "" }, radar: false, layer: null, frames: [], host: "", at: 0, timer: null, last: 0, busy: false, now: null, said: {}, trip: null, place: null };
+try { Object.assign(mt.cfg, jget("polar-meteo", {})); } catch (e) { quiet(e); }
+function mtSave() { jset("polar-meteo", { watch: !!mt.cfg.watch, link: String(mt.cfg.link || "") }); }
+function mtHour(s) { return new Date(s * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h "); }
+async function mtGet(url, ms) { var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 12000); try { var r = await fetch(url, { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" }); if (!r.ok) throw new Error("service indisponible (" + r.status + ")"); return r; } catch (e) { throw new Error(e.name === "AbortError" ? "pas de réponse du service" : /Failed to fetch|NetworkError/i.test(e.message) ? "pas de réseau ou service injoignable" : e.message); } finally { clearTimeout(t); } }
+async function mtForecast(P) {
+  var la = P.map(function (p) { return p.lat; }).join(","), lo = P.map(function (p) { return p.lon; }).join(",");
+  var u = "https://api.open-meteo.com/v1/forecast?timeformat=unixtime&latitude=" + la + "&longitude=" + lo;
+  return mtParse(await (await mtGet(u + "&minutely_15=precipitation,snowfall,wind_gusts_10m,temperature_2m,weather_code&forecast_minutely_15=40&models=meteofrance_seamless")).json());
+}
+async function mtSky(p) { // ressenti, probabilité, coucher du soleil : facultatif, l'absence n'empêche rien
+  try { var j = await (await mtGet("https://api.open-meteo.com/v1/forecast?timeformat=unixtime&latitude=" + p.lat + "&longitude=" + p.lon + "&hourly=apparent_temperature,precipitation_probability&forecast_hours=3&daily=sunset&forecast_days=1&timezone=auto")).json(); return { feel: j.hourly.apparent_temperature[0], prob: Math.max.apply(null, j.hourly.precipitation_probability.filter(function (v) { return v !== null; })), sunset: j.daily.sunset[0] }; } catch (e) { quiet(e); return {}; }
+}
+function mtHere() { return new Promise(function (ok, no) { var l = live && live.track && live.track.p[live.track.p.length - 1]; if (gps.on && l) return ok({ lat: l.lat, lon: l.lon }); if (!navigator.geolocation) return no(new Error("position indisponible")); navigator.geolocation.getCurrentPosition(function (p) { ok({ lat: p.coords.latitude, lon: p.coords.longitude }); }, function () { no(new Error("position indisponible ou refusée")); }, { enableHighAccuracy: false, maximumAge: 600000, timeout: 20000 }); }); }
+async function mtFind(name) { name = name.trim().slice(0, 60); if (name.length < 2) throw new Error("écris le nom d’une commune"); var j = await (await mtGet("https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=" + encodeURIComponent(name))).json(), r = j.results && j.results[0]; if (!r) throw new Error("lieu introuvable"); return { lat: r.latitude, lon: r.longitude, name: r.name + (r.admin2 || r.admin1 ? " (" + (r.admin2 || r.admin1) + ")" : "") }; }
+async function mtWhere() { var w = $("mtWhere").value; if (w === "route") { if (!pc.route) throw new Error("choisis d’abord un parcours ci-dessus, ou « Autour de moi »"); return { route: pc.route, name: pc.route.name }; } var p = w === "here" ? await mtHere() : await mtFind($("mtPlace").value); return { place: p, name: w === "here" ? "Autour de toi" : p.name }; }
+// ---- Avant de partir ----
+function mtVerdict(t) { var k = mtRain(t.max), L = []; L.push(t.snow > 0.05 ? "neige" : k ? MT_RAIN[k] + " au plus fort" : "pas de pluie prévue"); if (t.storm) L.push("risque d’orage"); if (t.gust >= 50) L.push("rafales à " + fr(t.gust) + " km/h"); if (t.tmin <= 1 && (t.mm > 0.1 || t.snow > 0)) L.push("verglas possible"); return L.join(", "); }
+function mtStrip(t) {
+  var top = Math.max(2, t.max); return '<div class="mt-strip" role="img" aria-label="Pluie prévue par quart d’heure">' + t.steps.map(function (s) { var k = mtRain(s.mm); return '<div class="mt-col"><span class="mt-mm">' + (s.mm >= 0.05 ? fr(s.mm, 1) : "0") + '</span><span class="mt-bar"><i class="mt-k' + k + '" style="height:' + Math.round(100 * Math.min(1, s.mm / top)) + '%"></i></span><b>' + mtHour(s.at).replace(" h ", ":") + "</b><small>" + (s.km === null ? "" : "km " + fr(s.km, 1)) + "</small><small>" + (s.temp === null || s.temp === undefined ? "" : fr(s.temp) + "°") + "</small></div>"; }).join("") + '</div><p class="muted">Pluie en mm par quart d’heure, à l’endroit où tu serais.</p>';
+}
+function mtHtml(name, P, W, sky, now) {
+  var pl = mtPlan(P, W, now, sky.sunset), dur = P[P.length - 1].t, t = pl.now, b = pl.best; if (!t) return '<p class="warn-t">Prévision détaillée trop courte pour une sortie de ' + clock(dur) + " : limite-toi à 5 h environ.</p>";
+  var bad = mtRain(t.max) >= 2 || t.storm || t.gust >= 60, h = '<p class="mt-head">' + esc(name) + " · " + clock(dur) + '</p><p class="mt-main ' + (bad ? "st-bad" : mtRain(t.max) ? "st-mid" : "st-ok") + '">Départ maintenant : ' + esc(mtVerdict(t)) + ".</p>";
+  if (t.mm >= 0.1) { var s = t.steps.filter(function (x) { return x.mm >= 0.1; })[0]; h += "<p>Pluie à partir de " + mtHour(s.at) + (s.km === null ? "" : ", vers le km " + fr(s.km, 1)) + " · " + fr(t.mm, 1) + " mm au total.</p>"; }
+  h += mtStrip(t);
+  h += b ? '<p class="mt-best"><b>Meilleur départ : ' + mtHour(b.t0) + "</b> · " + esc(mtVerdict(b)) + " (" + fr(b.mm, 1) + " mm au lieu de " + fr(t.mm, 1) + ").</p>" : t.score > 4 ? "<p>Pas de créneau nettement meilleur dans les 6 prochaines heures.</p>" : "";
+  if (isFinite(sky.feel)) h += '<p class="muted">Ressenti au départ : ' + fr(sky.feel) + " °C" + (isFinite(sky.prob) ? " · probabilité de pluie dans les 3 h : " + sky.prob + " %" : "") + ".</p>";
+  if (sky.sunset && now < sky.sunset && now + dur > sky.sunset) h += '<p class="st-mid">Coucher du soleil à ' + mtHour(sky.sunset) + " : tu finirais de nuit, prends une lampe.</p>"; else if (sky.sunset && now > sky.sunset) h += '<p class="st-mid">Il fait nuit : lampe et vêtements clairs.</p>';
+  return h + '<p class="muted">Prévision demandée à ' + mtHour(now) + ". C’est un modèle, pas une mesure : compare avec le radar juste avant de partir.</p>";
+}
+async function mtGo() {
+  var o = $("mtOut"), b = $("mtGo"); if (mt.busy) return; mt.busy = true; b.disabled = true; o.innerHTML = '<p class="muted">Recherche de la prévision…</p>';
+  try {
+    var w = await mtWhere(), v = MT_PACE[setup.activity] || 1.4, P = mtPoints(w.route || w, v, +$("mtDur").value * 60), R = await Promise.all([mtForecast(P), mtSky(P[0])]), now = Date.now() / 1000;
+    mt.place = { lat: P[0].lat, lon: P[0].lon }; o.innerHTML = mtHtml(w.name, P, R[0], R[1], now); var t = mtTrip(P, R[0], now); mt.trip = t ? { at: now, mm: t.mm, temp: t.tmin, gust: t.gust, feel: R[1].feel } : null;
+  } catch (e) { o.innerHTML = '<p class="warn-t">Météo inconnue : ' + esc(e.message) + ".</p>"; }
+  mt.busy = false; b.disabled = false;
+}
+function mtRoute() { var s = $("mtWhere"); if (!s) return; if (!pc.route && s.value === "route") s.value = "here"; else if (pc.route) s.value = "route"; $("mtOut").innerHTML = ""; mtForm(); }
+function mtForm() { var v = $("mtWhere").value; $("mtPlaceL").hidden = v !== "place"; $("mtDurL").hidden = v === "route"; }
+// ---- Radar sur la carte ----
+async function rdFrames() { if (mt.frames.length && Date.now() - mt.at < 120000) return mt.frames; var j = await (await mtGet("https://api.rainviewer.com/public/weather-maps.json")).json(), F = j && j.radar && j.radar.past; if (!Array.isArray(F) || !F.length || !/^https:\/\/tilecache\.rainviewer\.com$/.test(j.host)) throw new Error("radar indisponible"); mt.frames = F.filter(function (f) { return f.time > 0 && /^\/v2\/radar\/[\w]+$/.test(f.path); }); mt.host = j.host; mt.at = Date.now(); return mt.frames; }
+function rdAge(f) { return Math.round((Date.now() / 1000 - f.time) / 60); }
+function rdShow(i) {
+  var c = liveCarte, f = mt.frames[i]; if (!c || !c.ok || !f) return; var old = mt.layer;
+  mt.layer = Leaf.tileLayer(mt.host + f.path + "/256/{z}/{x}/{y}/2/1_1.png", { maxNativeZoom: 7, maxZoom: 19, opacity: 0.55, zIndex: 5, attribution: "Radar © RainViewer" }).addTo(c.map); if (old) setTimeout(function () { try { c.map.removeLayer(old); } catch (e) { quiet(e); } }, 350);
+  var a = rdAge(f), last = i === mt.frames.length - 1; $("mtHud").dataset.radar = (last ? "Radar de " : "Il y a " + a + " min · ") + mtHour(f.time) + (last ? a > 20 ? " : image ancienne, pluie actuelle inconnue" : " (il y a " + a + " min)" : ""); mtHud();
+}
+async function rdToggle(on) {
+  mt.radar = on === undefined ? !mt.radar : on; clearInterval(mt.timer); mt.timer = null; var b = $("rdBtn"); b.setAttribute("aria-pressed", mt.radar); b.textContent = mt.radar ? "Masquer le radar" : "Radar de pluie"; delete $("mtHud").dataset.radar;
+  if (!mt.radar) { if (mt.layer && liveCarte && liveCarte.ok) liveCarte.map.removeLayer(mt.layer); mt.layer = null; mtHud(); renderGps(); return; }
+  renderGps(); $("mtHud").dataset.radar = "Chargement du radar…"; mtHud();
+  try {
+    await rdFrames(); ensureLiveCarte(); if (!mt.radar) return; if (!gps.on && !pc.route && mt.place && liveCarte.ok) liveCarte.map.setView([mt.place.lat, mt.place.lon], 9); else if (liveCarte.ok && liveCarte.map.getZoom() > 11) liveCarte.map.setZoom(10);
+    var n = mt.frames.length, i = Math.max(0, n - 7), hold = 0; rdShow(n - 1); // une heure d'images, puis arrêt sur la dernière
+    mt.timer = setInterval(function () { if (document.hidden || tab !== "live") return; if (hold-- > 0) return; if (i >= n) { clearInterval(mt.timer); mt.timer = null; rdShow(n - 1); return; } rdShow(i++); }, 900);
+  } catch (e) { $("mtHud").dataset.radar = "Radar inconnu : " + e.message + "."; mtHud(); }
+}
+// ---- Pendant la sortie ----
+async function rdMap(f, tx, ty) { // 2 × 2 tuiles autour du point, converties en niveaux de pluie
+  var M = new Uint8Array(512 * 512), c = document.createElement("canvas"); c.width = c.height = 256; var g = c.getContext("2d", { willReadFrequently: true });
+  for (var k = 0; k < 4; k++) { var bm = await createImageBitmap(await (await mtGet(mt.host + f.path + "/256/7/" + (tx + k % 2) + "/" + (ty + (k >> 1)) + "/2/0_0.png")).blob()); g.clearRect(0, 0, 256, 256); g.drawImage(bm, 0, 0); var d = g.getImageData(0, 0, 256, 256).data; for (var y = 0; y < 256; y++) for (var x = 0; x < 256; x++) { var i = 4 * (y * 256 + x); M[(y + 256 * (k >> 1)) * 512 + x + 256 * (k % 2)] = rdLevel(d[i], d[i + 1], d[i + 2], d[i + 3]); } } return M;
+}
+async function rdLocal(p, path) { // pluie au radar maintenant et dans les 30 min
+  var F = await rdFrames(), a = F[F.length - 1], b = F[F.length - 4]; if (!b || rdAge(a) > 25) return { k: "inconnu" };
+  var q = rdPix(p.lat, p.lon, 7), tx = Math.floor(q.x / 256 - 0.5), ty = Math.floor(q.y / 256 - 0.5), A = await rdMap(a, tx, ty), B = await rdMap(b, tx, ty), mv = rdMotion(B, A, 512, 64), sure = rdSure(mv), age = rdAge(a);
+  var L = rdAhead(A, 512, sure ? { dx: mv.dx, dy: mv.dy } : { dx: 0, dy: 0 }, (a.time - b.time) / 60, function (t) { var z = rdPix(path(t).lat, path(t).lon, 7); return { x: z.x - tx * 256, y: z.y - ty * 256 }; }), s = rdSum(L);
+  if (s.k === "arrive") { s.in = Math.max(5, s.in - Math.round(age / 5) * 5); if (!sure) s = { k: "proche" }; } if (s.k === "pleut" && !sure) s.end = null;
+  if (s.k === "sec" && !sure && rdAt(A, 512, q.x - tx * 256, q.y - ty * 256, 12) >= 2) s = { k: "proche" }; s.at = a.time; return s;
+}
+function mtPath(lat, lon) { // où tu seras dans t minutes : sur le parcours si on te suit, sinon sur place
+  var v = live.track.pace((Date.now() - live.startMs) / 1000) || 1.4; return function (t) { return pc.route && pc.sure && pc.on ? routeAtDist(pc.route, Math.max(0, Math.min(pc.route.total, pc.s + pc.dir * v * t * 60))) : { lat: lat, lon: lon }; };
+}
+function mtTick(f) { if (rec && !rec.meta.meteo && mt.trip && Date.now() / 1000 - mt.trip.at < 10800) rec.meta.meteo = { temp: mt.trip.temp, mm: Math.round(mt.trip.mm * 10) / 10, gust: mt.trip.gust };
+  if (!mt.cfg.watch || !rec || Date.now() - mt.last < (mt.now && mt.now.k === "inconnu" ? 180000 : 600000) || !(f.acc <= 50)) return; mt.last = Date.now(); mtCheck(f).catch(quiet); }
+async function mtCheck(f) {
+  var path = mtPath(f.lat, f.lon), near = { lat: mtRound(f.lat), lon: mtRound(f.lon) }, r = { k: "inconnu" }, storm = false;
+  try { r = await rdLocal(near, path); } catch (e) { quiet(e); }
+  try { var W = await mtForecast([near]), now = Date.now() / 1000; storm = W[0].code.some(function (c, i) { return c >= 95 && W[0].t[i] > now && W[0].t[i] < now + 5400; }); if (r.k === "sec" || r.k === "proche" || r.k === "inconnu") { var n = W[0].t.findIndex(function (t, i) { return t > now && t < now + 3600 && W[0].rain[i] >= 0.25; }); if (n >= 0) r.model = W[0].t[n] - 900; } } catch (e) { quiet(e); }
+  r.storm = storm; mt.now = r; mtHud(); mtWarn(r);
+}
+function mtWarn(r) {
+  var once = function (k, min, words, sound) { if (Date.now() - (mt.said[k] || 0) < min * 60000) return; mt.said[k] = Date.now(); pcSay(words, [150, 80, 150, 80, 150], sound || SOUNDS.dans); };
+  if (r.storm) once("orage", 45, "Risque d’orage dans l’heure et demie. Évite les crêtes et les arbres isolés, rentre si tu peux.", SOUNDS.plafond);
+  if (r.k === "arrive") once("pluie", 30, (r.lvl >= 4 ? "Forte pluie" : "Pluie") + " probable dans environ " + r.in + " minutes."); else if (r.k === "proche") once("proche", 60, "Averses à proximité.");
+}
+function mtWords(r) { var m = { sec: "aucune pluie au radar", proche: "averses à proximité, heure d’arrivée incertaine", inconnu: "inconnue (pas de données récentes)" }; return r.k === "pleut" ? (r.lvl >= 4 ? "forte pluie" : "il pleut") + " au radar" + (r.end ? ", fin possible dans " + r.end + " min" : "") : r.k === "arrive" ? "probable dans environ " + r.in + " min" : m[r.k]; }
+function mtHud() {
+  var e = $("mtHud"), h = "", r = mt.now; if (!e) return; if (e.dataset.radar) h += "<div>" + esc(e.dataset.radar) + "</div>";
+  if (mt.cfg.watch && gps.on) h += r ? '<div class="' + (r.k === "pleut" || r.k === "arrive" ? "st-mid" : "") + '">Pluie : ' + esc(mtWords(r)) + (r.at ? " · image de " + mtHour(r.at) : "") + "</div>" + (r.model ? "<div>Le modèle en prévoit vers " + mtHour(r.model) + ".</div>" : "") + (r.storm ? '<div class="st-bad">Risque d’orage dans l’heure et demie.</div>' : "") : '<div class="muted">Pluie : première vérification au prochain point GPS de l’enregistrement.</div>';
+  e.innerHTML = h; e.hidden = !h;
+}
+function initMeteo() {
+  $("mtWhere").onchange = function () { $("mtOut").innerHTML = ""; mtForm(); }; $("mtGo").onclick = mtGo; $("mtPlace").onkeydown = function (e) { if (e.key === "Enter") mtGo(); };
+  $("mtWatch").checked = !!mt.cfg.watch; $("mtWatch").onchange = function () { mt.cfg.watch = this.checked; mt.last = 0; mtSave(); mtHud(); };
+  $("mtRadar").onclick = async function () { if ($("mtWhere").value !== "route" || !pc.route) { try { var w = await mtWhere(); if (w.place) mt.place = { lat: w.place.lat, lon: w.place.lon }; } catch (e) { $("mtOut").innerHTML = '<p class="warn-t">Radar : ' + esc(e.message) + ".</p>"; return; } } setTab("live"); rdToggle(true); $("gpsCard").scrollIntoView({ block: "start" }); };
+  $("rdBtn").onclick = function () { rdToggle(); };
+  var link = function () { var u = String(mt.cfg.link || ""), ok = /^https:\/\/[^\s"'<>]+$/.test(u); $("mtLinkGo").hidden = !ok; if (ok) $("mtLinkGo").href = u; }; $("mtLink").value = mt.cfg.link || ""; $("mtLink").onchange = function () { mt.cfg.link = this.value.trim(); mtSave(); link(); }; link();
+  mtRoute();
+}
+
 // ================= 10. MUSCULATION : séance, repos, carnet =================
 var liftCfg = { bw: 0, voice: true, auto: true, ex: "dc_halt", target: 10, restMode: "temps", rest: 90, restHr: 110, loads: {}, custom: [], shoulder: true, shLimit: 100 };
 try { var l0 = JSON.parse(sget("polar-lift")); if (l0) Object.keys(liftCfg).forEach(function (k) { if (typeof l0[k] === typeof liftCfg[k]) liftCfg[k] = l0[k]; }); if (!Array.isArray(liftCfg.custom)) liftCfg.custom = []; } catch (e) { /* stockage indisponible */ }
@@ -6861,7 +7177,10 @@ function loadLabel(e) { return e.kind === "corps" ? "Lest (kg)" : e.n === 2 ? "C
 function exOptions(sel, extra) { var l = exercises(); if (extra && !l.some(function (e) { return e.id === extra.ex; })) l = l.concat([{ id: extra.ex, name: extra.name }]); return l.map(function (e) { return '<option value="' + esc(e.id) + '"' + (e.id === sel ? " selected" : "") + ">" + esc(e.name) + "</option>"; }).join(""); }
 function newSet(exId, from, to, reps, auto, dur) { var e = exerciseOf(exId); return { ex: e.id, name: e.name, kind: e.kind, k: e.k || 0, n: e.n || 1, from: from, to: to, reps: reps, auto: auto, load: +liftCfg.loads[e.id] || 0, dur: (dur || []).map(function (v) { return Math.round(v * 100) / 100; }) }; }
 function liftText(m) { var s = liftSummary(Object.assign({}, m, { bw: bwOf(m) })); return !s ? "" : " · " + s.sets + " séries · " + fr(s.reps) + " répétitions" + (s.volume ? " · " + fr(s.volume) + " kg" : ""); }
-function say(txt) { if (!window.speechSynthesis) return beep(SOUNDS.tick); var u = new SpeechSynthesisUtterance(txt); u.lang = "fr-FR"; u.rate = 1.15; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+// Voix : celle d'Android dans l'appli (la page n'y a pas accès à la synthèse vocale), sinon celle du navigateur, sinon un bip
+function voiceNative() { try { var c = window.Capacitor; return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.NativeSpeech || null; } catch (e) { return null; } }
+function say(txt) { var nv = voiceNative(); if (nv) { nv.speak({ text: String(txt).slice(0, 300) }).catch(function () { beep(SOUNDS.tick); }); return; }
+  if (!window.speechSynthesis) return beep(SOUNDS.tick); var u = new SpeechSynthesisUtterance(txt); u.lang = "fr-FR"; u.rate = 1.15; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 
 // ---- Pendant la séance ----
 function liftBegin() {
