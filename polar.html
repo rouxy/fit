@@ -1284,6 +1284,11 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 #gpsCard.gps-plein #mtHud { order: 2 }
 .st-ok { color: var(--c-34d399) } .st-mid { color: var(--c-fbbf24) } .st-bad { color: var(--c-f87171) }
 .pc-prof { display: block; width: 100%; height: 58px; margin-top: 10px } .pp-all { fill: var(--c-475569); opacity: 0.55 } .pp-done { fill: #7c3aed; opacity: 0.8 } .pp-me { fill: #a3e635; stroke: #1b1b18; stroke-width: 2 } .pp-ghost { fill: #fff; stroke: #7c3aed; stroke-width: 3 } .pp-lab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px }
+.sp-recent,.sp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sp-recent{margin-bottom:12px}#spGroups h3{margin:16px 0 8px;font-size:14px;color:var(--c-94a3b8)}
+.sp-tile{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;min-height:52px;border-radius:14px;padding:8px 12px;font-size:15px;line-height:1.2}.sp-tile svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--mark);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sp-tile[aria-pressed=true]{outline:2px solid var(--mark);outline-offset:-1px;font-weight:700}.sp-go{width:100%;min-height:58px;font-size:18px;border-radius:14px;margin:4px 0 8px}
+#spSetup details{border-top:1px solid var(--c-334155);padding:6px 0}#spSetup details>summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}#spSetup details>summary::before{content:"▸";margin-right:8px;color:var(--mark)}#spSetup details[open]>summary::before{content:"▾"}
+@media (min-width:760px){.sp-recent,.sp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
@@ -1377,26 +1382,24 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 
   <section class="page" id="page-free" hidden>
     <div class="card g-hrcard" id="freeHero"></div>
-    <p class="muted" style="margin:0 0 12px">Prépare et lance une séance sans plan : course, marche, nordique, vélo, musculation libre. Les mesures s’affichent dans l’onglet « Direct ».</p>
-    <div class="card">
-      <div class="section-head"><h2>Ma séance</h2><button class="btn-sm btn-outline" id="btnBig">Grand affichage</button></div>
-      <div class="opts">
-        <label>Activité<select id="sAct"><option value="course">Course</option><option value="nordique">Marche nordique</option><option value="velo">Vélo</option><option value="muscu">Musculation</option><option value="autre">Autre sport</option><option value="jour">Quotidien</option></select></label>
-        <label>Zone cible<select id="sZone"><option value="0">Aucune</option><option value="1">Z1 Très léger</option><option value="2">Z2 Léger</option><option value="3">Z3 Modéré</option><option value="4">Z4 Intense</option><option value="5">Z5 Maximal</option></select></label>
-        <label>Plafond FC (bpm)<input type="number" id="sCap" min="60" max="230" placeholder="aucun"></label>
-        <label>Alertes<select id="sAlert"><option value="son">Son</option><option value="voix">Voix</option><option value="aucune">Aucune</option></select></label>
-        <button class="btn-sm btn-outline" id="sTest">Tester</button>
-      </div>
-      <p class="muted" id="targetInfo"></p>
-      <label class="check"><input type="checkbox" id="sExtras"> Capter aussi le mouvement et le PPG pendant le sport (cadence, qualité du signal)</label>
-      <label class="check"><input type="checkbox" id="sNqGyro"> Marche nordique : gyroscope du bras (cadence, amplitude, poussée) · à mettre sur l’avant-bras · onglet « Nordique » pour l’analyse</label>
-      <label class="check"><input type="checkbox" id="sKeep"> Garder la page active écran éteint (expérimental : son inaudible, consomme un peu plus de batterie)</label>
-      <div class="stack" id="arm2Box"><button class="btn-outline" type="button" id="arm2Btn">Connecter un second capteur (bras droit)</button><p class="muted" id="arm2Status" role="status"></p></div>
+    <div class="card" id="spCard">
+      <div class="section-head"><h2>Activité</h2></div>
+      <div id="spRecent" class="sp-recent" role="group" aria-label="Activités récentes"></div>
+      <details id="spAll"><summary>Toutes les activités</summary><div id="spGroups"></div></details>
+      <select id="sAct" hidden aria-label="Activité"></select>
+    </div>
+    <div class="card" id="spSetup">
+      <div class="section-head"><h2 id="spName"></h2><button class="btn-sm btn-outline" id="btnBig">Grand affichage</button></div>
+      <button class="btn-main sp-go" id="spGo"></button><p class="muted" id="spState" role="status"></p>
+      <div id="spOut">
       <label class="check"><input type="checkbox" id="sGps"> GPS de cet appareil (téléphone, en extérieur)</label>
+      <details id="pcWrap"><summary>Parcours ou fantôme</summary>
       <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" title="Envoie le tracé à l’IGN pour obtenir l’altitude du terrain" hidden>Ajouter le relief (IGN)</button></div>
       <label class="check"><input type="checkbox" id="pcTurns" checked> Indications de virage (voix, son ou vibration selon « Alertes »)</label>
       <label class="check"><input type="checkbox" id="pcTalk" checked> Annonce à chaque kilomètre : fantôme et heure d’arrivée (si « Alertes » = voix)</label>
       <p class="muted" id="pcInfo"></p>
+      </details>
+      <div id="spMt">
       <details id="mtBox"><summary>Météo de la sortie</summary>
         <div class="opts" style="margin-top:10px"><label>Où<select id="mtWhere"><option value="route">Sur le parcours choisi</option><option value="here">Autour de moi</option><option value="place">Dans un lieu</option></select></label><label id="mtPlaceL" hidden>Lieu<input id="mtPlace" type="search" autocomplete="off" placeholder="Commune"></label><label id="mtDurL" hidden>Durée<select id="mtDur"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>1 h</option><option value="90">1 h 30</option><option value="120">2 h</option><option value="180">3 h</option></select></label>
           <button class="btn-sm btn-main" id="mtGo">Voir la météo</button><button class="btn-sm btn-outline" id="mtRadar">Voir le radar</button></div>
@@ -1404,15 +1407,31 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
         <label class="check"><input type="checkbox" id="mtWatch"> Surveiller la pluie pendant la sortie (toutes les 10 min, avec du réseau)</label>
         <div class="opts"><label>Ma page météo (facultatif)<input id="mtLink" type="url" placeholder="https://…"></label><a class="btn-sm btn-outline" id="mtLinkGo" target="_blank" rel="noopener noreferrer" hidden>Ouvrir ma page météo</a></div>
         <p class="muted">Rien n’est envoyé tant que tu n’appuies pas sur un bouton ou ne coches pas la surveillance. Les services reçoivent une position arrondie à environ 1 km. Prévision : Open-Meteo, d’après le modèle AROME de Météo-France (CC BY 4.0). Radar : <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a>.</p></details>
-      <details><summary>Enchaînement libre (pilates, mobilité, circuit)</summary>
+      </div>
+      </div>
+      <label class="check" id="nqRow"><input type="checkbox" id="sNqGyro"> Gyroscope du bras (cadence, amplitude, poussée) · à mettre sur l’avant-bras · analyse du geste après la sortie</label>
+      <details id="flowBox"><summary>Enchaînement minuté</summary>
         <div class="stack" style="margin-top:10px"><label>Un exercice par ligne, avec sa durée<textarea id="flowText" rows="6" style="width:100%" spellcheck="false"></textarea></label>
           <div class="opts"><button class="btn-sm btn-main" id="flowStart">▶ Lancer l’enchaînement</button><b id="flowState" role="status"></b></div>
-          <p class="muted">Exemples de durée : « 45 », « 45 s », « 1:30 », « 2 min ». « ×3 » sur la dernière ligne répète la liste. L’enregistrement démarre tout seul (type d’activité choisi plus haut) ; chaque exercice est annoncé et marqué dans la séance.</p></div></details>
-      <details><summary>Fractionné</summary>
+          <p class="muted">Exemples de durée : « 45 », « 45 s », « 1:30 », « 2 min ». « ×3 » sur la dernière ligne répète la liste. L’enregistrement démarre tout seul ; chaque exercice est annoncé et marqué dans la séance.</p></div></details>
+      <details id="ivBox"><summary>Fractionné</summary>
         <div class="opts" style="margin-top:10px">
           <label>Échauffement (min)<input type="number" id="iWarm" min="0" max="60"></label><label>Effort (s)<input type="number" id="iWork" min="10" max="3600"></label><label>Récupération (s)<input type="number" id="iRest" min="10" max="3600"></label><label>Répétitions<input type="number" id="iReps" min="1" max="50"></label><label>Retour au calme (min)<input type="number" id="iCool" min="0" max="60"></label>
           <button class="btn-sm btn-main" id="ivStart">▶ Lancer le fractionné</button><b id="ivState" role="status"></b>
         </div><p class="muted">L’enregistrement démarre tout seul. La zone cible ne s’applique qu’aux phases d’effort.</p></details>
+      <details id="spZoneBox"><summary id="spZoneSum">Zone cible et alertes</summary>
+      <div class="opts" style="margin-top:10px">
+        <label>Zone cible<select id="sZone"><option value="0">Aucune</option><option value="1">Z1 Très léger</option><option value="2">Z2 Léger</option><option value="3">Z3 Modéré</option><option value="4">Z4 Intense</option><option value="5">Z5 Maximal</option></select></label>
+        <label>Plafond FC (bpm)<input type="number" id="sCap" min="60" max="230" placeholder="aucun"></label>
+        <label>Alertes<select id="sAlert"><option value="son">Son</option><option value="voix">Voix</option><option value="aucune">Aucune</option></select></label>
+        <button class="btn-sm btn-outline" id="sTest">Tester</button>
+      </div>
+      <p class="muted" id="targetInfo"></p></details>
+      <details id="spMore"><summary>Plus de réglages</summary>
+      <label class="check"><input type="checkbox" id="sExtras"> Capter aussi le mouvement et le PPG pendant le sport (cadence, qualité du signal)</label>
+      <label class="check"><input type="checkbox" id="sKeep"> Garder la page active écran éteint (expérimental : son inaudible, consomme un peu plus de batterie)</label>
+      <div class="stack" id="arm2Box"><button class="btn-outline" type="button" id="arm2Btn">Connecter un second capteur (bras droit)</button><p class="muted" id="arm2Status" role="status"></p></div>
+      </details>
     </div>
     <div class="card" id="liftCard" hidden><div class="section-head"><h2>Musculation</h2></div>
       <div class="opts"><label>Exercice<select id="lEx"></select></label><label><span id="lLoadLabel"></span><input type="number" id="lLoad" min="0" max="1000" step="0.5" placeholder="0"></label><label>Objectif (rép.)<input type="number" id="lTarget" min="1" max="100"></label><label>Fin du repos<select id="lRestMode"><option value="temps">Après une durée</option><option value="fc">Quand la FC redescend</option></select></label><label id="lRestS">Repos (s)<input type="number" id="lRest" min="10" max="900"></label><label id="lRestH">Sous (bpm)<input type="number" id="lRestHr" min="60" max="180"></label></div>
@@ -1430,7 +1449,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
     <div class="notice info" id="profileHint" hidden><span>Les zones utilisent des valeurs par défaut (40 ans, repos 60 bpm). Renseigne ton profil pour qu’elles te correspondent.</span><button class="btn-sm btn-outline" id="goProfile">Régler mon profil</button></div>
     <div class="card g-hrcard" id="liveHero"></div>
     <div hidden><span id="hrVal">--</span><span id="zoneLabel"></span><div id="liveHrDial"></div><span id="avgVal">--</span><span id="sessTime"></span><span id="minVal">--</span><span id="maxVal">--</span><span id="batVal">--</span><div class="progress"><div id="batBar"></div></div></div>
-    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><div id="mtHud" class="pc-hud" hidden></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="rdBtn" aria-pressed="false">Radar de pluie</button><button class="btn-sm btn-outline" id="rdPlay" hidden>↻ Rejouer la dernière heure</button><button class="btn-sm btn-outline" id="gpsFull">⛶ Plein écran</button></div></div>
+    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit" id="pUnit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><div id="mtHud" class="pc-hud" hidden></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="rdBtn" aria-pressed="false">Radar de pluie</button><button class="btn-sm btn-outline" id="rdPlay" hidden>↻ Rejouer la dernière heure</button><button class="btn-sm btn-outline" id="gpsFull">⛶ Plein écran</button></div></div>
     <div class="card" id="gaitCard" hidden><div class="section-head"><h2>Marche et course, d’après le Polar</h2><button class="btn-sm btn-outline" id="gCalib" hidden>Étalonner</button></div>
       <div class="figs"><div><span class="kpi mid" id="gMode">--</span></div><div><span class="kpi mid" id="gSteps">--</span> <span class="unit">pas</span></div><div><span class="kpi mid" id="gCad">--</span> <span class="unit">pas/min</span></div><div><span class="kpi mid" id="gPace">--</span> <span class="unit">min/km, estimé</span></div><div><span class="kpi mid" id="gDist">--</span> <span class="unit">estimés</span></div></div><p class="muted" id="gNote"></p></div>
     <div class="card" id="bikeCard" hidden><div class="section-head"><h2>Vélo · Echo Bike</h2></div><div class="figs"><div><span class="kpi mid" id="bkPow">--</span> <span class="unit">W</span></div><div><span class="kpi mid" id="bkCad">--</span> <span class="unit">tr/min</span></div><div><span class="kpi mid" id="bkSpd">--</span> <span class="unit">km/h</span></div><div><span class="kpi mid" id="bkDist">--</span> <span class="unit">km</span></div><div><span class="kpi mid" id="bkKcal">--</span> <span class="unit">kcal</span></div></div><p class="muted" id="bkNote"></p></div>
@@ -1460,6 +1479,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <details><summary>Comment porter le capteur</summary><ul class="muted"><li>Bracelet sur l’avant-bras, côté poignet (à 2 ou 3 doigts de l’os du poignet), bien serré : il ne doit pas glisser.</li><li>Toujours la même orientation (bouton vers le coude, par exemple), pour la calibration comme pour le match.</li><li>Le capteur résiste à l’eau et à la sueur. Évite qu’il tape contre la raquette ou le mur.</li><li>La fréquence cardiaque est mesurée au passage (moins fiable au bras qu’au poignet pendant un jeu intense).</li></ul></details></div>
     <div class="card" data-mem><div class="section-head"><h2>1 · Vérifier le capteur</h2><button class="btn-sm btn-outline" id="rqCheck">Vérifier gyroscope et mémoire</button></div>
       <pre class="muted" id="rqCheckOut" style="white-space:pre-wrap;margin:0">Connecte le capteur, puis vérifie qu’il propose le gyroscope et l’enregistrement interne.</pre></div>
+    <div class="card" id="rqMt" hidden></div>
     <div class="card" id="rqRecCard"><h2>Enregistrer</h2>
       <p class="muted" data-mem><b>Dans le capteur (recommandé)</b> : le capteur enregistre seul, même si le téléphone est loin, éteint ou dans le sac. Aucune dépendance au Bluetooth pendant le jeu.</p>
       <div class="actions" data-mem><button class="btn-main" id="rqOffStart">▶ Démarrer dans le capteur</button><button class="btn-outline" id="rqOffStop">■ Arrêter l’enregistrement du capteur</button></div>
@@ -1489,7 +1509,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <p class="muted"><b>Dans le capteur</b> : démarre, mets le téléphone dans la poche ou ferme la page. Le capteur enregistre seul (accéléromètre, gyroscope, FC). Garmin garde la trace GPS de la sortie.</p>
       <div class="actions"><button class="btn-main" id="nqOffStart">▶ Démarrer dans le capteur</button><button class="btn-outline" id="nqOffStop">■ Arrêter l’enregistrement du capteur</button></div>
       <p class="muted" id="nqStatus"></p></div>
-    <div class="card" data-nomem><h2>Enregistrer</h2><p class="muted">Enregistre ta sortie en direct : onglet « Séance libre », option « Marche nordique : gyroscope du bras » (capteur sur l’avant-bras). Reviens ici pour l’analyser.</p><div class="actions"><button class="btn-main" data-today="free">Ouvrir Séance libre</button></div></div>
+    <div class="card" data-nomem><h2>Enregistrer</h2><p class="muted">Enregistre ta sortie en direct : onglet « Activités », Marche nordique, avec l’option « Gyroscope du bras » (capteur sur l’avant-bras). Reviens ici pour l’analyser.</p><div class="actions"><button class="btn-main" data-today="free">Ouvrir Séance libre</button></div></div>
     <div class="card"><h2>Analyser</h2>
       <div class="actions" data-mem><button class="btn-main" id="nqFetch">Récupérer l’enregistrement du capteur</button><span class="muted" id="nqFetchMsg"></span></div>
       <div class="opts" style="margin-top:10px"><label>Séance<select id="nqSession"></select></label><button class="btn-sm btn-outline" id="nqRun">Analyser</button><button class="btn-sm btn-outline" id="nqExport">Exporter l’analyse</button></div>
@@ -1511,7 +1531,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
   <section class="page" id="page-sessions" hidden>
     <div class="card"><div class="section-head"><h2>Séances enregistrées dans ce navigateur</h2><div class="actions"><label class="muted">Format CSV <select id="csvFormat"><option value="std">Standard (Python, R)</option><option value="excel">Excel français</option></select></label><label class="muted">Masquer départ et arrivée <select id="sHide"><option value="0">Non</option><option value="200">200 m</option><option value="500">500 m</option></select></label><button class="btn-sm btn-outline" id="btnImport">Importer (JSON, .REC, TCX, GPX)</button><button class="btn-sm btn-outline" id="btnSample">Créer la séance d’exemple</button><input type="file" id="fileInput" accept=".json,.rec,.REC,.tcx,.gpx,.TCX,.GPX" multiple hidden></div></div><div id="sessions"></div><p class="muted" style="margin-top:8px">Le masquage s’applique aux exports GPX, TCX et au rapport imprimé. Les fichiers CSV et JSON gardent le parcours complet.</p></div>
     <div class="card stack" id="replay" hidden>
-      <div class="section-head" style="margin:0"><input id="rName" aria-label="Nom de la séance" maxlength="80"><select id="rAct" aria-label="Activité"><option value="course">Course</option><option value="nordique">Marche nordique</option><option value="velo">Vélo</option><option value="muscu">Musculation</option><option value="autre">Autre sport</option><option value="jour">Quotidien</option></select><div class="actions"><button class="btn-sm btn-outline" id="rPrint">Imprimer / PDF</button><button class="btn-sm btn-outline" id="rPng">PNG</button><button class="btn-sm btn-outline" id="rTcx">TCX</button><button class="btn-sm btn-outline" id="rGpx">GPX</button><button class="btn-sm btn-outline" id="rCard">Carte bilan</button></div><button class="btn-sm btn-outline" id="rClose">Fermer</button></div>
+      <div class="section-head" style="margin:0"><input id="rName" aria-label="Nom de la séance" maxlength="80"><select id="rAct" aria-label="Activité"></select><div class="actions"><button class="btn-sm btn-outline" id="rPrint">Imprimer / PDF</button><button class="btn-sm btn-outline" id="rPng">PNG</button><button class="btn-sm btn-outline" id="rTcx">TCX</button><button class="btn-sm btn-outline" id="rGpx">GPX</button><button class="btn-sm btn-outline" id="rCard">Carte bilan</button></div><button class="btn-sm btn-outline" id="rClose">Fermer</button></div>
       <p class="muted" id="rMeta"></p>
       <div id="rBike"></div>
       <div class="actions"><button class="btn-sm btn-outline" id="rAttach">Ajouter l’activité de la montre (TCX, GPX)</button><input type="file" id="attachInput" accept=".tcx,.gpx,.TCX,.GPX" hidden><span class="muted" id="rAttachDone" role="status"></span></div>
@@ -1604,7 +1624,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.17";
+var APP_VERSION = "6.18";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1919,7 +1939,7 @@ var Sync = (function () {
 var Modules = (function () {
   var KEY = "perflab-modules";
   var LIST = [
-    { id: "muscu", name: "Musculation", desc: "Séance guidée, séance libre, carnet, progression des charges", pages: { suivi: ["strength"], polar: ["plan", "free", "lift"] } },
+    { id: "muscu", name: "Musculation", desc: "Séance guidée, carnet, progression des charges", pages: { suivi: ["strength"], polar: ["plan", "lift"] } },
     { id: "nutrition", name: "Nutrition", desc: "Repas, calories, protéines, bilan de la semaine", pages: { suivi: ["nutrition"] } },
     { id: "velo", name: "Echo Bike", desc: "Programmes de puissance, séance sur le vélo", pages: { polar: ["echo"] } },
     { id: "raquette", name: "Raquette (squash)", desc: "Enregistrement et analyse des matchs", pages: { polar: ["racket"] } },
@@ -3204,10 +3224,33 @@ function hrDialOpts(hr, z) {
   return { min: lo, max: hi, v: hr === null || hr === undefined ? null : hr, text: hr === null || hr === undefined ? "--" : hr, label: "FC", unit: "bpm", zones: zs, ticks: b.concat([mx]).filter(function (x) { return x > lo && x <= hi; }), sub: z >= 0 ? ZONES[z].name : "pas de FC" };
 }
 
+// ================= ACTIVITÉS : une seule table, d'où viennent les noms, les réglages affichés et les mesures utiles =================
+// g : groupe · gps : sortie suivie au GPS · pas : compteur de pas et allure à pied · kmh : vitesse plutôt qu'allure · iv : fractionné · flow : enchaînement minuté · page : a son propre écran
+var SPORTS = {
+  marche: { n: "Marche", g: "pied", gps: 1, pas: 1 }, rando: { n: "Randonnée", g: "pied", gps: 1, pas: 1 },
+  nordique: { n: "Marche nordique", g: "pied", gps: 1, pas: 1, iv: 1 }, course: { n: "Course", g: "pied", gps: 1, pas: 1, iv: 1 },
+  velo: { n: "Vélo", g: "glisse", gps: 1, kmh: 1, iv: 1 }, ski: { n: "Ski de fond", g: "glisse", gps: 1, kmh: 1, iv: 1 },
+  echo: { n: "Echo Bike", g: "cardio", page: "echo", mod: "velo" }, rameur: { n: "Rameur", g: "cardio", iv: 1 }, corde: { n: "Corde à sauter", g: "cardio", iv: 1, flow: 1 }, tapis: { n: "Tapis de course", g: "cardio", pas: 1, iv: 1 }, circuit: { n: "Circuit, HIIT", g: "cardio", iv: 1, flow: 1 },
+  muscu: { n: "Musculation", g: "force", mod: "muscu" }, pilates: { n: "Pilates", g: "force", flow: 1 }, yoga: { n: "Yoga", g: "force", flow: 1 }, mobilite: { n: "Mobilité", g: "force", flow: 1 },
+  raquette: { n: "Raquette", g: "autre", page: "racket", mod: "raquette" }, autre: { n: "Autre sport", g: "autre", gps: 1, pas: 1, iv: 1, flow: 1 }, interieur: { n: "Autre, en intérieur", g: "autre", iv: 1, flow: 1 }, jour: { n: "Quotidien", g: "autre", pas: 1 }
+};
+var SPORT_GROUPS = [["pied", "Dehors, à pied"], ["glisse", "Dehors, glisse et roues"], ["cardio", "Dedans, cardio"], ["force", "Dedans, force et mobilité"], ["autre", "Raquette et autres"]];
+function sportOf(id) { return Object.prototype.hasOwnProperty.call(SPORTS, id) ? SPORTS[id] : SPORTS.autre; }
+// Réglages gardés pour chaque activité ; une activité jamais utilisée part sans zone ni plafond, avec les sons habituels
+var SPORT_KEYS = ["zone", "cap", "alert", "extras", "nqGyro", "warm", "work", "rest", "reps", "cool", "flow"];
+function sportSnap(s) { var o = {}; SPORT_KEYS.forEach(function (k) { o[k] = s[k]; }); var b = s.by[s.activity]; if (b && typeof b.gps === "boolean") o.gps = b.gps; return o; }
+function sportLoad(s, id) { // change d'activité : reprend ses réglages
+  var b = s.by[id]; s.activity = id; s.zone = 0; s.cap = 0; s.nqGyro = false; s.flow = "";
+  if (b) SPORT_KEYS.forEach(function (k) { if (typeof b[k] === typeof s[k]) s[k] = b[k]; });
+  b = s.by[id] = sportSnap(s); if (typeof b.gps !== "boolean") b.gps = !!sportOf(id).gps && id !== "autre"; s.gps = b.gps; return s;
+}
+function sportRecent(list, id) { return [id].concat(list.filter(function (x) { return x !== id && SPORTS[x]; })).slice(0, 4); }
+var FLOW_DEF = { pilates: "Respiration ; 1:00\nLe cent ; 1:00\nPont fessier ; 45\nÉtirement d’une jambe ; 45\nGainage ; 45\nRepos ; 30\n×2", yoga: "Posture de l’enfant ; 1:00\nChat-vache ; 1:00\nFente basse, droite ; 45\nFente basse, gauche ; 45\nTorsion couchée ; 1:00\nRelaxation ; 2 min", mobilite: "Chat-vache ; 45\nRotation thoracique, droite ; 45\nRotation thoracique, gauche ; 45\nHanches 90/90 ; 1:00\nChevilles ; 45", corde: "Corde ; 1:00\nRepos ; 30\n×8", circuit: "Squat ; 40\nRepos ; 20\nPompes ; 40\nRepos ; 20\nGainage ; 40\nRepos ; 20\n×3" };
+
 // ================= 3. STOCKAGE LOCAL ET FORMATS D'EXPORT =================
 var COLS = { hr: ["bpm"], acc: ["x_mg", "y_mg", "z_mg"], gyro: ["x_dps10", "y_dps10", "z_dps10"], ppg: ["optique_1", "optique_2", "optique_3", "ambiante"], ppi: ["ppi_ms", "erreur_ms", "mouvement", "contact", "fc_bpm"], whr: ["bpm"], acc2: ["x_mg", "y_mg", "z_mg"], hr2: ["bpm"], rsc: ["vitesse_mm_s", "cadence_brute"], gps: ["latitude_e7", "longitude_e7", "altitude_dm", "precision_dm", "vitesse_mm_s", "distance_dm"], velo: ["puissance_w", "cadence_tr_min_x10", "vitesse_mm_s", "distance_m", "energie_kcal"] };
 var STREAM_NAME = { hr: "FC", acc: "ACC", gyro: "Gyro", ppg: "PPG", ppi: "PPI", whr: "FC montre", acc2: "ACC bras droit", hr2: "FC bras droit", rsc: "allure", gps: "GPS", velo: "vélo" }, FILE_NAME = { hr: "fc", acc: "acc", gyro: "gyro", ppg: "ppg", ppi: "ppi", whr: "fc_montre", acc2: "acc_droit", hr2: "fc_droit", rsc: "allure_montre", gps: "gps", velo: "velo" };
-var ACTIVITIES = { raquette: "Raquette", course: "Course", nordique: "Marche nordique", velo: "Vélo", autre: "Autre sport", muscu: "Musculation", jour: "Quotidien", hrv: "Test HRV" };
+var ACTIVITIES = { hrv: "Test HRV" }; Object.keys(SPORTS).forEach(function (k) { if (k !== "echo") ACTIVITIES[k] = SPORTS[k].n; });
 var POSITIONS = { couche: "allongé", assis: "assis", debout: "debout" };
 var MAX_S = 48 * 3600; // durée maximale d'une séance
 var SENSOR_CLOCK = { acc: true, gyro: true, ppg: true };
@@ -3482,7 +3525,7 @@ function sessionSignals(S, hr1) {
   var end = Math.min(MAX_S, Math.max(A ? A.t[A.t.length - 1] : 0, P ? P.t[P.t.length - 1] : 0)), o = { t: [], q: [], cad: [], good: null, cadence: null, locked: 0 };
   var cut = function (st, s) { var i = lowerBound(st.t, s - 4), j = lowerBound(st.t, s + 4); return { t: st.t.subarray(i, j), c: st.cols.map(function (c) { return c.subarray(i, j); }) }; };
   for (var s = 4; s <= end - 2; s += 5) {
-    var hr = hr1[Math.floor(s)], a = A && cut(A, s), p = P && cut(P, s), c = a && S.meta.activity !== "muscu" ? cadenceOf(a.t, a.c[0], a.c[1], a.c[2]) : null;
+    var hr = hr1[Math.floor(s)], a = A && cut(A, s), p = P && cut(P, s), c = a && !GAIT_OFF[S.meta.activity] ? cadenceOf(a.t, a.c[0], a.c[1], a.c[2]) : null;
     o.t.push(s); o.cad.push(c === null ? NaN : c); o.q.push(p ? qualityOf(p.t, p.c, hr) : null);
   }
   var q = o.q.filter(function (v) { return v !== null; }), k = o.cad.filter(function (v) { return !isNaN(v); });
@@ -3701,7 +3744,7 @@ function hopsOf(st) {
   for (var c = 1; c <= end; c += GAIT_HOP) out.push(gaitHop(c, pick, end));
   return out;
 }
-var GAIT_OFF = { velo: true, hrv: true, muscu: true };
+var GAIT_OFF = { hrv: true }; Object.keys(SPORTS).forEach(function (k) { if (!SPORTS[k].pas && k !== "raquette") GAIT_OFF[k] = true; });
 function sessionGait(S, M) {
   if (!S.streams.acc || GAIT_OFF[S.meta.activity]) return null;
   if (!S.hops) S.hops = hopsOf(S.streams.acc);
@@ -3731,10 +3774,10 @@ function gaitCsv(S, g, excel) {
 var NA = -2147483648; // valeur absente dans une colonne entière
 var EARTH = 6371008.8;
 function haversine(la1, lo1, la2, lo2) { var r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2), b = Math.sin((lo2 - lo1) * r / 2); return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(a * a + Math.cos(la1 * r) * Math.cos(la2 * r) * b * b))); }
-var MAX_SPEED = { velo: 28, course: 10 }; // m/s, au-delà : saut GPS
+var MAX_SPEED = { velo: 28, course: 10, ski: 20, marche: 4, rando: 4 }; // m/s, au-delà : saut GPS
 
 // Accumule les positions. La même logique sert en direct et en relecture.
-function Track(activity) { this.max = MAX_SPEED[activity] || 14; this.p = []; this.dist = 0; this.gapS = 0; this.rejected = 0; this.v = null; this.up = 0; this.ref = null; this.alts = []; this.anchor = 0; }
+function Track(activity) { this.sport = activity; this.max = MAX_SPEED[activity] || 14; this.p = []; this.dist = 0; this.gapS = 0; this.rejected = 0; this.v = null; this.up = 0; this.ref = null; this.alts = []; this.anchor = 0; }
 // fix : { t (s), lat, lon, alt, acc, spd (m/s), dist (cumul fourni par la montre) } ; null si absent
 Track.prototype.add = function (f, climb) {
   var l = this.p[this.p.length - 1];
@@ -4042,7 +4085,7 @@ function routeEta(r, from, s, dir, el, run, v) {
 // ================= 2 octies. MÉTÉO ET RADAR (fonctions pures) =================
 // Prévision : Open-Meteo (modèle AROME de Météo-France, pas de 15 min sur 6 h). Radar : images RainViewer toutes les 10 min.
 function mtRound(v) { return Math.round(v * 100) / 100; } // environ 1 km : la position exacte n'est jamais envoyée
-var MT_PACE = { course: 2.6, nordique: 1.65, autre: 1.4, velo: 5.5 };
+var MT_PACE = { course: 2.6, nordique: 1.65, marche: 1.5, rando: 1.1, autre: 1.4, velo: 5.5, ski: 2.8 };
 // Points de passage le long du parcours : { lat, lon (arrondis), km, t (s depuis le départ) } ; 6 au plus
 function mtPoints(r, v, dur) {
   if (r.place) return [{ lat: mtRound(r.place.lat), lon: mtRound(r.place.lon), km: 0, t: 0 }, { lat: mtRound(r.place.lat), lon: mtRound(r.place.lon), km: null, t: dur }];
@@ -6197,10 +6240,11 @@ function init() {
 (function () { var b = document.getElementById("navPeek"); if (!b) return; b.addEventListener("click", function () { var on = document.body.classList.toggle("nav-peek-on"); b.setAttribute("aria-expanded", on ? "true" : "false"); }); document.getElementById("navPeek").parentNode.querySelectorAll("nav button").forEach(function (x) { x.addEventListener("click", function () { document.body.classList.remove("nav-peek-on"); b.setAttribute("aria-expanded", "false"); }); }); })();
 
 // ================= 6. SPORT, FORME, SAUVEGARDE =================
-var setup = { activity: "course", zone: 0, cap: 0, alert: "son", extras: true, nqGyro: false, warm: 10, work: 60, rest: 60, reps: 8, cool: 5, position: "assis", hrvDur: 180, gps: false, hide: 200, keep: false };
+var setup = { activity: "course", zone: 0, cap: 0, alert: "son", extras: true, nqGyro: false, warm: 10, work: 60, rest: 60, reps: 8, cool: 5, position: "assis", hrvDur: 180, gps: false, hide: 200, keep: false, flow: "", by: {}, recent: [] };
 try { var savedSetup = JSON.parse(sget("polar-setup")); if (savedSetup) Object.keys(setup).forEach(function (k) { if (typeof savedSetup[k] === typeof setup[k]) setup[k] = savedSetup[k]; }); } catch (e) { /* stockage indisponible */ }
-if (!ACTIVITIES[setup.activity] || setup.activity === "hrv") setup.activity = "course";
-function saveSetup() { sset("polar-setup", JSON.stringify(setup)); }
+if (!ACTIVITIES[setup.activity] || /^(hrv|raquette)$/.test(setup.activity)) setup.activity = "course";
+if (!setup.by || Array.isArray(setup.by)) setup.by = {}; if (!Array.isArray(setup.recent)) setup.recent = [];
+function saveSetup() { setup.by[setup.activity] = sportSnap(setup); sset("polar-setup", JSON.stringify(setup)); }
 
 // ---- Sons et voix ----
 var audio = null;
@@ -6285,7 +6329,7 @@ function liveSignals(hr) {
 // Avant une séance : coupe le PPI (il ralentit la FC) et lance ACC + PPG si demandé
 async function prepareStreams(activity) {
   if (activity === "hrv") return;
-  if (setup.gps && !gps.on && !bikeOn() && activity !== "jour" && activity !== "muscu" && activity !== "raquette" && state !== "demo") gpsStart();
+  if (sportGps(activity) && !gps.on && !bikeOn() && state !== "demo") gps.auto = gpsStart();
   try {
     if (streams.ppi.on && activity !== "jour") await stopStream("ppi");
     var want = activity === "jour" || (activity === "velo" && bikeOn()) ? [] : activity === "raquette" || (activity === "nordique" && setup.nqGyro) ? ["acc", "gyro"] : setup.extras ? ["acc", "ppg"] : activity === "muscu" ? ["acc"] : [];
@@ -6544,7 +6588,7 @@ function bindSetup(id, key, num) { var e = $(id); if (e.type === "checkbox") e.c
   setup[key] = v; saveSetup(); zoneAlert.reset(); dirty = true; renderLift(); if (key === "position") renderForm(); }; }
 function initPlus() {
   addEventListener("pointerdown", unlockAudio);
-  bindSetup("sAct", "activity"); bindSetup("sZone", "zone", true); bindSetup("sCap", "cap", "opt"); bindSetup("sAlert", "alert"); bindSetup("sExtras", "extras"); bindSetup("sNqGyro", "nqGyro");
+  bindSetup("sZone", "zone", true); bindSetup("sCap", "cap", "opt"); bindSetup("sAlert", "alert"); bindSetup("sExtras", "extras"); bindSetup("sNqGyro", "nqGyro");
   bindSetup("iWarm", "warm", true); bindSetup("iWork", "work", true); bindSetup("iRest", "rest", true); bindSetup("iReps", "reps", true); bindSetup("iCool", "cool", true);
   bindSetup("hrvPos", "position"); bindSetup("hrvDur", "hrvDur", true);
   $("sTest").onclick = function () { unlockAudio(); announce("haut"); }; $("ivStart").onclick = startIntervals; $("hrvStart").onclick = hrvStart;
@@ -6597,7 +6641,7 @@ function flowStop() {
   if (!flow) return; clearInterval(flow.timer); if (typeof live !== "undefined" && live) live.markers.push({ t: (Date.now() - live.startMs) / 1000, label: "fin_enchainement" });
   flow = null; $("flowStart").textContent = "▶ Lancer l’enchaînement"; $("flowState").textContent = ""; dirty = true;
 }
-function initFlow() { var t = $("flowText"), b = $("flowStart"); if (!t || !b) return; t.value = setup.flow || "Gainage ; 45\nPont fessier ; 45\nBird dog ; 45\n×2"; b.onclick = flowStart; }
+function initFlow() { var t = $("flowText"), b = $("flowStart"); if (!t || !b) return; t.value = setup.flow || FLOW_DEF[setup.activity] || "Gainage ; 45\nPont fessier ; 45\nBird dog ; 45\n×2"; t.onchange = function () { setup.flow = t.value; saveSetup(); }; b.onclick = flowStart; }
 
 // ================= 7. MONTRE : connexion et affichage =================
 var RSC_SERVICE = 0x1814, RSC_MEASURE = 0x2a53;
@@ -6844,7 +6888,7 @@ function initGait() {
 
 
 // ================= 9. GPS DU TÉLÉPHONE ET IMPORT DE LA MONTRE =================
-var gps = { on: false, id: null, acc: null, last: 0, hiddenAt: 0 };
+var gps = { on: false, id: null, acc: null, last: 0, hiddenAt: 0, auto: false };
 function gpsStart() {
   if (gps.on) return true;
   if (state === "demo") { showError("Le GPS ne s’utilise pas en mode démo."); return false; }
@@ -6857,7 +6901,7 @@ function gpsStart() {
   renderHeader(); renderGps(); return true;
 }
 function gpsStop() {
-  if (!gps.on) return; navigator.geolocation.clearWatch(gps.id); gps.on = false; $("sGps").checked = false; setup.gps = false; saveSetup();
+  if (!gps.on) return; navigator.geolocation.clearWatch(gps.id); gps.on = false; gps.auto = false; $("sGps").checked = false; setup.gps = false; saveSetup(); setTimeout(sportGpsBox, 0);
   if (rec && !hrv && state === "disconnected" && !watchOn() && !bikeOn()) recStop(); // le GPS était la seule source
   renderHeader(); renderGps();
 }
@@ -6869,9 +6913,9 @@ function onFix(p) {
   if (rec) { rec.meta.gpsSrc = "telephone"; var I = function (v, k) { return v === null ? NA : Math.round(v * k); }; record("gps", [ms], [[Math.round(f.lat * 1e7), Math.round(f.lon * 1e7), I(f.alt, 10), I(f.acc, 10), I(f.spd, 1000), NA]]); }
 }
 function renderGps() {
-  $("gpsCard").hidden = !gps.on && !(live.track.p.length > 1) && !pc.route && !mt.radar; if ($("gpsCard").hidden) { if ($("gpsCard").classList.contains("gps-plein")) pcFull(false); return; }
+  $("gpsCard").hidden = !gps.on && !(live.track.p.length > 1) && (!sportOf(rec ? rec.meta.activity : setup.activity).gps || (!pc.route && !mt.radar)); if ($("gpsCard").hidden) { if ($("gpsCard").classList.contains("gps-plein")) pcFull(false); return; }
   var T = live.track, v = gps.on ? T.pace((Date.now() - live.startMs) / 1000) : null, fresh = gps.on && Date.now() - gps.last < 10000;
-  ensureLiveCarte(); $("pDist").textContent = km(T.dist); $("pPace").textContent = v === null ? "--" : v < 0.5 ? "à l’arrêt" : paceText(v).replace(" /km", ""); $("pAcc").textContent = fresh && gps.acc !== null ? "± " + fr(gps.acc) : "--";
+  ensureLiveCarte(); $("pDist").textContent = km(T.dist); $("pPace").textContent = v === null ? "--" : v < 0.5 ? "à l’arrêt" : sportOf(live.track.sport).kmh ? fr(v * 3.6, 1) : paceText(v).replace(" /km", ""); $("pUnit").textContent = sportOf(live.track.sport).kmh ? "km/h" : "min/km"; $("pAcc").textContent = fresh && gps.acc !== null ? "± " + fr(gps.acc) : "--";
   $("pNote").textContent = !gps.on ? "GPS arrêté." : !fresh ? "Recherche des satellites… Reste à ciel ouvert." : gps.acc > 30 ? "Signal trop imprécis : distance en pause." : (window.__nativeGps ? "GPS de l’appli : le suivi continue écran verrouillé." : "Garde l’écran allumé et cette page au premier plan : sinon le suivi s’arrête.");
 }
 // Allure affichée en grand : GPS, sinon montre, sinon estimation du Polar
@@ -6943,7 +6987,7 @@ async function attachActivity(id, a) {
 function renderReplayGps() {
   var S = replay.S, T = S.track; $("rGpsBox").hidden = !T; $("rGpx").hidden = !T; $("rAttach").hidden = !!S.meta.simulated; if (!T) return;
   var n = 0, moving = 0; T.speed1.forEach(function (v) { if (v > 0.5) moving++; if (!isNaN(v)) n++; });
-  $("rGpsInfo").innerHTML = "<dt>Distance</dt><dd><b>" + km(T.dist) + "</b></dd><dt>Allure en mouvement</dt><dd>" + (S.meta.activity === "velo" ? fr(T.dist / Math.max(1, moving) * 3.6, 1) + " km/h" : paceText(T.dist / Math.max(1, moving))) + "</dd><dt>Dénivelé positif</dt><dd>" + fr(T.up) + " m" + (S.meta.gpsSrc === "montre" ? "" : ", approximatif") + "</dd>" + (T.gapS > 10 ? "<dt>Sans signal</dt><dd>" + clock(T.gapS) + "</dd>" : "");
+  $("rGpsInfo").innerHTML = "<dt>Distance</dt><dd><b>" + km(T.dist) + "</b></dd><dt>Allure en mouvement</dt><dd>" + (sportOf(S.meta.activity).kmh ? fr(T.dist / Math.max(1, moving) * 3.6, 1) + " km/h" : paceText(T.dist / Math.max(1, moving))) + "</dd><dt>Dénivelé positif</dt><dd>" + fr(T.up) + " m" + (S.meta.gpsSrc === "montre" ? "" : ", approximatif") + "</dd>" + (T.gapS > 10 ? "<dt>Sans signal</dt><dd>" + clock(T.gapS) + "</dd>" : "");
   var k = splitsOf(T, S.hr1); $("rSplits").innerHTML = "<tr><th>Km</th><th>Temps</th><th>Allure</th><th>FC moyenne</th></tr>" + k.map(function (x) { return "<tr><td>" + (x.m < 990 ? fr(x.m) + " m" : x.km) + "</td><td>" + clock(x.t) + "</td><td>" + paceText(x.speed) + "</td><td>" + (isNaN(x.hr) ? "–" : fr(x.hr)) + "</td></tr>"; }).join("");
   $("rCalibGps").hidden = !replay.gait || !!S.meta.simulated; renderMap();
 }
@@ -6972,7 +7016,7 @@ function liveMapFix(f) {
 
 function initGps() {
   $("gpsRecenter").onclick = function () { if (liveCarte && liveCarte.ok) { liveCarte.follow = true; if (liveCarte.liveDot) liveCarte.map.panTo(liveCarte.liveDot.getLatLng()); } };
-  $("sGps").onchange = function () { setup.gps = this.checked; saveSetup(); clearError(); if (this.checked) { if (!gpsStart()) this.checked = setup.gps = false; } else gpsStop(); };
+  $("sGps").onchange = function () { setup.gps = this.checked; sportPref(setup.activity).gps = this.checked; saveSetup(); clearError(); if (this.checked) { if (!gpsStart()) this.checked = setup.gps = false; } else gpsStop(); };
   $("sGps").checked = !!setup.gps; $("sHide").value = setup.hide; $("sHide").onchange = function () { setup.hide = +this.value; saveSetup(); };
   document.addEventListener("visibilitychange", onVisibility);
   $("rAttach").onclick = function () { $("attachInput").click(); };
@@ -6993,7 +7037,7 @@ function pcLoad() { try { var o = JSON.parse(sget("polar-parcours") || "null"); 
 function pcSave() { if (pc.route) sset("polar-parcours", JSON.stringify(routeToStore(pc.route))); else try { localStorage.removeItem("polar-parcours"); } catch (e) { quiet(e); } }
 function pcReset() { Object.assign(pc, { trk: null, s: 0, dir: 1, sure: false, on: true, weak: false, done: false, g0: null, gBase: 0, from: 0, lastD: 0, off: null, t0: null, delta: null, gap: null, said: -1, saidNow: false, km: 0, eta: null, arrow: null }); }
 function pcSet(r) {
-  pc.route = r; pcReset(); pcSave(); mtRoute(); if (r && !setup.gps) { setup.gps = true; $("sGps").checked = true; saveSetup(); }
+  pc.route = r; pcReset(); pcSave(); mtRoute(); if (r && !setup.gps) { setup.gps = true; $("sGps").checked = true; sportPref(setup.activity).gps = true; saveSetup(); }
   pcInfo(); pcDraw(); renderGps(); pcHud();
 }
 function pcInfo() {
@@ -7021,7 +7065,7 @@ function pcFromGarmin(id) {
 }
 async function pcFillList() {
   var sel = $("pcSel"); if (!sel || !Store.db) return; await pcTraces(); var all = await Store.list();
-  var ok = all.filter(function (m) { return m.counts && m.counts.gps >= 20 && m.status !== "en cours" && m.activity !== "velo"; }).sort(function (a, b) { return b.startMs - a.startMs; }).slice(0, 40), gl = pcGarmin().list;
+  var ok = all.filter(function (m) { return m.counts && m.counts.gps >= 20 && m.status !== "en cours" && !sportOf(m.activity).kmh; }).sort(function (a, b) { return b.startMs - a.startMs; }).slice(0, 40), gl = pcGarmin().list;
   sel.innerHTML = '<option value="">Aucun</option>' + (pc.route && pc.route.src === "fichier" ? '<option value="_cur" selected>' + esc(pc.route.name) + " (fichier)</option>" : "") +
     (gl.length ? '<optgroup label="Sorties de la montre (Garmin)">' + gl.map(function (x) { return '<option value="g:' + esc(String(x.id)) + '">' + esc(x.d + " · " + (x.n || x.t || "Activité") + (x.km ? " · " + fr(x.km, 1) + " km" : "")) + "</option>"; }).join("") + "</optgroup>" : "") +
     (ok.length ? '<optgroup label="Séances enregistrées avec Live">' + ok.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(frDate(m.startMs).slice(0, 16) + " · " + m.name) + "</option>"; }).join("") + "</optgroup>" : "");
@@ -7545,7 +7589,7 @@ function hrHeroFill(box, o) {
 setInterval(function () { for (var i = 0; i < heroList.length; i++) { try { var h = heroList[i]; if (h.o.when && !h.o.when()) { h.box.hidden = true; continue; } if (h.o.when) h.box.hidden = false; hrHeroFill(h.box, h.o); } catch (e) { /* écran non prêt */ } } }, 250);
 function zoneTarget() { return setup.zone ? zoneRange(setup.zone, zoneBounds(profile)) : null; }
 hrHeroInit("liveHero", { target: zoneTarget, extra: function () { var t = function (id) { return $(id) ? $(id).textContent : "--"; }; return "Moyenne <b>" + t("avgVal") + "</b> · min <b>" + t("minVal") + "</b> · max <b>" + t("maxVal") + "</b> bpm" + ((/sur .*/.exec(t("sessTime")) || [""])[0] ? " · " + esc(/sur .*/.exec(t("sessTime"))[0]) : ""); }, sub: "" });
-hrHeroInit("freeHero", { target: zoneTarget, extra: function () { var c = setup.cap >= 60 ? " · plafond " + setup.cap + " bpm" : "", s = $("ivState") ? $("ivState").textContent : ""; return (setup.zone ? esc($("targetInfo").textContent) : "Aucune zone cible") + c + (s ? " · " + esc(s) : ""); } });
+hrHeroInit("freeHero", { when: function () { return lastCur !== null || !!rec; }, target: zoneTarget, extra: function () { var c = setup.cap >= 60 ? " · plafond " + setup.cap + " bpm" : "", s = $("ivState") ? $("ivState").textContent : ""; return (setup.zone ? esc($("targetInfo").textContent) : "Aucune zone cible") + c + (s ? " · " + esc(s) : ""); } });
 hrHeroInit("rqHero", { when: function () { return lastCur !== null || !!rec; } });
 hrHeroInit("nqHero", { when: function () { return lastCur !== null || !!rec; } });
 
@@ -7703,12 +7747,12 @@ function initBike() { var b = $("btnBike"); if (b) b.onclick = function () { ret
 // Les pages existantes gardent leur identifiant ; seule la navigation change : 5 entrées, et une bande de sous-pages quand la rubrique en a plusieurs.
 var GROUPS = [
   { id: "today", go: "today", tabs: [["today", "Aujourd’hui"]] },
-  { id: "session", go: "plan", tabs: [["plan", "Musculation guidée"], ["free", "Séance libre"], ["echo", "Echo Bike"], ["racket", "Raquette"], ["nordic", "Nordique"]] },
+  { id: "session", go: "plan", tabs: [["plan", "Musculation guidée"], ["free", "Activités"], ["echo", "Echo Bike"], ["racket", "Raquette"], ["nordic", "Nordique"]] },
   { id: "live", go: "live", tabs: [["live", "Direct"]] },
   { id: "history", go: "sessions", tabs: [["sessions", "Séances"], ["form", "Forme"], ["lift", "Muscu libre"]] },
   { id: "settings", go: "settings", tabs: [["settings", "Réglages"], ["profile", "Profil et zones"], ["sensor", "Capteur"]] }
 ];
-var TAB_MOD = { plan: "muscu", free: "muscu", lift: "muscu", echo: "velo", racket: "raquette", nordic: "nordique" };
+var TAB_MOD = { plan: "muscu", lift: "muscu", echo: "velo", racket: "raquette", nordic: "nordique" };
 function tabOn(t) { return !TAB_MOD[t] || Modules.on(TAB_MOD[t]); }
 function visTabs(g) { return g.tabs.filter(function (x) { return tabOn(x[0]); }); }
 function goOf(g) { var v = visTabs(g); return v.length ? (tabOn(g.go) ? g.go : v[0][0]) : "today"; }
@@ -7717,7 +7761,7 @@ function renderNav() {
   var g = groupOf(tab);
   document.querySelectorAll("#mainNav [data-go]").forEach(function (b) { var bg = groupOf(b.dataset.go); b.setAttribute("aria-selected", bg === g); b.hidden = !visTabs(bg).length; });
   var host = $("subTabs"); if (!host) return;
-  var tabs = visTabs(g);
+  var tabs = visTabs(g); if (g.id === "session") tabs = tabs.filter(function (x) { return x[0] === "plan" || x[0] === "free" || x[0] === tab; }); // Echo Bike, raquette et nordique s’ouvrent depuis « Activités »
   host.hidden = tabs.length < 2; host.textContent = "";
   if (tabs.length < 2) return;
   tabs.forEach(function (x) {
@@ -7745,7 +7789,7 @@ function renderToday() {
       '<div class="actions"><button class="btn-main g-big" data-today="start">▶ Démarrer' + (connected ? "" : " sans capteur") + '</button><button class="btn-outline" data-today="plan">Voir la séance</button></div></div>';
   }
   h += '<div class="card"><div class="section-head"><h2>Autre activité</h2></div><div class="today-grid">' +
-    [["free", "▶", "Séance libre"], ["echo", "⌁", "Echo Bike"], ["racket", "◈", "Raquette"], ["nordic", "∿", "Marche nordique"]].filter(function (x) { return tabOn(x[0]); }).map(function (x) { return '<button class="btn-outline today-tile" data-today="' + x[0] + '"><span aria-hidden="true">' + x[1] + "</span>" + x[2] + "</button>"; }).join("") + "</div></div>";
+    [["free", "▶", "Toutes les activités"], ["echo", "⌁", "Echo Bike"], ["racket", "◈", "Raquette"], ["nordic", "∿", "Marche nordique"]].filter(function (x) { return tabOn(x[0]); }).map(function (x) { return '<button class="btn-outline today-tile" data-today="' + x[0] + '"><span aria-hidden="true">' + x[1] + "</span>" + x[2] + "</button>"; }).join("") + "</div></div>";
   h += '<div class="card" id="todayLast"></div>';
   host.innerHTML = h;
   Store.list().then(function (l) {
@@ -8143,6 +8187,63 @@ function nqInit() {
   $("nqFetch").onclick = nqFetch; $("nqRun").onclick = nqRun; $("nqExport").onclick = nqExport; $("nqSession").onchange = function () { nq.sel = this.value; };
 }
 nqInit();
+
+// ================= Choix de l'activité : récentes, puis toutes par groupe ; l'écran ne montre que les réglages utiles =================
+var SPORT_ICO = { pied: '<circle cx="13" cy="4" r="2"/><path d="M12 8l-3 5 4 3v6M9 13l-3 8M12 8l3 4h4"/>', glisse: '<circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l4 8"/>', cardio: '<path d="M2 12h5l2-6 4 12 3-8 2 2h4"/>', force: '<path d="M3 9v6M6 6v12M6 12h12M18 6v12M21 9v6"/>', ski: '<circle cx="14" cy="4" r="2"/><path d="M13 8l-4 5 5 3-2 4M13 8l3 4 3 1M19 7l-3 13M2 21h17q2 0 3-2"/>', divers: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', autre: '<ellipse cx="10" cy="9" rx="6" ry="7"/><path d="M13 15l6 7M5 9h10M10 3v12"/>' };
+function sportPref(id) { return setup.by[id] = setup.by[id] || {}; }
+function sportGps(id) { var b = setup.by[id]; return !!sportOf(id).gps && (setup.gps || !!(b && b.gps)); }
+function sportShown(id) { var m = SPORTS[id].mod; return !m || Modules.on(m); }
+function sportTile(id) { var s = SPORTS[id]; return '<button type="button" class="btn-outline sp-tile" data-sport="' + id + '" aria-pressed="' + (!s.page && id === setup.activity) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (SPORT_ICO[id] && id !== "autre" ? SPORT_ICO[id] : SPORT_ICO[s.g === "autre" && !s.page ? "divers" : s.g]) + "</svg>" + esc(s.n) + "</button>"; }
+function sportGpsBox() { // case GPS : ce qui se passera au démarrage
+  var on = gps.on || sportGps(setup.activity); $("sGps").checked = on; $("sGps").parentElement.lastChild.textContent = gps.on ? " GPS en marche" : " GPS du téléphone" + (on ? " : il démarre avec la séance" : "");
+}
+function sportSummary() {
+  var o = []; if (setup.zone) o.push("Z" + setup.zone); if (setup.cap >= 60) o.push("plafond " + setup.cap + " bpm"); o.push({ son: "son", voix: "voix", aucune: "sans alerte" }[setup.alert] || "son");
+  $("spZoneSum").textContent = "Zone cible et alertes : " + (setup.zone || setup.cap >= 60 ? "" : "aucune zone, ") + o.join(", ");
+}
+function renderChoix() {
+  var id = setup.activity, s = sportOf(id), R = setup.recent.filter(function (x) { return SPORTS[x] && sportShown(x); }); if (!rec && R.indexOf(id) < 0) R = [id].concat(R).slice(0, 4);
+  $("spRecent").innerHTML = R.map(sportTile).join("");
+  $("spGroups").innerHTML = SPORT_GROUPS.map(function (g) { var L = Object.keys(SPORTS).filter(function (k) { return SPORTS[k].g === g[0] && sportShown(k); }); return L.length ? "<h3>" + esc(g[1]) + '</h3><div class="sp-grid">' + L.map(sportTile).join("") + "</div>" : ""; }).join("");
+  $("sAct").value = id; $("spName").textContent = s.n;
+  $("spOut").hidden = !s.gps; $("nqRow").hidden = id !== "nordique"; $("flowBox").hidden = !s.flow; $("ivBox").hidden = !s.iv; $("spZoneBox").hidden = id === "muscu" || id === "jour";
+  $("arm2Box").hidden = !(id === "muscu" || id === "nordique"); sportGpsBox(); sportSummary(); sportGo();
+}
+function sportGo() { // gros bouton : connecter, démarrer, terminer
+  var b = $("spGo"), ok = ready(), mus = setup.activity === "muscu"; if (!b) return;
+  b.hidden = mus && ok; var t = rec ? "■ Terminer" : ok ? "▶ Démarrer" : "Connecter le capteur", c = (rec ? "btn-danger" : "btn-main") + " sp-go"; if (b.textContent !== t) b.textContent = t; if (b.className !== c) b.className = c;
+  var m = rec ? sportOf(rec.meta.activity).n + " en cours" : ok ? "" : "La FC vient du capteur ou de la montre. Tu peux préparer la séance avant de le connecter."; if ($("spState").textContent !== m) $("spState").textContent = m;
+}
+function pickSport(id) {
+  var s = SPORTS[id]; if (!s || !sportShown(id)) return;
+  if (s.page) { setTab(s.page); return; }
+  if (rec || iv || flow) return showError("Termine d’abord la séance en cours pour changer d’activité.");
+  clearError(); if (!s.gps && gps.on) gpsStop(); saveSetup(); sportLoad(setup, id); saveSetup();
+  $("sZone").value = setup.zone; $("sCap").value = setup.cap || ""; $("sAlert").value = setup.alert; $("sExtras").checked = setup.extras; $("sNqGyro").checked = setup.nqGyro;
+  [["iWarm", "warm"], ["iWork", "work"], ["iRest", "rest"], ["iReps", "reps"], ["iCool", "cool"]].forEach(function (x) { $(x[0]).value = setup[x[1]]; });
+  $("flowText").value = setup.flow || FLOW_DEF[id] || "Gainage ; 45\nPont fessier ; 45\nBird dog ; 45\n×2"; $("flowBox").open = s.g === "force" && !!s.flow; $("ivBox").open = false; $("spAll").open = false;
+  zoneAlert.reset(); dirty = true; renderChoix(); renderLift(); renderGps();
+}
+async function sportStart() {
+  if (rec) { if (confirm("Terminer la séance ?")) { await recStop(); renderChoix(); } return; }
+  if (!ready()) return connect();
+  unlockAudio(); await recStart(setup.activity === "jour" ? "autre" : setup.activity); if (!rec) return;
+  setup.recent = sportRecent(setup.recent, setup.activity); saveSetup(); renderChoix(); if (setup.activity !== "muscu") setTab("live");
+}
+(function () {
+  var names = Object.keys(SPORTS).filter(function (k) { return !SPORTS[k].page; }), opt = function (k) { return '<option value="' + k + '">' + esc(SPORTS[k].n) + "</option>"; };
+  $("sAct").innerHTML = names.map(opt).join(""); $("rAct").innerHTML = names.concat(["raquette"]).map(opt).join(""); $("sAct").onchange = function () { pickSport(this.value); };
+  $("spCard").addEventListener("click", function (e) { var b = e.target.closest("[data-sport]"); if (b) pickSport(b.dataset.sport); });
+  $("spGo").onclick = function () { sportStart().catch(function (e) { showError(e.message); }); };
+  ["sZone", "sCap", "sAlert"].forEach(function (k) { $(k).addEventListener("change", sportSummary); }); $("sGps").addEventListener("change", sportGpsBox);
+  // GPS lancé par la séance : il s’arrête avec elle
+  var _rs = recStop; recStop = async function () { var a = gps.auto; await _rs(); if (a && !rec && gps.on) gpsStop(); };
+  // Raquette en extérieur : la même météo, déplacée dans son écran
+  var _st = setTab; setTab = function (t) { _st(t); var r = tab === "racket"; $(r ? "rqMt" : "spMt").appendChild($("mtBox")); $("rqMt").hidden = !r; if (tab === "free") renderChoix(); };
+  var _rh = renderHeader; renderHeader = function () { _rh(); sportGo(); };
+  renderChoix();
+  if (!setup.recent.length) Store.list().then(function (l) { l.forEach(function (m) { var k = m.activity; if (!m.simulated && SPORTS[k] && !SPORTS[k].page && k !== "jour" && k !== "autre" && setup.recent.indexOf(k) < 0 && setup.recent.length < 4) setup.recent.push(k); }); if (setup.recent.length) { saveSetup(); renderChoix(); } }).catch(function () { /* historique indisponible */ });
+})();
 
 // ================= Bilan unifié : la séance Live face à l'activité Garmin du même moment =================
 // Lit les activités du Suivi (même appareil, même origine). Aucune donnée n'est envoyée ni écrite.

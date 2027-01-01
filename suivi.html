@@ -1367,7 +1367,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.17";
+var APP_VERSION = "6.18";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1682,7 +1682,7 @@ var Sync = (function () {
 var Modules = (function () {
   var KEY = "perflab-modules";
   var LIST = [
-    { id: "muscu", name: "Musculation", desc: "Séance guidée, séance libre, carnet, progression des charges", pages: { suivi: ["strength"], polar: ["plan", "free", "lift"] } },
+    { id: "muscu", name: "Musculation", desc: "Séance guidée, carnet, progression des charges", pages: { suivi: ["strength"], polar: ["plan", "lift"] } },
     { id: "nutrition", name: "Nutrition", desc: "Repas, calories, protéines, bilan de la semaine", pages: { suivi: ["nutrition"] } },
     { id: "velo", name: "Echo Bike", desc: "Programmes de puissance, séance sur le vélo", pages: { polar: ["echo"] } },
     { id: "raquette", name: "Raquette (squash)", desc: "Enregistrement et analyse des matchs", pages: { polar: ["racket"] } },
@@ -2922,10 +2922,11 @@ var rows=csvParse(text,sep).filter(function(r){return r.length>1}),h=rows.shift(
 h.forEach(function(name,i){ix[name.trim()]=i});
 if(ix.id===undefined||ix.date_locale===undefined)return"Colonnes id et date_locale introuvables : format d’activités non reconnu.";
 G.forEach(function(g){map[g.id]=g});
-rows.forEach(function(r){var d=r[ix.date_locale]||"",id=(r[ix.id]||"").trim();if(d.length<10||!/^\d{4}-\d{2}-\d{2}$/.test(d.slice(0,10))||!id){invalid++;return}var old=map[id]||{},entry={id:id,d:d.slice(0,10),h:d.slice(11,16),t:r[ix.type]||old.t||"",cat:r[ix.categorie]||old.cat||"",n:r[ix.nom]||old.n||"",km:num(r[ix.distance_km]),min:num(r[ix.duree_min]),hr:num(r[ix.fc_moy]),hm:num(r[ix.fc_max]),dp:num(r[ix.denivele_pos_m]),pas:num(r[ix.pas]),cal:num(r[ix.calories])};["km","min","hr","hm","dp","pas","cal"].forEach(function(k){if(entry[k]==null&&old[k]!=null)entry[k]=old[k]});if(old.id)updated++;map[id]=entry;n++});
+rows.forEach(function(r){var d=r[ix.date_locale]||"",id=(r[ix.id]||"").trim();if(d.length<10||!/^\d{4}-\d{2}-\d{2}$/.test(d.slice(0,10))||!id){invalid++;return}var old=map[id]||{},entry={id:id,d:d.slice(0,10),h:d.slice(11,16),t:r[ix.type]||old.t||"",cat:r[ix.categorie]||old.cat||"",n:r[ix.nom]||old.n||"",km:num(r[ix.distance_km]),min:num(r[ix.duree_min]),hr:num(r[ix.fc_moy]),hm:num(r[ix.fc_max]),dp:num(r[ix.denivele_pos_m]),pas:num(r[ix.pas]),cal:num(r[ix.calories])};["km","min","hr","hm","dp","pas","cal"].forEach(function(k){if(entry[k]==null&&old[k]!=null)entry[k]=old[k]});/* D+ corrigé de la dérive de l’altimètre (IGN) : il remplace la valeur de la montre, gardée à côté */var dc=num(r[ix.denivele_corrige_m]);if(dc!=null&&num(r[ix.denivele_pos_m])!=null){entry.dpw=entry.dp;entry.dp=dc}if(old.id)updated++;map[id]=entry;n++});
 var next=Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){return(a.d+a.h)<(b.d+b.h)?1:-1});
 try{localStorage.setItem("suivi-garmin",JSON.stringify(next))}catch(e){return"Lecture OK ("+n+" lignes), mais enregistrement impossible : stockage indisponible ou plein."}
 G=next;recordImport();return n+" lignes valides · "+updated+" activités mises à jour · "+invalid+" lignes ignorées · enregistrement confirmé. "}
+function dpTitle(x){return x.dpw==null?"":' title="D+ corrigé avec l’altitude IGN. Montre : '+Math.round(x.dpw)+' m"'}
 function fm(x){return x==null?"—":Math.round(x)}
 function normAct(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")}
 /* Ta machine est un Rogue Echo Bike : les anciennes séances nommées « Assault Bike » s'affichent sous ce nom */
@@ -2967,10 +2968,10 @@ var totalSessions=periodRows.reduce(function(a,x){return a+(x.count||1)},0),card
 if(!cardioDaily.length){var cardioVisible=periodRows.filter(function(x){return cardioCategory(x.category)});cardioSessions=cardioVisible.reduce(function(a,x){return a+(x.count||1)},0);cardioMinutes=cardioVisible.reduce(function(a,x){return a+(Number(x.min)||0)},0);cardioKm=cardioVisible.reduce(function(a,x){return a+(Number(x.km)||0)},0)}
 var cardioHours=Math.floor(cardioMinutes/60),cardioRemainder=Math.round(cardioMinutes%60),cardioLine=cardioSessions?'<p class="note"><strong>Endurance cardio · total Garmin :</strong> '+cardioSessions+' séances · '+(cardioHours?cardioHours+' h ':'')+cardioRemainder+' min'+(cardioKm?' · '+f1(cardioKm)+' km renseignés':'')+'.</p>':'';
 var walkMiss=aggregated.filter(function(x){return x.category==="marche"&&(x.dp==null||x.hm==null||x.cal==null)}).reduce(function(a,x){return a+(x.count||1)},0),walkNote=walkMiss?'<p class="note"><b class="st-mid">D+, FC max et calories manquants pour '+walkMiss+' marche(s)</b> : elles ne viennent que du résumé quotidien. Importe resume_activites.csv (détail de chaque activité), ou relance <code>garmin_sync.py --resume-seulement</code> puis réimporte resume_unifie.csv.</p>':'';
-summary.innerHTML='<div class="activity-cards">'+cards+'</div>'+cardioLine+walkNote+'<p class="note">'+totalSessions+' séances estimées dans la période · '+periodRows.length+' lignes de suivi · '+G.length+' séances détaillées. Les totaux du résumé quotidien complètent les détails sans les compter deux fois.</p>';
+summary.innerHTML='<div class="activity-cards">'+cards+'</div>'+cardioLine+walkNote+(periodRows.some(function(x){return x.dpw!=null})?'<p class="note">D+ corrigé avec l’altitude du terrain (IGN) quand l’altimètre de la montre a dérivé. La valeur de la montre reste indiquée dessous.</p>':"")+'<p class="note">'+totalSessions+' séances estimées dans la période · '+periodRows.length+' lignes de suivi · '+G.length+' séances détaillées. Les totaux du résumé quotidien complètent les détails sans les compter deux fois.</p>';
 var key=filter.value||"all",visible=periodRows.filter(function(x){if(key==="all")return true;if(key==="cardio")return cardioCategory(x.category);if(key==="autre")return x.category==="autre";return x.category===key});
 count.textContent=visible.reduce(function(a,x){return a+(x.count||1)},0)+" séances / "+visible.length+" lignes affichées";
-table.innerHTML=visible.length?'<table class="activity-table"><thead><tr><th>Date</th><th>Discipline</th><th>Activité</th><th>Distance</th><th>Durée</th><th>FC moy. / max</th><th>D+</th><th>Calories</th></tr></thead><tbody>'+visible.slice(0,80).map(function(x){var title=esc(echoName(x.n||x.t||"—"))+(x.summary?' · '+x.count+' séance(s) agrégée(s)':'');return'<tr><td>'+ds(x.d)+' '+esc(x.h||"")+'</td><td>'+ACTIVITY_LABELS[x.category]+'</td><td>'+title+'</td><td>'+(x.km==null?"—":f1(x.km)+" km")+'</td><td>'+(x.min==null?"—":fm(x.min)+" min")+'</td><td>'+fm(x.hr)+' / '+fm(x.hm)+'</td><td>'+(x.dp==null?"—":fm(x.dp)+" m")+'</td><td>'+(x.cal==null?"—":fm(x.cal))+'</td></tr>'}).join("")+'</tbody></table>'+(visible.length>80?'<p class="note">Affichage limité aux 80 lignes les plus récentes. Les données locales restent complètes.</p>':""):'<p class="empty">Aucune activité dans cette catégorie pour cette période.</p>';
+table.innerHTML=visible.length?'<table class="activity-table"><thead><tr><th>Date</th><th>Discipline</th><th>Activité</th><th>Distance</th><th>Durée</th><th>FC moy. / max</th><th>D+</th><th>Calories</th></tr></thead><tbody>'+visible.slice(0,80).map(function(x){var title=esc(echoName(x.n||x.t||"—"))+(x.summary?' · '+x.count+' séance(s) agrégée(s)':'');return'<tr><td>'+ds(x.d)+' '+esc(x.h||"")+'</td><td>'+ACTIVITY_LABELS[x.category]+'</td><td>'+title+'</td><td>'+(x.km==null?"—":f1(x.km)+" km")+'</td><td>'+(x.min==null?"—":fm(x.min)+" min")+'</td><td>'+fm(x.hr)+' / '+fm(x.hm)+'</td><td>'+(x.dp==null?"—":fm(x.dp)+" m"+(x.dpw==null?"":'<br><span class="note"'+dpTitle(x)+">montre "+fm(x.dpw)+" m</span>"))+'</td><td>'+(x.cal==null?"—":fm(x.cal))+'</td></tr>'}).join("")+'</tbody></table>'+(visible.length>80?'<p class="note">Affichage limité aux 80 lignes les plus récentes. Les données locales restent complètes.</p>':""):'<p class="empty">Aucune activité dans cette catégorie pour cette période.</p>';
 var weeks={};periodRows.forEach(function(x){var w=activityWeek(x.d),c=x.category;if(!weeks[w])weeks[w]={};if(!weeks[w][c])weeks[w][c]={count:0,min:0,km:0};weeks[w][c].count+=(x.count||1);if(x.min!=null)weeks[w][c].min+=x.min;if(x.km!=null)weeks[w][c].km+=x.km});
 var weekKeys=Object.keys(weeks).sort().reverse().slice(0,12);
 weekEl.innerHTML=weekKeys.length?'<h3>Volume d’activité par semaine</h3><div id="actWeeksViz"></div><details class="fold"><summary>Détail chiffré (séances · minutes)</summary><table class="activity-table"><thead><tr><th>Semaine</th><th>Marche</th><th>Musculation</th><th>Echo Bike</th><th>Corde à sauter</th><th>Rameur</th><th>Raquette</th><th>Autre cardio</th></tr></thead><tbody>'+weekKeys.map(function(w){function stat(keys){var n=0,m=0;keys.forEach(function(k){var a=weeks[w][k];if(a){n+=a.count;m+=a.min}});return n?n+" · "+Math.round(m)+" min":"—"}return'<tr><td>'+ds(w)+'</td><td>'+stat(["marche"])+'</td><td>'+stat(["musculation"])+'</td><td>'+stat(["assault_bike"])+'</td><td>'+stat(["corde_sauter"])+'</td><td>'+stat(["rameur"])+'</td><td>'+stat(["raquette"])+'</td><td>'+stat(["velo","course","cardio"])+'</td></tr>'}).join("")+'</tbody></table></details><p class="note">Les lignes « résumé quotidien » proviennent des compteurs journaliers Garmin. Les séances détaillées importées priment et ne sont pas recomptées.</p>':'<p class="empty">Aucun volume hebdomadaire disponible.</p>';
@@ -5325,7 +5326,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.17" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.18" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
@@ -5462,7 +5463,7 @@ refreshAll();
     if(m.length)h+='<p class="note">'+esc(m.join(" · "))+(g.health&&g.health.bb_max!=null?" · Body Battery "+nf(g.health.bb_min)+"–"+nf(g.health.bb_max):"")+"</p>";
     var acts=sortActs(g.acts);
     var vl=g.velo.map(function(v){var hh=new Date(v.startMs),p=[("0"+hh.getHours()).slice(-2)+":"+("0"+hh.getMinutes()).slice(-2),Math.round(v.dur/60)+" min",nf(v.dist/1000,2)+" km",(v.avgW==null?"--":v.avgW)+" W moy. en pédalant",v.np+" W normalisés","max 10 s "+v.b10+" W"];if(v.hr)p.push("FC moy. "+v.hr+" / max "+v.hrMax);p.push(v.kcal+" kcal");return"<li><b>Echo Bike</b> <span class=\"note\">"+esc(p.join(" · "))+"</span></li>"}).join("");
-    if(acts.length||vl)h+="<h4>Activités</h4><ul>"+vl+acts.map(function(x){var p=[];if(x.h)p.push(x.h);if(x.min)p.push(nf(x.min)+" min");if(x.km)p.push(nf(x.km,2)+" km");if(x.dp)p.push("D+ "+nf(x.dp)+" m");if(x.hr)p.push("FC moy. "+nf(x.hr)+(x.hm?" / max "+nf(x.hm):""));if(x.cal)p.push(nf(x.cal)+" kcal");return"<li><b>"+esc(x.category==="marche"&&x.n?x.n:chipLabel(x))+"</b> <span class=\"note\">"+esc(p.join(" · "))+"</span></li>"}).join("")+"</ul>";
+    if(acts.length||vl)h+="<h4>Activités</h4><ul>"+vl+acts.map(function(x){var p=[];if(x.h)p.push(x.h);if(x.min)p.push(nf(x.min)+" min");if(x.km)p.push(nf(x.km,2)+" km");if(x.dp)p.push("D+ "+nf(x.dp)+" m"+(x.dpw==null?"":" (montre "+nf(x.dpw)+")"));if(x.hr)p.push("FC moy. "+nf(x.hr)+(x.hm?" / max "+nf(x.hm):""));if(x.cal)p.push(nf(x.cal)+" kcal");return"<li><b>"+esc(x.category==="marche"&&x.n?x.n:chipLabel(x))+"</b> <span class=\"note\">"+esc(p.join(" · "))+"</span></li>"}).join("")+"</ul>";
     var L=g.lifts.filter(function(x){return!/^(Stabilité|Banded|Abs)/i.test(x.n)||true});
     if(L.length||g.pulls.length){h+="<h4>Musculation (Garmin)</h4><ul>"+g.pulls.map(function(p){return"<li><b>Tractions "+(p[0]==="s"?"supination":"pronation")+'</b> <span class="note">'+(p[6]||"?")+"×"+nf(p[2])+(p[3]?" à +"+nf(p[3],1)+" kg":"")+"</span></li>"}).join("")+L.map(function(x){return"<li><b>"+esc(x.n)+'</b> <span class="note">'+(x.kg?nf(x.kg,1)+" kg · ":"")+esc(String(x.sr||""))+(x.rir!==""&&x.rir!=null?" · RIR "+esc(String(x.rir)):"")+"</span></li>"}).join("")+"</ul>"}
     g.polar.forEach(function(s){h+="<h4>Séance guidée Polar : "+esc(s.seance||"")+'</h4><p class="note">'+s.series.length+" séries saisies"+(s.polar_enregistre?", mouvement enregistré par le Polar":"")+". Détail dans le panneau « Comparaison Garmin / Polar ».</p>"});
@@ -5531,13 +5532,13 @@ refreshAll();
     '<svg id="carteProfil" class="carte-profil" role="img" aria-label="Profil d’altitude"></svg>'+
     '<p class="note">Fonds : Plan IGN et photo aérienne (Géoplateforme), relief OpenTopoMap (bouton en haut à droite de la carte). Les parcours restent sur ton ordinateur ; seules les tuiles de la zone affichée sont demandées au serveur du fond choisi, ce qui lui indique la région regardée.</p>'}
   function legend(){var m={vitesse:"lent → rapide",fc:"FC basse → haute",alt:"bas → haut",uni:""};return mode==="uni"?"":"<i></i> "+m[mode]}
-  function show(pts,title){
+  function show(pts,title,act){
     var box=$("carteBox");if(!box)return;if(!carte||carte.el!==box){carte=new Carte(box);if(carte.ok)carteHorsLigneUI(carte,$("carteHL"))}
     if(!carte.ok)return;cur=pts;var st=carteStats(pts);
     carte.trace(pts,carteCouleurs(pts,mode,st.cum));
     $("carteLeg").innerHTML=legend();
     var parts=[title?"<b>"+esc(title)+"</b>":"","<b>"+f(st.km,2)+" km</b>"];if(st.dur)parts.push(clock(st.dur)+(st.km>0?" · "+pace(st.dur/st.km)+" /km":""));
-    if(st.min!==null)parts.push("dénivelé + "+f(st.up)+" m / − "+f(st.down)+" m · altitude "+f(st.min)+" à "+f(st.max)+" m");if(st.hrAvg)parts.push("FC moy. "+f(st.hrAvg)+" · max "+f(st.hrMax));
+    if(st.min!==null)parts.push((act&&act.dpw!=null?"dénivelé + "+f(act.dp)+" m (corrigé IGN ; montre "+f(act.dpw)+")":"dénivelé + "+f(st.up)+" m / − "+f(st.down)+" m")+" · altitude "+f(st.min)+" à "+f(st.max)+" m");if(st.hrAvg)parts.push("FC moy. "+f(st.hrAvg)+" · max "+f(st.hrMax));
     $("carteStats").innerHTML=parts.filter(Boolean).join(" · ");
     profil=carteProfil($("carteProfil"),pts,st.cum,function(i){carte.cursor(i)},mode==='uni'?null:carteCouleurs(pts,mode,st.cum));
     if(!carte._pick){carte._pick=1;carte.onPick(function(i){carte.cursor(i);if(profil)profil.cursor(i)})}}
@@ -5568,7 +5569,7 @@ refreshAll();
     var ov=sel===ALL&&!manual;$("ovPer").hidden=$("ovType").hidden=!ov;$("carteMode").hidden=ov;if(ov)return overview();$("carteProfil").style.display="";
     if(manual)return show(manual.pts,manual.title);
     var T=window.GARMIN_TRACES||{},x=G.filter(function(a){return a.id===sel})[0];if(!sel||!T[sel]){var b=$("carteBox");if(b)b.style.display="none";var p=$("carteProfil");if(p)p.style.display="none";return}
-    $("carteBox").style.display="";$("carteProfil").style.display="";show(fromRows(T[sel]),x?ds(x.d)+" · "+(x.n||x.t||"Activité"):"")}
+    $("carteBox").style.display="";$("carteProfil").style.display="";show(fromRows(T[sel]),x?ds(x.d)+" · "+(x.n||x.t||"Activité"):"",x)}
   App.carteRefresh=render;
   var sig=list().map(function(x){return x.id}).join(",");
   onRefresh(function(){var n=list().map(function(x){return x.id}).join(",");if(n===sig&&$("carteBox"))return;sig=n;render()});
