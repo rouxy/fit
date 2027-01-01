@@ -228,8 +228,8 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     r.appendChild(link("btn", "polar.html#go=plan", "Voir la séance"));
     box.appendChild(r);
     var t = $("tiles"); t.textContent = "";
-    [["▶", "Libre", "polar.html#go=free"], ["⌁", "Echo Bike", "polar.html#go=echo"], ["◈", "Raquette", "polar.html#go=racket"], ["∿", "Nordique", "polar.html#go=nordic"], ["◉", "Peser", "suivi.html#weight"], ["◔", "Repas", "suivi.html#nutrition"], ["▦", "Historique", "polar.html#go=sessions"], ["⌖", "Cartes", "suivi.html#activities"]].forEach(function (x) {
-      var a = el("a", "tile"); a.href = x[2]; var i = el("i", null, x[0]); i.setAttribute("aria-hidden", "true"); a.appendChild(i); a.appendChild(el("span", null, x[1])); a.setAttribute("title", x[1]); if (x[1] === "Peser") { a.setAttribute("role", "button"); a.onclick = function (e) { e.preventDefault(); weighOpen(); }; }
+    [["▶", "Libre", "polar.html#go=free"], ["⌁", "Echo Bike", "polar.html#go=echo"], ["◈", "Raquette", "polar.html#go=racket"], ["∿", "Nordique", "polar.html#go=nordic"], ["◉", "Peser", "suivi.html#weight"], ["◔", "Repas", "suivi.html#nutrition"], ["▦", "Historique", "suivi.html#calendar"], ["⌖", "Cartes", "suivi.html#activities"]].forEach(function (x) {
+      var a = el("a", "tile"); a.href = x[2]; var i = el("i", null, x[0]); if (x[1] === "Repas") i.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 4-4 8h4"/></svg>'; i.setAttribute("aria-hidden", "true"); a.appendChild(i); a.appendChild(el("span", null, x[1])); a.setAttribute("title", x[1]); if (x[1] === "Peser") { a.setAttribute("role", "button"); a.onclick = function (e) { e.preventDefault(); weighOpen(); }; }
       t.appendChild(a);
     });
   }
