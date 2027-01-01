@@ -1364,7 +1364,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.13";
+var APP_VERSION = "6.14";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2205,6 +2205,21 @@ function adaptEx(x, ad) {
   if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = gridLoad(o.load, 0.9, o.step);
   return o;
 }
+
+/* ---- Une seule source pour les cibles : Suivi les calcule et les publie (perflab-targets), Live les reprend ----
+   Une charge réglée à la main dans « Ajuster le programme » (loadAt) l'emporte jusqu'à la séance suivante ; une séance Live plus récente que celle connue de Suivi aussi.
+   c = { manual:{load,d}, target:{load,d}, live:{load,d}, old: charge sans date, base: charge du programme } */
+function pickLoad(c) {
+  var best = null; [c.live, c.target, c.manual].forEach(function (x) { if (x && x.d && x.load >= 0 && (!best || x.d >= best.d)) best = x; });
+  if (best) return best.load; if (c.old >= 0) return c.old; return c.target && c.target.load >= 0 ? c.target.load : c.base;
+}
+/* Réglages manuels d'un exercice. Les séries et fourchettes venues d'un ancien fichier de cibles (champ last) ne comptent pas : elles figeraient l'ancien programme. */
+function planOver(e, o) { if (!o) return Object.assign({}, e); var x = Object.assign({}, e, o); if (typeof o.last === "string" && !o.edited) { x.sets = e.sets; x.lo = e.lo; x.hi = e.hi; } return x; }
+
+/* Prochaine séance : le choix de Live (nextAt = jour du choix, sinon dernière séance guidée) vaut tant qu'aucune séance plus récente n'est connue de Suivi (after = dernière séance du cycle, montre comprise) */
+function pickNext(plan, sugg, guided) { var at = plan && (plan.nextAt || guided) || "", a = sugg && sugg.after || "", ok = function (k) { return PROGRAMME.ORDER.indexOf(k) >= 0; }; if (plan && ok(plan.next) && !(a && a > at)) return plan.next; return sugg && ok(sugg.key) ? sugg.key : "pushA"; }
+/* Forme et charges du jour, écrites par Suivi et par Live avec les mêmes règles, lues par l'accueil (perflab-day) */
+function dayPublish(o) { o.d = isoDay(Date.now()); jset("perflab-day", o); }
 
 /* ===== Bloc de programme (6 semaines) : partagé par Suivi (réglage, bilan) et Live (séance guidée) =====
    État « suivi-bloc » (synchronisé, chiffré) : { v:1, n, start: lundi ISO, vars:[{k,id,v,from}], hist:[{n,start,end}] }.
@@ -3217,7 +3232,13 @@ var rv=rirValue(x.rir);if(rv==null&&x.src==="garmin"){rv=CFG.rir;assumed=true}el
 var est=/≈/.test(String(x.rir||""));/* ≈ : estimé par le capteur, pas saisi */
 sets.forEach(function(s){s.rir=assumed||est?null:rv});/* un RIR supposé ou estimé ne décide jamais d'une hausse de charge */
 return{d:x.d,sets:sets,load:load,rir:rv,assumed:assumed,est:est,sr:x.sr}}
-function lastProgramResults(def,key){return programRows(def,key).sort(function(a,b){return a.d<b.d?1:-1}).slice(0,2).map(function(x){return resultOf(def,x)})}
+/* Séances guidées de Live : répétitions, charges et RIR saisis série par série. Elles remplacent le comptage de la montre du même jour. */
+function guidedResults(def,key){return readArr("suivi-polar").filter(function(s){return s&&s.date&&Array.isArray(s.series)&&!s.allegement&&!s.adapte&&cycleKey(s.seance)===key}).map(function(s){
+var ss=s.series.filter(function(x){return x.exercice_id===def.id&&x.reps>0}).map(function(x){return{reps:Number(x.reps),load:Number(x.charge_kg)||0,rir:x.rir_source==="capteur"||x.rir==null||x.rir===""?null:Number(x.rir)}});if(!ss.length)return null;
+var mk=Math.max.apply(null,ss.map(function(x){return x.load}));ss=ss.filter(function(x){return x.load>=0.95*mk});var t=[];ss.forEach(function(x){var l=t[t.length-1];if(l&&l.r===x.reps)l.n++;else t.push({n:1,r:x.reps})});var r=ss[ss.length-1].rir;
+return{d:s.date,sets:ss,load:mk,rir:r,assumed:r==null,est:false,guided:true,sr:t.map(function(x){return x.n+"×"+x.r}).join(" + ")}}).filter(Boolean)}
+function programResults(def,key){var g=guidedResults(def,key),has={};g.forEach(function(x){has[x.d]=1});return programRows(def,key).filter(function(r){return!has[r.d]}).map(function(x){return resultOf(def,x)}).filter(Boolean).concat(g).sort(function(a,b){return a.d<b.d?-1:1})}
+function lastProgramResults(def,key){return programResults(def,key).slice(-2).reverse()}
 function lastProgramResult(def,key){return lastProgramResults(def,key)[0]||null}
 /* Séance sœur (Push A↔Push B, Pull A↔Pull B) : même exercice, autre fourchette de répétitions */
 function sisterOf(def,key){var sk=key.slice(0,-1)+(key.slice(-1)==="A"?"B":"A"),S=PROGRAMME.SESSIONS[sk];if(!S)return null;
@@ -3239,18 +3260,32 @@ else reps=up?String(def.lo):String(def.hi);
 if(r.sets.length<want&&age<=28)text+=" ("+r.sets.length+" série(s) à cette charge sur "+want+" prévues.)";
 return{def:def,last:r,load:load,sets:def.sets,reps:reps,text:text,up:up}}
 function targetLabel(t){var d=t.def,w=t.load>0?(d.pull||d.id==="pompes_lest"?"lest +"+f1(t.load)+" kg":f1(t.load)+" kg"):(d.pull||d.id==="pompes_lest"?"poids du corps":"même charge");return w+" · "+t.sets+"×"+t.reps+(d.perSide?" par jambe":"")}
-/* raw : charges de base, sans la semaine allégée du bloc (export vers Live, qui l'applique lui-même) */
-function sessionTargets(key,raw){var t=localDate(),wk=blocWeek(t);return blocEx(key,t).filter(function(d){return !d.noLoad}).map(function(d){var x=programTarget(blocTune(d,wk),key);
-if(wk&&wk.deload&&!raw){var b=x.last?x.last.load:x.load;x=Object.assign({},x,{sets:Math.max(1,d.sets-1),reps:d.lo+(d.hi>d.lo?"–"+d.hi:""),load:b>0?gridLoad(b,0.9,d.step):b,up:false,text:"Semaine allégée du bloc : une série et environ 10 % de moins, RIR 3–4."})}return x})}
-function nextSessionKey(){var l=lastCycleSession();return l?PROGRAMME.ORDER[(PROGRAMME.ORDER.indexOf(l.key)+1)%4]:"pushA"}
+/* Ajustement du jour, identique à celui de Live : semaine allégée, sinon récupération et ressenti */
+function dayAdjust(){var pl=jget("polar-plan",null)||{},wk=blocWeek(localDate());if(pl.deload||(wk&&wk.deload))return{deload:true,why:wk&&wk.deload?"Semaine allégée du bloc":"Semaine d’allègement activée dans Live"};
+if(pl.adaptOff===localDate())return null;var ad=adaptLevel({ready:jget("perflab-ready",null),feel:feelToday(),today:localDate()});return ad.level==="ok"&&!ad.shoulder?null:{ad:ad,why:ad.why.join(", ")}}
+/* raw : charges de base, sans ajustement du jour (publiées pour Live, qui applique le même ajustement) ; daily : avec l'ajustement du jour */
+function sessionTargets(key,raw,daily){var t=localDate(),wk=blocWeek(t),pl=jget("polar-plan",null)||{},ov=(pl.over&&pl.over[key])||{},adj=raw?null:daily?dayAdjust():wk&&wk.deload?{deload:true,why:"Semaine allégée du bloc"}:null;
+return blocEx(key,t).filter(function(d){return !d.noLoad}).map(function(d){var o=ov[d.id],x=programTarget(blocTune(Object.assign(planOver(d,o),{load:d.load}),wk),key);
+if(!raw&&o&&o.loadAt&&o.load>=0&&(!x.last||o.loadAt>=x.last.d)&&o.load!==x.load)x=Object.assign({},x,{load:o.load,up:false,text:"Charge réglée par toi dans Live le "+ds(o.loadAt)+"."});
+if(!adj)return x;var e={name:d.name,load:x.load,step:d.step,sets:x.sets,rir:x.def.rir,rirMin:x.def.rirMin},n=adj.deload?Object.assign({},e,deloadOf(e)):adaptEx(e,adj.ad);
+if(n.load===x.load&&n.sets===x.sets&&n.rir===x.def.rir)return x;
+return Object.assign({},x,{load:n.load,sets:n.sets,base:x.load,reps:x.def.lo+(x.def.hi>x.def.lo?"–"+x.def.hi:""),up:false,adj:true,rir:n.rir,text:"Aujourd’hui : "+adj.why+". "+(n.load<x.load?f1(x.load)+" → "+f1(n.load)+" kg, ":"")+(n.sets<x.sets?"une série de moins, ":"")+"RIR "+n.rir+"."})})}
+/* Cibles de base des quatre séances, lues par Live */
+function publishTargets(){var o={v:1,k:{}};PROGRAMME.ORDER.forEach(function(k){o.k[k]={};sessionTargets(k,true).forEach(function(t){o.k[k][t.def.id]={load:t.load,d:t.last?t.last.d:"",up:t.up?1:0}})});var s=JSON.stringify(o);if(sget("perflab-targets")!==s)sset("perflab-targets",s)}
+function nextSessionKey(){var l=lastCycleSession(),k=l?PROGRAMME.ORDER[(PROGRAMME.ORDER.indexOf(l.key)+1)%4]:"pushA",pl=jget("polar-plan",null);return pl&&pl.nextAt?pickNext(pl,{key:k,after:l?l.d:""}):k}
+function publishDay(){var k=nextSessionKey(),pl=jget("polar-plan",null)||{},wk=blocWeek(localDate()),ad=adaptLevel({ready:jget("perflab-ready",null),feel:feelToday(),today:localDate()}),L=sessionTargets(k,false,true);
+dayPublish({key:k,lvl:ad.level,sh:ad.shoulder?1:0,known:ad.known||ad.asked?1:0,why:ad.why.slice(0,2),off:pl.adaptOff===localDate()?1:0,dl:wk&&wk.deload?2:pl.deload?1:0,adj:L.some(function(t){return t.adj})?1:0,ex:L.filter(function(t){return t.load>0}).slice(0,3).map(function(t){return{n:t.def.name,l:t.load,s:t.sets}})})}
 function targetRows(list){return list.map(function(t){var l=t.last;
 return"<tr><td>"+esc(t.def.name)+"</td><td data-l=\"Dernière fois\">"+(l?(t.def.pull||t.def.id==="pompes_lest"?"lest +"+f1(l.load)+" kg":f1(l.load)+" kg")+" · "+esc(l.sr)+(l.assumed?" · RIR non saisi":l.rir!=null?" · RIR "+(l.est?"≈":"")+f1(l.rir):"")+" · "+ds(l.d):"—")+"</td><td data-l=\"Cible\"><b>"+esc(targetLabel(t))+"</b></td><td data-l=\"Pourquoi\">"+esc(t.text)+"</td></tr>"}).join("")}
 function renderNext(){var host=document.getElementById("nextPanel");if(!host)return;
 if(!host._bound){host._bound=1;var b=document.getElementById("tgtExport");if(b)b.addEventListener("click",exportTargets)}
-var key=nextSessionKey(),last=lastCycleSession(),S=PROGRAMME.SESSIONS,list=sessionTargets(key),ups=list.filter(function(t){return t.up}).length;
+var key=nextSessionKey(),last=lastCycleSession(),S=PROGRAMME.SESSIONS,list=sessionTargets(key,false,true),adj=list.some(function(t){return t.adj}),ups=list.filter(function(t){return t.up}).length;
 var head='<p class="note">Prochaine séance du cycle : <b>'+S[key].name+"</b> ("+S[key].tag+")"+(last?", après "+S[last.key].name+" du "+ds(last.d):"")+"."+(blocLabel(blocWeek(localDate()))?" "+esc(blocLabel(blocWeek(localDate())))+".":"")+"</p>";
 var tbl=function(l){return"<table class=\"rt\"><tr><th>Exercice</th><th>Dernière fois</th><th>Cible</th><th>Pourquoi</th></tr>"+targetRows(l)+"</table>"};
 var others=PROGRAMME.ORDER.filter(function(k){return k!==key}).map(function(k){return"<details class=\"fold\"><summary>"+S[k].name+" ("+S[k].tag+")</summary><div class=\"fold-body\">"+tbl(sessionTargets(k))+"</div></details>"}).join("");
+try{publishTargets()}catch(e){quiet(e)}
+if(adj)head+='<p class="note"><b class="st-mid">Ajustées à ta forme du jour</b>, comme dans Live. Demain, elles reviennent à la normale si tu te sens mieux.</p>';
+else if(deloadStatus().level==="Recommandé")head+='<p class="note"><b class="st-mid">Allègement recommandé</b> : ces charges sont celles d’une séance normale. Active « Alléger » dans Live pour les baisser.</p>';
 host.innerHTML=head+tbl(list)+'<p class="note">Règle de double progression du programme : on monte la charge quand toutes les séries atteignent le haut de la fourchette avec le RIR minimal, deux séances de suite (une seule suffit s’il restait une répétition de marge). Élévations latérales et triceps à l’élastique : pas de charge à suivre (3×15–20 et 3×12–15). Les séries à charge plus légère (échauffements, séries de retrait) sont écartées.'+(ups>2?' <b class="st-mid">Plusieurs exercices sont prêts : n’en augmente qu’un ou deux par séance.</b>':"")+"</p>"+others}
 function exportTargets(){var cibles={};PROGRAMME.ORDER.forEach(function(k){cibles[k]={};sessionTargets(k,true).forEach(function(t){var reps=String(t.reps),lo=parseInt(reps,10);cibles[k][t.def.id]={load:t.load,sets:t.sets,lo:t.up?t.def.lo:Math.min(t.def.lo,lo||t.def.lo),hi:t.def.hi,derniere:t.last?ds(t.last.d)+" : "+(t.last.load>0?f1(t.last.load)+" kg · ":"")+t.last.sr+(t.last.assumed?" · RIR non saisi":t.last.rir!=null?" · RIR "+(t.last.est?"≈":"")+f1(t.last.rir):""):""}})});
 var o={format:"polar-programme",version:1,genere_le:new Date().toISOString(),prochaine:nextSessionKey(),cibles:cibles};
@@ -3259,7 +3294,7 @@ download(new Blob([JSON.stringify(o,null,2)],{type:"application/json"}),"cibles-
 function deloadStatus(){
 var now=Date.now(),flags={drop:[],stag:[],rir:[]},days={},mv={},bw=0;try{var ws=series(W,"w");bw=ws.length?ws[ws.length-1][1]:PROFILE.startWeight}catch(e){quiet(e)}
 PROGRAMME.ORDER.forEach(function(key){blocEx(key,localDate()).forEach(function(def){
-if(def.noLoad||!(def.step>0))return;var res=programRows(def,key).sort(function(a,b){return a.d<b.d?-1:1}).map(function(x){return resultOf(def,x)}).filter(Boolean);
+if(def.noLoad||!(def.step>0))return;var res=programResults(def,key);
 res.forEach(function(r){days[r.d]=1});res=res.filter(function(r){return(now-new Date(r.d).getTime())/864e5<=49});if(!res.length)return;
 var body=def.pull?bw:def.id==="pompes_lest"?0.64*bw:0,perf=res.map(function(r){var t=0;r.sets.forEach(function(q){t+=q.reps});r.total=t;return epley(r.load+body,t/r.sets.length)}),lab=def.name+" · "+PROGRAMME.SESSIONS[key].name,a=res[res.length-1],d=strengthDrop(perf);
 if(d){flags.drop.push(lab+" (−"+f1(d)+" %)");mv[def.pull?"tractions":def.id]=1}
@@ -3293,7 +3328,7 @@ function todayCard(ico,title,value,sub,extra,tone){return'<div class="overview-c
 function jfOpen(k){var v=sget("suivi-jour-"+k);return v===null?(window.innerWidth||1200)>760:v==="1"}
 function renderToday(){var host=document.getElementById("todayCards");if(!host)return;
 var key=nextSessionKey(),S=PROGRAMME.SESSIONS[key],last=lastCycleSession(),cards=[];
-var tg=sessionTargets(key).filter(function(t){return t.load>0}).slice(0,3).map(function(t){return"<li>"+esc(t.def.name)+" : <b>"+esc(targetLabel(t))+"</b></li>"}).join("");
+var tgAll=sessionTargets(key,false,true),tg=tgAll.filter(function(t){return t.load>0}).slice(0,3).map(function(t){return"<li>"+esc(t.def.name)+" : <b>"+esc(targetLabel(t))+"</b></li>"}).join("")+(tgAll.some(function(t){return t.adj})?"<li>Ajusté à ta forme du jour, RIR "+esc(tgAll.filter(function(t){return t.adj})[0].rir)+"</li>":"");
 var en=null;try{en=typeof App.veloNext==="function"?App.veloNext():null}catch(e){quiet(e)}
 var lastGuided=null;try{lastGuided=readArr("suivi-polar").filter(function(x){return x&&x.date}).sort(function(a,c){return a.date<c.date?-1:1}).pop()||null}catch(e){quiet(e)}
 cards.push('<div class="overview-card tone-wide"><div class="ov-head"><span>Prochaine séance</span><span class="ov-icon" aria-hidden="true">▤</span></div><div class="next-cols"><div class="next-col"><div class="ov-value">'+esc(S.name)+'</div><div class="ov-sub">'+esc(S.tag)+(last?" · après "+PROGRAMME.SESSIONS[last.key].name+" du "+ds(last.d):"")+'</div><ul class="today-list">'+tg+'</ul><a class="btn-go" href="polar.html#go=plan">Ouvrir dans Live</a> <a class="ov-link" href="#nextPanel">Toutes les cibles →</a>'+(lastGuided?'<a class="ov-link" href="#polarPanel">Dernière séance guidée : '+esc(lastGuided.seance||"séance")+" du "+ds(lastGuided.date)+" · comparer avec Garmin →</a>":"")+'</div>'+""+"</div></div>");
@@ -3629,7 +3664,8 @@ function drawTwin() {
 /* Carte coach : une décision pour aujourd'hui avec ses raisons, et « Pourquoi ? » (causes probables d'un plateau ou d'une baisse de force, classées). Fonctions pures + rendu. */
 function coachDecide(c) {
   var R = [], dec, tone = "", rd = c.ready, ad = c.adapt, low = ad ? ad.level === "low" : rd && rd.level === "Récupération incomplète", mid = ad ? ad.level === "mid" : rd && rd.level === "À surveiller", sig = ad ? ad.why : rd && rd.flags || [], dl = c.deload, add = function (t) { if (R.length < 4) R.push(t); };
-  if (dl && dl.level === "Recommandé") { dec = { t: "Séance allégée", s: "−1 série et −10 % des charges (RIR 3–4)", tone: "warn" }; add("Allègement recommandé : " + (dl.reason || "force en baisse") + ", et fatigue ressentie"); }
+  if (c.deloadOn && !low && c.liftsWeek < 4 && c.daysSinceLift !== 0) { dec = { t: "Séance " + c.next + " allégée", s: "Allègement en cours : −1 série, charges −10 %, RIR 3–4", tone: "ok" }; sig.slice(0, 2).forEach(add); }
+  else if (dl && dl.level === "Recommandé" && !c.deloadOn) { dec = { t: "Séance allégée", s: "−1 série et −10 % des charges (RIR 3–4)", tone: "warn" }; add("Allègement recommandé : " + (dl.reason || "force en baisse") + ", et fatigue ressentie"); }
   else if (low) { dec = { t: "Séance légère ou marche", s: "Récupération incomplète : évite la séance lourde", tone: "warn" }; sig.slice(0, 2).forEach(add); }
   else if (c.liftsWeek >= 4 || c.daysSinceLift === 0) { dec = { t: "Repos ou marche facile", s: c.liftsWeek >= 4 ? "Assez de musculation pour l’instant" : "Séance de muscu déjà faite aujourd’hui", tone: "" }; add(c.liftsWeek + " séance" + (c.liftsWeek > 1 ? "s" : "") + " de muscu sur 7 jours"); }
   else if (mid) { dec = { t: "Séance " + c.next + ", un cran plus prudent", s: "Charges −5 %, garde 2 à 3 reps en réserve", tone: "" }; sig.slice(0, 2).forEach(add); }
@@ -3637,7 +3673,7 @@ function coachDecide(c) {
   if (c.readyStale && !(ad && ad.asked)) add("Récupération inconnue : dernières mesures le " + c.readyStale.slice(8, 10) + "/" + c.readyStale.slice(5, 7) + ", réponds aux 3 questions ci-dessous");
   if (c.protein && c.protein.n >= 3 && c.protein.p < c.protein.t * 0.9) add("Protéines : " + Math.round(c.protein.p) + " g/jour en moyenne pour une cible de " + c.protein.t + " g");
   if (c.trend != null && c.trend > -0.1 && c.goalLoss) add("Poids stable sur 4 semaines alors que tu vises une perte");
-  if (ad && ad.shoulder) dec.s += ". Épaule sensible : −10 % sur les poussées"; dec.level = low ? "low" : mid ? "mid" : "ok"; dec.reasons = R; return dec;
+  if (ad && ad.shoulder) dec.s += /^Pull/.test(c.next) ? ". Épaule sensible : arrête un tirage s’il fait mal" : ". Épaule sensible : −10 % sur les poussées et élévations"; dec.level = low ? "low" : mid ? "mid" : "ok"; dec.reasons = R; return dec;
 }
 /* Causes d'un plateau de poids ou d'une baisse de force, classées par plausibilité (0 à 1) avec les chiffres qui les soutiennent. */
 function whyStall(c) {
@@ -3658,6 +3694,7 @@ function coachContext() {
   try { var rd0 = readiness(); if (rd0 && rd0.stale) ctx.readyStale = rd0.d; else ctx.ready = rd0; } catch (e) { quiet(e); }
   try { var ds = deloadStatus(); ctx.deload = { level: ds.level, pts: ds.pts, reason: ds.flags.drop.slice(0, 2).join(" ; ") }; var pd = JSON.stringify({ d: localDate(), on: ds.level === "Recommandé" ? 1 : 0 }); if (sget("perflab-deload") !== pd) sset("perflab-deload", pd); } catch (e) { quiet(e); }
   try { var fe = feelToday(); if (fe) ctx.adapt = adaptLevel({ ready: ctx.ready, feel: fe, today: localDate() }); } catch (e) { quiet(e); }
+  try { var da = dayAdjust(); ctx.deloadOn = !!(da && da.deload); } catch (e) { quiet(e); }
   try { ctx.protein = App.nutriWeekInfo && App.nutriWeekInfo(); } catch (e) { quiet(e); }
   try { tr = weightTrend(); ctx.trend = tr ? tr.perWeek : null; ctx.goalLoss = !!(tr && PROFILE.targetWeight < tr.cur); } catch (e) { quiet(e); }
   return ctx;
@@ -3773,7 +3810,7 @@ function planWeek(c) {
     if (streak(d) >= 4) r = "4 jours d’effort de suite : une vraie journée de repos.";
     else if (c.level === "low" && i <= 1) r = "Récupération incomplète : laisse passer un jour.";
     else if (c.level === "mid" && i <= 1 && act(prev)) r = "Récupération à surveiller après l’effort de la veille.";
-    if (r) { out.push({ d: d, kind: "repos", t: "Repos ou marche facile", why: r }); continue; }
+    if (r) { out.push({ d: d, kind: "repos", t: i === 0 && c.level === "low" && streak(d) < 4 ? "Séance légère ou marche" : "Repos ou marche facile", why: r }); continue; }
     var no = "";
     if (i === 0 && c.todayOk === false) no = "coach";
     else if (count(d, 6, function (y) { return y.m; }) >= 4) no = "4 séances de musculation sur 7 jours : c’est assez pour progresser.";
@@ -5115,7 +5152,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.13" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.14" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
@@ -5146,10 +5183,10 @@ refreshAll();
       var l = G.filter(function (x) { return x.d; }).sort(function (a, b) { return (a.d + (a.h || "")) < (b.d + (b.h || "")) ? -1 : 1; }).pop();
       if (l) o.last = { d: l.d, n: String(l.n || l.t || "Activité").slice(0, 40) };
     } catch (e) { quiet(e); }
-    try { var k = nextSessionKey(), S = PROGRAMME.SESSIONS[k]; o.next = { key: k, name: S.name, tag: S.tag }; } catch (e) { quiet(e); }
-    try { if (Modules.on("muscu")) { var cx = coachDecide(coachContext()), pl = planWeek(weekContext(cx)); o.plan = pl.map(function (p) { return { d: p.d, k: p.kind, t: p.t }; }); } o.bloc = blocLabel(blocWeek(today)); } catch (e) { quiet(e); }
+    try { var k = nextSessionKey(), S = PROGRAMME.SESSIONS[k]; var lc = lastCycleSession(); o.next = { key: k, name: S.name, tag: S.tag, after: lc ? lc.d : "" }; publishDay(); } catch (e) { quiet(e); }
+    try { if (Modules.on("muscu")) { var cx = coachDecide(coachContext()), pl = planWeek(weekContext(cx)); o.lvl = cx.level; o.plan = pl.map(function (p) { return { d: p.d, k: p.kind, t: p.t }; }); } o.bloc = blocLabel(blocWeek(today)); } catch (e) { quiet(e); }
     try { o.todos = todayItems().map(text).slice(0, 4); } catch (e) { quiet(e); }
-    try { var dl = deloadStatus(); if (dl && dl.pts >= 3) o.deload = dl.level; } catch (e) { quiet(e); }
+    try { var dl = deloadStatus(); var adj = dayAdjust(); if (dl && dl.pts >= 3 && !(adj && adj.deload)) o.deload = dl.level; } catch (e) { quiet(e); }
     try { o.garmin = { stamp: sget("suivi-last-import") || "", n: GS.length }; o.backup = sget("suivi-last-backup") || ""; } catch (e) { quiet(e); }
     return o;
   }

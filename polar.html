@@ -1586,7 +1586,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.13";
+var APP_VERSION = "6.14";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2427,6 +2427,21 @@ function adaptEx(x, ad) {
   if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = gridLoad(o.load, 0.9, o.step);
   return o;
 }
+
+/* ---- Une seule source pour les cibles : Suivi les calcule et les publie (perflab-targets), Live les reprend ----
+   Une charge réglée à la main dans « Ajuster le programme » (loadAt) l'emporte jusqu'à la séance suivante ; une séance Live plus récente que celle connue de Suivi aussi.
+   c = { manual:{load,d}, target:{load,d}, live:{load,d}, old: charge sans date, base: charge du programme } */
+function pickLoad(c) {
+  var best = null; [c.live, c.target, c.manual].forEach(function (x) { if (x && x.d && x.load >= 0 && (!best || x.d >= best.d)) best = x; });
+  if (best) return best.load; if (c.old >= 0) return c.old; return c.target && c.target.load >= 0 ? c.target.load : c.base;
+}
+/* Réglages manuels d'un exercice. Les séries et fourchettes venues d'un ancien fichier de cibles (champ last) ne comptent pas : elles figeraient l'ancien programme. */
+function planOver(e, o) { if (!o) return Object.assign({}, e); var x = Object.assign({}, e, o); if (typeof o.last === "string" && !o.edited) { x.sets = e.sets; x.lo = e.lo; x.hi = e.hi; } return x; }
+
+/* Prochaine séance : le choix de Live (nextAt = jour du choix, sinon dernière séance guidée) vaut tant qu'aucune séance plus récente n'est connue de Suivi (after = dernière séance du cycle, montre comprise) */
+function pickNext(plan, sugg, guided) { var at = plan && (plan.nextAt || guided) || "", a = sugg && sugg.after || "", ok = function (k) { return PROGRAMME.ORDER.indexOf(k) >= 0; }; if (plan && ok(plan.next) && !(a && a > at)) return plan.next; return sugg && ok(sugg.key) ? sugg.key : "pushA"; }
+/* Forme et charges du jour, écrites par Suivi et par Live avec les mêmes règles, lues par l'accueil (perflab-day) */
+function dayPublish(o) { o.d = isoDay(Date.now()); jset("perflab-day", o); }
 
 /* ===== Bloc de programme (6 semaines) : partagé par Suivi (réglage, bilan) et Live (séance guidée) =====
    État « suivi-bloc » (synchronisé, chiffré) : { v:1, n, start: lundi ISO, vars:[{k,id,v,from}], hist:[{n,start,end}] }.
@@ -7851,7 +7866,7 @@ function bilanShare() {
   var SENSORS = ["avant-bras", "haut du bras", "poignet"];
   var P = { next: "pushB", over: {}, noWarm: false, noAbs: false, absPending: "", sensor: "", deload: false, absOver: {}, quiet: false, light: false, absRest: 45 }, g = null, wl = null, tickT = null, gView = null, absSel = "";
   // sans plan enregistré : même prochaine séance que l'accueil et Suivi
-  (function () { var sm = jget("perflab-summary", null), nk = sm && sm.next && sm.next.key; P.next = DEF[nk] ? nk : "pushA"; var o = jget(KEY_PLAN, null); if (o && typeof o === "object") { P.next = DEF[o.next] ? o.next : P.next; P.over = o.over && typeof o.over === "object" ? o.over : {}; P.noWarm = !!o.noWarm; P.noAbs = !!o.noAbs; P.absPending = /^[A-D]$/.test(o.absPending) ? o.absPending : ""; P.sensor = SENSORS.indexOf(o.sensor) >= 0 ? o.sensor : ""; P.deload = !!o.deload; P.absOver = o.absOver && typeof o.absOver === "object" ? o.absOver : {}; P.quiet = !!o.quiet; P.light = !!o.light; P.absRest = [20, 30, 45, 60, 75, 90].indexOf(+o.absRest) >= 0 ? +o.absRest : 45; P.adaptOff = typeof o.adaptOff === "string" ? o.adaptOff : ""; } })();
+  (function () { var sm = jget("perflab-summary", null), nk = sm && sm.next && sm.next.key; P.next = DEF[nk] ? nk : "pushA"; var o = jget(KEY_PLAN, null); if (o && typeof o === "object") { P.nextAt = typeof o.nextAt === "string" ? o.nextAt : ""; var dg = done(); P.next = pickNext(o, sm && sm.next, dg.length ? dg[dg.length - 1].date : ""); P.over = o.over && typeof o.over === "object" ? o.over : {}; P.noWarm = !!o.noWarm; P.noAbs = !!o.noAbs; P.absPending = /^[A-D]$/.test(o.absPending) ? o.absPending : ""; P.sensor = SENSORS.indexOf(o.sensor) >= 0 ? o.sensor : ""; P.deload = !!o.deload; P.absOver = o.absOver && typeof o.absOver === "object" ? o.absOver : {}; P.quiet = !!o.quiet; P.light = !!o.light; P.absRest = [20, 30, 45, 60, 75, 90].indexOf(+o.absRest) >= 0 ? +o.absRest : 45; P.adaptOff = typeof o.adaptOff === "string" ? o.adaptOff : ""; } })();
   // Abdos : objectifs du programme + progression automatique (durée +5 s, répétitions +2) mémorisée dans le plan
   function absDef(L) { var ov = P.absOver[L] || {}; return ABS[L].map(function (a) { var o = ov[a.n] || {}, x = Object.assign({}, a); if (a.hold && o.hold >= a.hold && o.hold <= 120) x.hold = Math.round(o.hold); if (!a.hold && o.r >= a.r && o.r <= 40) x.r = Math.round(o.r); return x; }); }
   function absAdvise(L, done) {
@@ -7866,9 +7881,15 @@ function bilanShare() {
 
   // Séance avec les ajustements de l'utilisateur appliqués
   // Semaine d'allègement : 1 série de moins par exercice, 90 % des charges (au 0,5 kg), RIR 3 à 4 ; « raw » = programme sans allègement (écran d'ajustement)
+  // Charge de base : cibles publiées par Suivi, sauf réglage manuel ou séance Live plus récents
+  function liveLoad(key, e, x, o) {
+    if (e.noLoad) return x.load; var T = jget("perflab-targets", null), t = T && T.k && T.k[key] && T.k[key][e.id], l = done(), live = null;
+    for (var i = l.length - 1; i >= 0 && !live; i--) { var r = l[i]; if (r.key !== key || r.deload || r.adapt || !r.date) continue; var ss = (r.sets || []).filter(function (s) { return s.ex === e.id; }); if (ss.length) { var a = advice(x, ss, prevSets(key, e.id, r.date)); live = { d: r.date, load: adaptDays(r.date, isoDay(Date.now())) > 28 ? comebackLoad(e, ss[ss.length - 1].load) : a.load }; } }
+    return pickLoad({ live: live, target: t ? { load: +t.load, d: t.d } : null, manual: o && o.loadAt ? { load: +o.load, d: o.loadAt } : null, old: o && isFinite(o.load) ? +o.load : undefined, base: e.load });
+  }
   function sessionDef(key, raw) {
     var d = DEF[key], o = P.over[key] || {}, wk = raw ? null : blocWeek(isoDay(Date.now())), dl = !raw && (P.deload || !!(wk && wk.deload)), ai = adaptInfo(), ad = !raw && !dl && ai.on && (ai.level !== "ok" || ai.shoulder) ? ai : null;
-    return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, bloc: blocLabel(wk), blocTxt: wk && !wk.over ? wk.s : "", ex: blocEx(key, isoDay(Date.now())).map(function (e) { var x = blocTune(Object.assign({}, e, o[e.id] || {}), wk); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
+    return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, bloc: blocLabel(wk), blocTxt: wk && !wk.over ? wk.s : "", ex: blocEx(key, isoDay(Date.now())).map(function (e) { var x = blocTune(planOver(e, o[e.id]), wk); x.load = liveLoad(key, e, x, o[e.id]); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
       if (dl) Object.assign(x, deloadOf(x)); else if (ad) x = adaptEx(x, ad); return x; }) };
   }
   // Forme du jour : récupération publiée par le Suivi (perflab-ready) et ressenti saisi aujourd'hui (perflab-feel)
@@ -7876,6 +7897,7 @@ function bilanShare() {
     var today = isoDay(Date.now()), fe = feelToday(), ad = adaptLevel({ ready: jget("perflab-ready", null), feel: fe, today: today });
     ad.on = P.adaptOff !== today; return ad;
   }
+  function publishDay(sd) { var ai = sd.adaptInfo; dayPublish({ key: sd.key, lvl: ai.level, sh: ai.shoulder ? 1 : 0, known: ai.known || ai.asked ? 1 : 0, why: ai.why.slice(0, 2), off: ai.on ? 0 : 1, dl: P.deload ? 1 : sd.deload ? 2 : 0, adj: sd.deload || sd.adapt ? 1 : 0, ex: sd.ex.filter(function (x) { return !x.noLoad && x.load > 0; }).slice(0, 3).map(function (x) { return { n: x.name, l: x.load, s: x.sets }; }) }); }
   function adaptText(sd) {
     var ai = sd.adaptInfo, t = ai.level === "low" ? "séance courte (−1 série, charges −10 %, RIR 3–4)" : ai.level === "mid" ? "séance allégée (charges −5 %, une répétition de plus en réserve)" : "séance telle que prévue";
     if (ai.shoulder) t += (ai.level === "ok" ? "" : ", ") + (ai.level === "ok" ? "" : "et ") + "charges −10 % sur les poussées et élévations";
@@ -8072,7 +8094,7 @@ function bilanShare() {
     var l = done(); l.push(R); jset(KEY_DONE, l.slice(-150));
     // Les recommandations de montée deviennent les cibles de la prochaine séance du même type
     var o = G.solo ? {} : (P.over[G.key] = P.over[G.key] || {}); Object.keys(adv).forEach(function (id) { if (adv[id].up) { o[id] = Object.assign(o[id] || {}, { load: adv[id].load }); } });
-    if (!G.solo) P.next = ORDER[(ORDER.indexOf(G.key) + 1) % 4]; if (R.absLater) { P.absPending = R.absLater; absSel = R.absLater; } else if (G.solo && P.absPending === G.abs) P.absPending = ""; saveP(); sdel(KEY_RUN);
+    if (!G.solo) { P.next = ORDER[(ORDER.indexOf(G.key) + 1) % 4]; P.nextAt = G.date; } if (R.absLater) { P.absPending = R.absLater; absSel = R.absLater; } else if (G.solo && P.absPending === G.abs) P.absPending = ""; saveP(); sdel(KEY_RUN);
     if (rec && rec.meta.id === recId) { rec.meta.plan = planMeta(R); await recStop(); }
     var where = ""; try { where = await backupNow(false); } catch (e) { /* la sauvegarde ne bloque jamais la fin de séance */ }
     g = null; gView = { R: R, adv: adv, bk: where }; render();
@@ -8171,12 +8193,12 @@ function bilanShare() {
         if (!DEF[k]) return;
         Object.keys(o.cibles[k] || {}).forEach(function (id) {
           var c = o.cibles[k][id]; if (!c || !validLoad(+c.load) || !DEF[k].ex.some(function (e) { return e.id === id; })) return;
-          var v = { load: +c.load }; ["sets", "lo", "hi"].forEach(function (f) { if (isFinite(c[f]) && c[f] > 0 && c[f] < 100) v[f] = Math.round(+c[f]); });
+          var v = { load: +c.load, loadAt: isoDay(Date.now()) }; ["sets", "lo", "hi"].forEach(function (f) { if (isFinite(c[f]) && c[f] > 0 && c[f] < 100) v[f] = Math.round(+c[f]); });
           if (typeof c.derniere === "string" && c.derniere.length < 90) v.last = c.derniere.replace(/[<>]/g, "");
           P.over[k] = P.over[k] || {}; P.over[k][id] = Object.assign(P.over[k][id] || {}, v); n++;
         });
       });
-      if (DEF[o.prochaine]) P.next = o.prochaine; saveP();
+      if (DEF[o.prochaine]) { P.next = o.prochaine; P.nextAt = isoDay(Date.now()); } saveP();
       return "Cibles du suivi importées : " + n + " exercice(s) ; prochaine séance : " + DEF[P.next].name + ".";
     }
     return "Fichier non reconnu (attendu : sauvegarde de la séance guidée ou cibles du suivi).";
@@ -8202,7 +8224,7 @@ function bilanShare() {
       '<button type="button" class="btn-sm btn-outline" data-g="adapt">' + (ai.on ? "Ignorer l’adaptation" : "Réactiver l’adaptation") + "</button></div></div>";
   }
   function homeHtml() {
-    var h = "", run = jget(KEY_RUN, null), key = P.next, sd = sessionDef(key);
+    var h = "", run = jget(KEY_RUN, null), key = P.next, sd = sessionDef(key); publishDay(sd);
     if (gNote) { h += '<div class="notice info"><span>' + esc(gNote) + "</span></div>"; gNote = ""; }
     else if (unsaved() && !BK.auto) h += '<div class="notice info"><span>' + unsaved() + ' séance(s) guidée(s) pas encore sauvegardée(s) hors du navigateur.</span><span class="actions" style="flex:none"><button class="btn-sm btn-main" data-g="bknow">Sauvegarder maintenant</button></span></div>';
     if (run && run.items) h += '<div class="notice info"><span>Séance en cours non terminée : ' + esc(run.name) + " du " + dayFr(run.date) + " (" + run.items.reduce(function (a, it) { return a + it.sets.length; }, 0) + ' séries saisies).</span><span class="actions" style="flex:none"><button class="btn-sm btn-main" data-g="resume">Reprendre</button><button class="btn-sm btn-outline" data-g="drop">Abandonner</button></span></div>';
@@ -8369,7 +8391,7 @@ function bilanShare() {
     if (t.id === "gAbsRest") { P.absRest = +t.value || 45; saveP(); return; }
     if (t.id === "gQuiet") { P.quiet = t.checked; saveP(); return; }
     if (t.id === "gLight") { P.light = t.checked; saveP(); return; }
-    if (t.id === "gSel") { P.next = t.value; saveP(); return render(); }
+    if (t.id === "gSel") { P.next = t.value; P.nextAt = isoDay(Date.now()); saveP(); return render(); }
     if (t.getAttribute && t.getAttribute("data-mus")) { var ok = musSet(t.getAttribute("data-mus"), t.value); musOpen = true; if (t.getAttribute("data-mus") === "marche") { render(); return; } t.value = ok || (t.value.trim() ? t.value : ""); t.style.borderColor = t.value.trim() && !ok ? "var(--c-fca5a5, #f87171)" : ""; return; }
     if ((t.id === "gRpe" || t.id === "gNote") && gView) { var l2 = done(), i2 = l2.findIndex(function (z) { return z.id === gView.R.id; }); if (i2 >= 0) { if (t.id === "gRpe") { var rv = parseInt(t.value, 10); if (rv >= 1 && rv <= 10) l2[i2].rpe = rv; else delete l2[i2].rpe; } else { l2[i2].note = t.value.slice(0, 200); } delete l2[i2].savedMs; jset(KEY_DONE, l2); gView.R = l2[i2]; } return; }
     if (t.id === "gSensor") { P.sensor = SENSORS.indexOf(t.value) >= 0 ? t.value : ""; saveP(); return; }
@@ -8380,7 +8402,7 @@ function bilanShare() {
     if (t.id === "gAuto") { BK.auto = t.checked; saveBK(); return; }
     if (t.id === "gImport" && t.files && t.files[0]) { var rd = new FileReader(); rd.onload = function () { try { gNote = importFile(JSON.parse(String(rd.result))); } catch (e) { gNote = "Fichier illisible : " + e.message; } render(); }; rd.readAsText(t.files[0]); return; }
     var d = t.getAttribute && t.getAttribute("data-prog"); if (!d) return; var q = d.split("|"), v = +t.value; if (!isFinite(v) || v < 0) return;
-    var o = P.over[q[0]] = P.over[q[0]] || {}; o[q[1]] = Object.assign(o[q[1]] || {}, (function (x) { x[q[2]] = v; return x; })({})); saveP();
+    var o = P.over[q[0]] = P.over[q[0]] || {}; o[q[1]] = Object.assign(o[q[1]] || {}, (function (x) { x[q[2]] = v; x.edited = 1; if (q[2] === "load") x.loadAt = isoDay(Date.now()); return x; })({})); saveP();
   }
 
   // ---- Branchements sur le reste de l'application ----

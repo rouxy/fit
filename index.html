@@ -35,6 +35,7 @@ h2{margin:0 0 10px;font-size:17px;letter-spacing:-.01em;color:var(--strong);font
 .hero .big{font-size:30px;font-weight:700;letter-spacing:-.02em;color:var(--strong);margin:0}
 .tag{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--mute)}
 .sub{margin:4px 0 12px;color:var(--mute);font-size:14px}
+.sub.adj{color:var(--ink);font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:var(--r-ctl);border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
 .btn.main{background:var(--act);color:var(--on);border-color:transparent}
@@ -55,7 +56,7 @@ h2{margin:0 0 10px;font-size:17px;letter-spacing:-.01em;color:var(--strong);font
 .stat{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--panel2);color:var(--ink);text-decoration:none;min-height:96px}
 .stat span{font-size:12px;color:var(--mute);letter-spacing:.04em}
 .stat b{font-size:24px;line-height:1.1;color:var(--strong);letter-spacing:-.01em;overflow-wrap:anywhere}
-.stat b.lvl{font-size:19px}
+.stat b.lvl{font-size:16px;line-height:1.3;overflow-wrap:normal;word-break:normal}
 .stat b small{font-size:13px;font-weight:600;color:var(--mute)}
 .stat em{font-style:normal;font-size:12.5px;color:var(--mute)}
 .stat.warn b{color:var(--warn)}
@@ -209,20 +210,36 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
   var NAMES = { pushA: ["Push A", "force"], pullA: ["Pull A", "force"], pushB: ["Push B", "hypertrophie"], pullB: ["Pull B", "hypertrophie"] };
   var SUM = json("perflab-summary", null), LIVE = json("perflab-live", {}), CFG = json("suivi-sync-cfg", {});
   var PLAN = json("polar-plan", {}), RUN = json("polar-guidee-en-cours", null);
+  // Forme et charges du jour, écrites par Suivi et Live (mêmes règles) ; rien si elles datent d'un autre jour
+  function today() { var o = json("perflab-day", null); return o && o.d === isoToday() ? o : null; }
+  function nextKey() { var s = SUM && SUM.next, g = json("polar-guidees", []), at = PLAN && (PLAN.nextAt || (Array.isArray(g) && g.length && g[g.length - 1].date)) || "", a = s && s.after || ""; if (PLAN && NAMES[PLAN.next] && !(a && a > at)) return PLAN.next; return s && NAMES[s.key] ? s.key : "pushA"; }
+  function planToday() {
+    var p = SUM && Array.isArray(SUM.plan) && Date.now() - SUM.t < 2 * 864e5 && SUM.plan.filter(function (x) { return x && x.d === isoToday(); })[0]; if (!p) return null; var d = today();
+    if (d && SUM.lvl && d.lvl !== SUM.lvl) { if (d.lvl === "low" && p.k === "muscu") return { d: p.d, k: "repos", t: "Séance légère ou marche" }; if (SUM.lvl === "low" && p.k === "repos") return { d: p.d, k: "repos", t: "Ton ressenti a changé : ouvre Suivi" }; } return p;
+  }
+  function dayText(d) {
+    if (d.dl) return d.dl === 1 ? "Allègement en cours : −1 série, charges −10 %." : ""; if (d.off) return "Adaptation du jour désactivée dans Live.";
+    var t = d.lvl === "low" ? "Récupération incomplète : −1 série et −10 % si tu t’entraînes." : d.lvl === "mid" ? "Récupération à surveiller : charges −5 %." : "";
+    if (d.sh) t += (t ? " " : "") + (/^pull/.test(d.key) ? "Épaule sensible : arrête un tirage s’il fait mal." : "Épaule sensible : −10 % de plus sur les poussées et élévations."); return t;
+  }
 
   function link(cls, href, txt, sub) { var a = el("a", cls); a.href = href; if (sub) { a.appendChild(el("span", null, txt)); a.appendChild(el("small", null, sub)); } else a.textContent = txt; return a; }
 
   function renderNow() {
     var box = $("now"); box.textContent = "";
-    var key = PLAN && NAMES[PLAN.next] ? PLAN.next : (SUM && SUM.next && NAMES[SUM.next.key] ? SUM.next.key : "pushA"), nm = NAMES[key];
+    var key = nextKey(), nm = NAMES[key];
     var run = RUN && typeof RUN === "object" ? RUN : null;
     var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : "Prochaine : " + nm[0])); h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
     var sub = "";
     if (run) sub = "Une séance guidée est en cours sur cet appareil.";
     else if (SUM && SUM.last) sub = "Dernière activité : " + SUM.last.n + ", " + dayFr(SUM.last.d) + ".";
-    var tp = !run && SUM && Array.isArray(SUM.plan) && Date.now() - SUM.t < 2 * 864e5 && SUM.plan.filter(function (p) { return p && p.d === isoToday(); })[0]; if (tp && tp.k !== "muscu" && tp.k !== "done") sub = "Aujourd’hui : " + String(tp.t).toLowerCase() + ". " + sub;
+    var tp = !run && planToday(), day = today(); if (tp && tp.k !== "muscu" && tp.k !== "done") sub = "Aujourd’hui : " + String(tp.t).toLowerCase() + ". " + sub;
     if (SUM && SUM.bloc) sub += " " + SUM.bloc + ".";
     box.appendChild(el("p", "sub", sub || "Ta séance du cycle t’attend."));
+    if (day && day.key === key && !run && !(tp && tp.k === "done")) {
+      var dt = dayText(day); if (dt) box.appendChild(el("p", "sub adj", dt));
+      if (Array.isArray(day.ex) && day.ex.length) box.appendChild(el("p", "sub", day.ex.map(function (x) { return String(x.n) + " " + fr(+x.l, +x.l % 1 ? 1 : 0) + " kg × " + x.s + " séries"; }).join(" · ")));
+    }
     var r = el("div", "row");
     r.appendChild(link("btn main", "polar.html#go=" + (run ? "plan" : "start"), run ? "▶ Reprendre" : "▶ Démarrer"));
     r.appendChild(link("btn", "polar.html#go=plan", "Voir la séance"));
@@ -267,7 +284,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     var w = SUM.weight || {}; renderGauge(modOn("corps") ? w : null, SUM.traj);
     var TJ = SUM.traj || null, wsub = TJ && TJ.st === "ok" && TJ.eta ? "objectif vers le " + dayFr(TJ.eta) + " · " + (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : w.perWeek != null ? (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : (w.target ? "objectif " + fr(w.target, 1) + " kg" : "");
     if (modOn("corps")) s.appendChild(stat("Poids", w.kg != null ? fr(w.kg, 1) : "—", w.kg != null ? "kg" : "", (w.d ? dayFr(w.d) + " · " : "") + wsub, "suivi.html#weight"));
-    var r = SUM.ready; if (modOn("corps")) s.appendChild(stat("Prêt à s’entraîner", r ? String(r.level) : "—", "", r ? (r.flags && r.flags[0] ? String(r.flags[0]).slice(0, 48) : "indicateurs corrects") : "pas assez de données", "suivi.html#readiness", r && /incompl|surveiller/i.test(String(r.level))));
+    var r = SUM.ready, dy = today(); if (dy && dy.known) r = { level: { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[dy.lvl], flags: dy.why }; if (modOn("corps")) s.appendChild(stat("Prêt à s’entraîner", r ? String(r.level) : "—", "", r ? (r.flags && r.flags[0] ? String(r.flags[0]).slice(0, 48) : "indicateurs corrects") : "pas assez de données", "suivi.html#readiness", r && /incompl|surveiller/i.test(String(r.level))));
     var n = SUM.nutri; if (modOn("nutrition")) s.appendChild(stat("Nutrition", n && n.n ? fr(n.k) : "—", n && n.n ? "kcal" : "", n && n.n ? "protéines " + fr(n.p) + " g (cible " + n.tp[0] + "–" + n.tp[1] + ")" : "aucun repas saisi aujourd’hui", "suivi.html#nutrition"));
     var k = SUM.week || { muscu: 0, marche: 0, autres: 0 }; if (modOn("muscu")) s.appendChild(stat("Semaine", String(k.muscu), "/ 4 muscu", k.marche + " marche" + (k.marche > 1 ? "s" : "") + " · " + k.autres + " autre" + (k.autres > 1 ? "s" : "") + (k.abdos ? " · " + k.abdos + " abdos" : ""), "suivi.html#strength"));
     st.textContent = "Chiffres de Suivi, mis à jour " + ago(SUM.t) + ".";
@@ -281,7 +298,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     }
     if (SUM && SUM.todos) SUM.todos.forEach(function (t) { add(String(t), /RIR/i.test(t) ? "suivi.html#rirPanel" : /pes[ée]e|taille/i.test(t) ? "suivi.html#weight" : "suivi.html"); });
     if (SUM && SUM.traj && SUM.traj.advice) add(SUM.traj.advice, "suivi.html#weight");
-    if (SUM && SUM.deload) add("Allègement conseillé : " + SUM.deload, "suivi.html#overview");
+    if (SUM && SUM.deload) if (!(today() && today().dl)) add(SUM.deload === "Recommandé" ? "Allègement recommandé : voir le coach" : "Allègement à envisager", "suivi.html#overview");
     var g = SUM && SUM.garmin && stampMs(SUM.garmin.stamp); if (g && Date.now() - g > 36e5 * 30) add("Données Garmin du " + dayFr(new Date(g).toISOString()) + " : relance la synchro sur le Mac", "suivi.html#sync");
     if (SUM && SUM.garmin && !SUM.garmin.stamp) add("Aucune donnée Garmin importée", "suivi.html#sync");
     var cfgOk = !!(CFG && CFG.repo && (CFG.token || CFG.sealed)); /* le jeton est chiffré au repos : seul « sealed » reste lisible ici */
@@ -290,10 +307,10 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     var bk = SUM && stampMs(SUM.backup), synced = cfgOk && CFG.last && Date.now() - CFG.last < 7 * 864e5; /* une synchro récente est déjà une copie chiffrée des données */
     if (SUM && !synced && (!bk || Date.now() - bk > 7 * 864e5)) add(bk ? "Sauvegarde à refaire (" + ago(bk) + ")" : "Aucune sauvegarde du Suivi", "suivi.html#sync");
     var b = LIVE && LIVE.sensor && LIVE.sensor.bat; if (b >= 0 && b <= 20) add("Batterie du capteur : " + b + " %", "polar.html#go=sensor");
-    var off = json("perflab-todo-off", {}), today = new Date().toISOString().slice(0, 10); Object.keys(off).forEach(function (k) { if (off[k] !== today) delete off[k]; });
-    items = items.filter(function (x) { return off[x[0]] !== today; });
+    var off = json("perflab-todo-off", {}), now = isoToday(); Object.keys(off).forEach(function (k) { if (off[k] !== now) delete off[k]; });
+    items = items.filter(function (x) { return off[x[0]] !== now; });
     if (!items.length) { var li = el("li"); var a = link("ok", "suivi.html", "Tout est à jour"); li.appendChild(a); u.appendChild(li); return; }
-    function dismiss(li, txt) { off[txt] = today; try { localStorage.setItem("perflab-todo-off", JSON.stringify(off)); } catch (e) { /* stockage indisponible */ } li.style.opacity = "0"; setTimeout(renderTodo, 160); }
+    function dismiss(li, txt) { off[txt] = now; try { localStorage.setItem("perflab-todo-off", JSON.stringify(off)); } catch (e) { /* stockage indisponible */ } li.style.opacity = "0"; setTimeout(renderTodo, 160); }
     items.forEach(function (x) {
       var li = el("li"); li.appendChild(link("", x[1], x[0]));
       var b = el("button", "x", "✕"); b.type = "button"; b.setAttribute("aria-label", "Masquer pour aujourd’hui : " + x[0]); b.onclick = function () { dismiss(li, x[0]); }; li.appendChild(b);
@@ -306,7 +323,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
 
   /* Plan des prochains jours, calculé par Suivi ; masqué s'il a plus de 2 jours */
   function renderWeek() {
-    var c = $("weekCard"), u = $("week"), t = isoToday(), P = SUM && Array.isArray(SUM.plan) && Date.now() - SUM.t < 2 * 864e5 && modOn("muscu") ? SUM.plan.filter(function (p) { return p && p.d >= t; }).slice(0, 5) : []; u.textContent = ""; c.hidden = !P.length;
+    var c = $("weekCard"), u = $("week"), t = isoToday(), P = SUM && Array.isArray(SUM.plan) && Date.now() - SUM.t < 2 * 864e5 && modOn("muscu") ? SUM.plan.filter(function (p) { return p && p.d >= t; }).slice(0, 5).map(function (p) { return p.d === t && planToday() || p; }) : []; u.textContent = ""; c.hidden = !P.length;
     P.forEach(function (p) { var li = el("li", p.k === "muscu" ? "" : "soft"), n = new Date(p.d + "T12:00:00"), dd = Math.round((n - new Date(t + "T12:00:00")) / 864e5); li.appendChild(el("span", null, dd === 0 ? "Aujourd’hui" : dd === 1 ? "Demain" : n.toLocaleDateString("fr-FR", { weekday: "long" }))); li.appendChild(el("b", null, String(p.t))); u.appendChild(li); });
     if (P.length) { var l = el("li"), a = link("", "suivi.html#overview", "Voir le détail ou bloquer un jour"); a.style.color = "var(--a)"; l.appendChild(a); u.appendChild(l); }
   }
