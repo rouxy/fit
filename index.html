@@ -368,7 +368,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     if (bad) { msg("mProf", bad, true); return; }
     var ok = set("suivi-profil", JSON.stringify({ startWeight: s, targetWeight: tg, heightCm: h }));
     var L = json("polar-profile", null); if (!L || !Array.isArray(L.custom) || L.custom.length !== 5) L = Object.assign({ method: "reserve", custom: [120, 132, 144, 156, 168], csv: "std", ready: false, v2: 1 }, L || {}, { custom: [120, 132, 144, 156, 168] });
-    L.age = Math.round(a); L.rest = Math.round(r); L.maxMode = mode === "fix" ? "fixed" : mode; if (mode === "fix") L.max = Math.round(mx);
+    L.age = Math.round(a); L.rest = Math.round(r); L.maxMode = mode === "fix" ? "fixed" : mode; if (mode === "fix") L.max = Math.round(mx); L.ready = true;
     ok = set("polar-profile", JSON.stringify(L)) && ok;
     msg("mProf", ok ? "Profil enregistré. Il sera pris en compte à la prochaine ouverture de Live et de Suivi." : "Stockage indisponible : profil non enregistré.", !ok);
   });

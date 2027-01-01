@@ -1294,6 +1294,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 .sp-tile[aria-pressed=true]{outline:2px solid var(--mark);outline-offset:-1px;font-weight:700}.sp-go{width:100%;min-height:58px;font-size:18px;border-radius:14px;margin:4px 0 8px}
 #spSetup details{border-top:1px solid var(--c-334155);padding:6px 0}#spSetup details>summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}#spSetup details>summary::before{content:"▸";margin-right:8px;color:var(--mark)}#spSetup details[open]>summary::before{content:"▾"}
 @media (min-width:760px){.sp-recent,.sp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.run-bar{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:0 0 14px;border-radius:16px;background:var(--c-162033);border:1px solid var(--c-334155)}.run-bar[hidden]{display:none}.run-bar>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.run-bar b{font-size:17px}.run-bar strong{font-size:30px;font-variant-numeric:tabular-nums}.run-bar .echo-pause{margin:0;flex:none}.run-bar.paused{border-color:#fbbf24}
 
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
@@ -1387,6 +1388,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 
   <section class="page" id="page-free" hidden>
     <div class="card g-hrcard" id="freeHero"></div>
+    <div class="run-bar" id="runBar" hidden><div><b id="runName"></b><span class="muted" id="runNext"></span></div><strong id="runLeft"></strong><button type="button" class="echo-pause" id="runPause" aria-label="Mettre en pause">❚❚</button></div>
     <div class="card" id="spCard">
       <div class="section-head"><h2>Activité</h2></div>
       <div id="spRecent" class="sp-recent" role="group" aria-label="Activités récentes"></div>
@@ -1629,7 +1631,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.20";
+var APP_VERSION = "6.21";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2539,7 +2541,7 @@ function blocLabel(wk) { return !wk || wk.over ? "" : "Bloc " + wk.n + " · sema
 
 /* ===== Echo Bike : mesures, séances, bloc et cibles, communs à Live (séance) et Suivi (analyse, planning) =====
    Une seule puissance de référence (« suivi-velo-ref »), un seul avancement de bloc (déduit de l'historique), les mêmes calculs partout. */
-var ECHO_KINDS = "warm|work|rest|steady|cool|test|tour|pal";
+var ECHO_KINDS = "warm|work|rest|steady|cool|test|tour|pal|mixte|jambes";
 var ECHO_RE = new RegExp("^echo_(" + ECHO_KINDS + ")(?:_(\\d+))?$");
 function echoMean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
 function echoMed(a) { if (!a.length) return 0; var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
@@ -2558,7 +2560,7 @@ function echoLag(t, p, ph, end) {
 /* Pauses : marqueurs « echo_pause » et « echo_reprise ». L'enregistrement continue, mais ce temps est retiré des calculs :
    les deux moitiés d'un effort interrompu se recollent, la durée et les moyennes ne comptent que le temps pédalé. */
 function echoPauses(markers) {
-  var P = [], a = null; (markers || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (m) { if (m.label === "echo_pause" && a === null) a = m.t; else if (m.label === "echo_reprise" && a !== null) { P.push([a, m.t]); a = null; } });
+  var P = [], a = null; (markers || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (m) { if (/^(echo_)?pause$/.test(m.label) && a === null) a = m.t; else if (/^(echo_)?reprise$/.test(m.label) && a !== null) { P.push([a, m.t]); a = null; } });
   if (a !== null) P.push([a, Infinity]); return P;
 }
 function echoAt(P, t) { var d = 0; for (var i = 0; i < P.length && t > P[i][0]; i++) { if (t < P[i][1]) return null; d += P[i][1] - P[i][0]; } return t - d; } // instant sans les pauses, null pendant une pause
@@ -2567,7 +2569,7 @@ function echoCut(P, t, cols) { // séries sans les pauses
   if (!P.length) return { t: t, cols: cols }; var o = { t: [], cols: cols.map(function () { return []; }) };
   for (var i = 0; i < t.length; i++) { var x = echoAt(P, t[i]); if (x === null) continue; o.t.push(x); cols.forEach(function (c, k) { o.cols[k].push(c[i]); }); } return o;
 }
-function echoCutMarks(P, markers) { if (!P.length) return markers || []; return (markers || []).filter(function (m) { return m.label !== "echo_pause" && m.label !== "echo_reprise"; }).map(function (m) { var x = echoAt(P, m.t); return Object.assign({}, m, { t: x === null ? echoEnd(P, m.t) : x }); }); }
+function echoCutMarks(P, markers) { if (!P.length) return markers || []; return (markers || []).filter(function (m) { return !/^(echo_)?(pause|reprise)$/.test(m.label); }).map(function (m) { var x = echoAt(P, m.t); return Object.assign({}, m, { t: x === null ? echoEnd(P, m.t) : x }); }); }
 /* Phases d'une séance à partir des marqueurs : [{k, r, t, to}] */
 function echoPhases(markers, end) {
   var m = (markers || []).filter(function (x) { return /^echo_/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), o = [];
@@ -2628,12 +2630,13 @@ var ECHO_PROGS = {
   tabata6: ["Tabata court 6 × 20 s / 10 s", "Six efforts de 20 s très durs, 10 s de récupération."],
   tabata4: ["Tabata léger 4 × 20 s / 10 s", "Quatre efforts de 20 s seulement."],
   sprints: ["Sprints 10 × 15 s / 45 s", "Dix sprints de 15 s à fond, 45 s faciles. Échauffement 5 min, retour 3 min."],
+  bras: ["Essai bras / jambes (6 min)", "Pour apprendre au capteur à reconnaître le travail des bras. Garde la même cadence : deux fois 1 min 15 avec les bras, deux fois 1 min 15 jambes seules, mains posées sur les cuisses, loin des manches qui bougent."],
   paliers: ["Test par paliers (environ 12 min)", "Échauffement, puis 20 W de plus chaque minute. Arrête avec « Terminer » quand tu ne tiens plus la cible. Donne une estimation de ta référence."],
   test20: ["Test 20 min (référence mesurée)", "10 min d’échauffement, puis 20 min aussi régulières et fortes que possible. La moyenne devient ta référence."],
   perso: ["Séance personnalisée", "Choisis le nombre d’efforts, leur durée, la récupération et l’intensité."],
   libre: ["Libre (chrono)", "Pas de phases : chrono, tours manuels et courbe de puissance."]
 };
-var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Tests", ["paliers", "test20"]], ["À la carte", ["perso", "libre"]]];
+var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
 var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", z2: "endu", z2l: "endu" };
 function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
 function echoBuild(id, ref) {
@@ -2651,6 +2654,7 @@ function echoBuild(id, ref) {
   else if (id === "tabata" || id === "tabata6" || id === "tabata4") { add("warm", 180, 0.5, 0.65); rep(id === "tabata" ? 8 : id === "tabata6" ? 6 : 4, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "sprints") { add("warm", 300, 0.5, 0.65); rep(10, 15, 1.5, null, 45, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "test20") { add("warm", 600, 0.5, 0.7); P.push({ kind: "test", d: 1200, lo: 0, hi: null, rep: 0, n: 0, free: true }); add("cool", 300, 0.35, 0.5); }
+  else if (id === "bras") { add("warm", 45, 0.4, 0.6); for (var b = 1; b <= 2; b++) { P.push({ kind: "mixte", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); P.push({ kind: "jambes", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); } add("cool", 15, 0.3, 0.5); }
   else if (id === "paliers") { add("warm", 180, 0.4, 0.55); for (var i = 0; i < 18; i++) { var w = Math.round((0.55 * ref + 20 * i) / 5) * 5; P.push({ kind: "pal", d: 60, lo: w / ref, hi: (w + 15) / ref, rep: i + 1, n: 18 }); } }
   else if (id === "perso") { var c = echoPerso(); add("warm", 300, 0.5, 0.65); rep(c.n, c.work, c.pct / 100, c.work <= 30 && c.pct >= 125 ? null : c.pct / 100 + 0.1, c.rest, 0.3, 0.55); add("cool", 180, 0.35, 0.5); }
   return P;
@@ -3582,6 +3586,7 @@ function buildPhases(c) {
 }
 function phaseAt(p, elapsed) { var t = 0; for (var i = 0; i < p.length; i++) { if (elapsed < t + p[i].d) return { i: i, left: t + p[i].d - elapsed, start: t }; t += p[i].d; } return null; }
 function repsOf(markers, hr1) {
+  var Z = echoPauses(markers); if (Z.length) { markers = echoCutMarks(Z, markers); hr1 = Array.prototype.filter.call(hr1, function (v, s) { return echoAt(Z, s) !== null; }); } // temps de pause retiré
   var m = markers.filter(function (x) { return /^(echauffement|effort|recup|retour|fin_fractionne)/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), out = [];
   m.forEach(function (x, i) {
     var k = /^effort_(\d+)$/.exec(x.label); if (!k) return;
@@ -5140,7 +5145,7 @@ async function disconnect() {
 // ================= MODE SÉANCE ECHO BIKE : cibles, visuels en direct, bilan par intervalle =================
 // Programmes, référence, bloc et calculs : src/shared/echo.js (communs à Suivi). Rien n'est envoyé au vélo.
 // Les phases sont écrites dans les marqueurs de la séance (echo_<type>_<n>) : le bilan se recalcule donc au rejeu.
-var ECHO_KIND = { warm: ["Échauffement", "#64748b"], work: ["Effort", "#ef4444"], rest: ["Récupération", "#38bdf8"], steady: ["Endurance", "#84cc16"], cool: ["Retour au calme", "#64748b"], test: ["Test 20 min", "#f59e0b"], pal: ["Palier", "#f59e0b"] };
+var ECHO_KIND = { warm: ["Échauffement", "#64748b"], work: ["Effort", "#ef4444"], rest: ["Récupération", "#38bdf8"], steady: ["Endurance", "#84cc16"], cool: ["Retour au calme", "#64748b"], test: ["Test 20 min", "#f59e0b"], pal: ["Palier", "#f59e0b"], mixte: ["Bras et jambes", "#a78bfa"], jambes: ["Jambes seules", "#2dd4bf"] };
 
 var echo = { prog: "court", ref: 190, run: null, goal: null, log: [] };
 function echoLoad() { try { var c = echoCfgGet(); echo.ref = echoRefGet(); if (!c.v2 && echoRefKnown()) echoRefSet(echo.ref); if (ECHO_PROGS[c.prog]) echo.prog = c.v2 ? c.prog : echoReco().id; if (c.mus === false) mus.on = false; if (c.style === "trap") mus.style = "trap"; if (c.vol >= 0.1 && c.vol <= 1) mus.vol = c.vol; if (c.cad === false) mus.cad = false; } catch (e) { quiet(e); } }
@@ -5720,6 +5725,8 @@ var DEFAULT_PROFILE = { maxMode: "age", age: 40, max: 180, rest: 60, method: "re
 var profile = Object.assign({}, DEFAULT_PROFILE);
 try { var saved = JSON.parse(sget("polar-profile")); if (saved && Array.isArray(saved.custom) && saved.custom.length === 5) Object.assign(profile, saved); } catch (e) { /* stockage indisponible */ }
 if (profile.v2 !== 1) { if (profile.maxMode === "age") profile.maxMode = "obs"; profile.v2 = 1; try { sset("polar-profile", JSON.stringify(profile)); } catch (e) { /* stockage indisponible */ } } // FC max : observée dans tes séances (Polar et Suivi), estimation par l’âge à défaut
+// Profil rempli depuis l’accueil avant la V6.21 : les valeurs étaient prises en compte, mais Live demandait encore de les saisir
+if (!profile.ready && saved && (saved.age !== undefined && saved.age !== DEFAULT_PROFILE.age || saved.rest !== undefined && saved.rest !== DEFAULT_PROFILE.rest || saved.maxMode === "fixed")) { profile.ready = true; saveProfile(); }
 function saveProfile() { sset("polar-profile", JSON.stringify(profile)); }
 function profileError(p) {
   var max = hrMaxOf(p);
@@ -6307,7 +6314,7 @@ var zoneAlert = new ZoneAlert(), zoneMsg = "";
 function checkZone(hr, now) {
   var cap = setup.cap >= 60 ? setup.cap : 0;
   if (!(hr > 0 && hr < 250) || hrv || !ready() || (!setup.zone && !cap)) return;
-  if (document.body.classList.contains("g-run")) return; // séance guidée : pas d’alerte de zone (une zone réglée pour la course sonnait toutes les 20 s)
+  if (runPaused()) return; if (document.body.classList.contains("g-run")) return; // séance guidée : pas d’alerte de zone (une zone réglée pour la course sonnait toutes les 20 s)
   var ph = iv ? iv.phases[iv.i] : null, aim = !ph || ph.kind === "effort" ? setup.zone : 0, z = zoneRange(aim, zoneBounds(profile));
   var k = zoneAlert.step(now / 1000, hr, z[0], z[1], cap, !!iv);
   if (k) announce(k);
@@ -6325,7 +6332,7 @@ async function startIntervals() {
   iv.timer = setInterval(tickIntervals, 200); tickIntervals();
 }
 function tickIntervals() {
-  if (!iv) return;
+  if (!iv || iv.pause) return;
   var p = phaseAt(iv.phases, (Date.now() - iv.t0) / 1000);
   if (!p) { if (live.end === null) setEnd(iv.lastEffort); announce("fin"); return stopIntervals(); }
   while (iv.i < p.i) { // les phases éventuellement sautées (onglet en veille) sont aussi marquées
@@ -6342,7 +6349,7 @@ function tickIntervals() {
   $("ivStart").textContent = "■ Arrêter le fractionné";
 }
 function stopIntervals() {
-  if (!iv) return; clearInterval(iv.timer);
+  if (!iv) return; runResume(iv); clearInterval(iv.timer);
   live.markers.push({ t: (Date.now() - live.startMs) / 1000, label: "fin_fractionne" });
   iv = null; $("ivStart").textContent = "▶ Lancer le fractionné"; $("ivState").textContent = ""; dirty = true;
 }
@@ -6373,7 +6380,8 @@ async function prepareStreams(activity) {
   if (sportGps(activity) && !gps.on && !bikeOn() && state !== "demo") gps.auto = gpsStart();
   try {
     if (streams.ppi.on && activity !== "jour") await stopStream("ppi");
-    var want = activity === "jour" || (activity === "velo" && bikeOn()) ? [] : activity === "raquette" || (activity === "nordique" && setup.nqGyro) ? ["acc", "gyro"] : setup.extras ? ["acc", "ppg"] : activity === "muscu" ? ["acc"] : [];
+    var want = activity === "jour" ? [] : activity === "velo" && bikeOn() ? ["acc"] : // Echo Bike : mouvement du bras, pour distinguer bras et jambes
+       activity === "raquette" || (activity === "nordique" && setup.nqGyro) ? ["acc", "gyro"] : setup.extras ? ["acc", "ppg"] : activity === "muscu" ? ["acc"] : [];
     for (var k of want) if (!streams[k].on && (state === "demo" || ble.cp)) await startStream(k);
     if (activity === "muscu" && !streams.gyro.on && (state === "demo" || ble.cp)) try { await startStream("gyro"); } catch (e) { /* capteur sans gyroscope : la séance continue avec l’accéléromètre seul */ }
   } catch (e) { showError("L’enregistrement tourne, mais un flux n’a pas démarré : " + e.message); }
@@ -6400,7 +6408,7 @@ function renderBig() {
   $("bigTime").textContent = clock((Date.now() - live.startMs) / 1000) + (bp.v >= 0.5 ? " · " + paceText(bp.v) + (bp.est ? " est." : "") : "") + (live.track.dist > 0 ? " · " + km(live.track.dist) : "") + (rec ? "" : " · non enregistré");
   $("bigHr").style.fontSize = lift ? "min(32vw, 46vh)" : "";
   if (lift) { var lp = liftPhase(); $("bigPhase").textContent = lp[0]; $("bigHr").textContent = lp[1]; $("bigZone").textContent = lastCur === null ? exerciseOf(liftCfg.ex).name : lastCur + " bpm"; return; }
-  $("bigPhase").textContent = iv && iv.left !== undefined ? $("ivState").textContent : setup.zone ? "Cible : " + $("targetInfo").textContent : "";
+  $("bigPhase").textContent = runPaused() ? "En pause" : iv && iv.left !== undefined ? $("ivState").textContent : setup.zone ? "Cible : " + $("targetInfo").textContent : "";
 }
 
 // ---- Résumés, sauvegardés avec chaque séance ----
@@ -6670,16 +6678,16 @@ async function flowStart() {
 }
 function flowAt(items, s) { var a = 0; for (var i = 0; i < items.length; i++) { if (s < a + items[i].d) return { i: i, left: a + items[i].d - s }; a += items[i].d; } return null; }
 function flowTick() {
-  if (!flow) return; var s = (Date.now() - flow.t0) / 1000, p = flowAt(flow.items, s);
+  if (!flow || flow.pause) return; var s = (Date.now() - flow.t0) / 1000, p = flowAt(flow.items, s);
   if (!p) { announce("fin"); return flowStop(); }
   while (flow.i < p.i) { flow.i++; var it = flow.items[flow.i], st = 0; for (var j = 0; j < flow.i; j++) st += flow.items[j].d; live.markers.push({ t: (flow.t0 - live.startMs) / 1000 + st, label: "exo_" + (flow.i + 1) + "_" + it.name }); if (flow.i === p.i) announce("effort", it.name); }
   var left = Math.ceil(p.left); if (left <= 3 && flow.tick !== p.i + ":" + left) { flow.tick = p.i + ":" + left; announce("tick"); }
   var nx = flow.items[p.i + 1];
   $("flowState").textContent = (p.i + 1) + "/" + flow.items.length + " · " + flow.items[p.i].name + " · " + clock(left) + (nx ? " · ensuite : " + nx.name : " · dernier exercice");
-  $("flowStart").textContent = "■ Arrêter l’enchaînement";
+  flow.left = left; $("flowStart").textContent = "■ Arrêter l’enchaînement";
 }
 function flowStop() {
-  if (!flow) return; clearInterval(flow.timer); if (typeof live !== "undefined" && live) live.markers.push({ t: (Date.now() - live.startMs) / 1000, label: "fin_enchainement" });
+  if (!flow) return; runResume(flow); clearInterval(flow.timer); if (typeof live !== "undefined" && live) live.markers.push({ t: (Date.now() - live.startMs) / 1000, label: "fin_enchainement" });
   flow = null; $("flowStart").textContent = "▶ Lancer l’enchaînement"; $("flowState").textContent = ""; dirty = true;
 }
 function initFlow() { var t = $("flowText"), b = $("flowStart"); if (!t || !b) return; t.value = setup.flow || FLOW_DEF[setup.activity] || "Gainage ; 45\nPont fessier ; 45\nBird dog ; 45\n×2"; t.onchange = function () { setup.flow = t.value; saveSetup(); }; b.onclick = flowStart; }
@@ -8285,6 +8293,27 @@ async function sportStart() {
   renderChoix();
   if (!setup.recent.length) Store.list().then(function (l) { l.forEach(function (m) { var k = m.activity; if (!m.simulated && SPORTS[k] && !SPORTS[k].page && k !== "jour" && k !== "autre" && setup.recent.indexOf(k) < 0 && setup.recent.length < 4) setup.recent.push(k); }); if (setup.recent.length) { saveSetup(); renderChoix(); } }).catch(function () { /* historique indisponible */ });
 })();
+
+// ================= Pause du fractionné et de l'enchaînement minuté : bandeau commun à Activités et Direct =================
+// Le programme, les annonces et les alertes s'arrêtent ; l'enregistrement continue et le temps de pause est retiré des répétitions.
+function runCur() { return iv || flow; }
+function runPaused() { var r = runCur(); return !!(r && r.pause); }
+function runMark(label) { live.markers.push({ t: (Date.now() - live.startMs) / 1000, label: label }); dirty = true; }
+function runResume(r) { if (!r || !r.pause) return false; r.t0 += Date.now() - r.pause; r.pause = 0; r.tick = null; runMark("reprise"); return true; }
+function runPause() {
+  var r = runCur(); if (!r) return; unlockAudio();
+  if (runResume(r)) announce("effort", "On reprend"); else { (iv ? tickIntervals : flowTick)(); if (!runCur()) return; r.pause = Date.now(); runMark("pause"); announce("recup", "Pause"); }
+  zoneAlert.reset(); if (navigator.vibrate) navigator.vibrate(60); renderRunBar(); renderBig();
+}
+function renderRunBar() {
+  var r = runCur(), b = $("runBar"), home = tab === "live" ? $("liveHero") : $("freeHero"); if (b.previousElementSibling !== home) home.after(b);
+  b.hidden = !r || r.i < 0; if (b.hidden) return;
+  var P = iv ? iv.phases : flow.items, name = function (x) { return iv ? PHASE[x.kind] + (x.rep ? " " + x.rep + "/" + setup.reps : "") : x.name; }, n = P[r.i + 1], left = clock(Math.max(0, Math.ceil(r.left || 0))), set = function (id, v) { if ($(id).textContent !== v) $(id).textContent = v; };
+  b.classList.toggle("paused", !!r.pause); set("runName", r.pause ? "En pause" : name(P[r.i])); set("runLeft", r.pause ? clock((Date.now() - r.pause) / 1000) : left);
+  set("runNext", r.pause ? "À la reprise : " + name(P[r.i]) + ", encore " + left : n ? "Ensuite : " + name(n) + " " + clock(n.d) : "Dernière étape");
+  set("runPause", r.pause ? "▶" : "❚❚"); $("runPause").className = "echo-pause" + (r.pause ? " on" : ""); $("runPause").setAttribute("aria-label", r.pause ? "Reprendre" : "Mettre en pause");
+}
+$("runPause").onclick = runPause; setInterval(renderRunBar, 250);
 
 // ================= Bilan unifié : la séance Live face à l'activité Garmin du même moment =================
 // Lit les activités du Suivi (même appareil, même origine). Aucune donnée n'est envoyée ni écrite.

@@ -1367,7 +1367,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.20";
+var APP_VERSION = "6.21";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2277,7 +2277,7 @@ function blocLabel(wk) { return !wk || wk.over ? "" : "Bloc " + wk.n + " · sema
 
 /* ===== Echo Bike : mesures, séances, bloc et cibles, communs à Live (séance) et Suivi (analyse, planning) =====
    Une seule puissance de référence (« suivi-velo-ref »), un seul avancement de bloc (déduit de l'historique), les mêmes calculs partout. */
-var ECHO_KINDS = "warm|work|rest|steady|cool|test|tour|pal";
+var ECHO_KINDS = "warm|work|rest|steady|cool|test|tour|pal|mixte|jambes";
 var ECHO_RE = new RegExp("^echo_(" + ECHO_KINDS + ")(?:_(\\d+))?$");
 function echoMean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
 function echoMed(a) { if (!a.length) return 0; var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
@@ -2296,7 +2296,7 @@ function echoLag(t, p, ph, end) {
 /* Pauses : marqueurs « echo_pause » et « echo_reprise ». L'enregistrement continue, mais ce temps est retiré des calculs :
    les deux moitiés d'un effort interrompu se recollent, la durée et les moyennes ne comptent que le temps pédalé. */
 function echoPauses(markers) {
-  var P = [], a = null; (markers || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (m) { if (m.label === "echo_pause" && a === null) a = m.t; else if (m.label === "echo_reprise" && a !== null) { P.push([a, m.t]); a = null; } });
+  var P = [], a = null; (markers || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (m) { if (/^(echo_)?pause$/.test(m.label) && a === null) a = m.t; else if (/^(echo_)?reprise$/.test(m.label) && a !== null) { P.push([a, m.t]); a = null; } });
   if (a !== null) P.push([a, Infinity]); return P;
 }
 function echoAt(P, t) { var d = 0; for (var i = 0; i < P.length && t > P[i][0]; i++) { if (t < P[i][1]) return null; d += P[i][1] - P[i][0]; } return t - d; } // instant sans les pauses, null pendant une pause
@@ -2305,7 +2305,7 @@ function echoCut(P, t, cols) { // séries sans les pauses
   if (!P.length) return { t: t, cols: cols }; var o = { t: [], cols: cols.map(function () { return []; }) };
   for (var i = 0; i < t.length; i++) { var x = echoAt(P, t[i]); if (x === null) continue; o.t.push(x); cols.forEach(function (c, k) { o.cols[k].push(c[i]); }); } return o;
 }
-function echoCutMarks(P, markers) { if (!P.length) return markers || []; return (markers || []).filter(function (m) { return m.label !== "echo_pause" && m.label !== "echo_reprise"; }).map(function (m) { var x = echoAt(P, m.t); return Object.assign({}, m, { t: x === null ? echoEnd(P, m.t) : x }); }); }
+function echoCutMarks(P, markers) { if (!P.length) return markers || []; return (markers || []).filter(function (m) { return !/^(echo_)?(pause|reprise)$/.test(m.label); }).map(function (m) { var x = echoAt(P, m.t); return Object.assign({}, m, { t: x === null ? echoEnd(P, m.t) : x }); }); }
 /* Phases d'une séance à partir des marqueurs : [{k, r, t, to}] */
 function echoPhases(markers, end) {
   var m = (markers || []).filter(function (x) { return /^echo_/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), o = [];
@@ -2366,12 +2366,13 @@ var ECHO_PROGS = {
   tabata6: ["Tabata court 6 × 20 s / 10 s", "Six efforts de 20 s très durs, 10 s de récupération."],
   tabata4: ["Tabata léger 4 × 20 s / 10 s", "Quatre efforts de 20 s seulement."],
   sprints: ["Sprints 10 × 15 s / 45 s", "Dix sprints de 15 s à fond, 45 s faciles. Échauffement 5 min, retour 3 min."],
+  bras: ["Essai bras / jambes (6 min)", "Pour apprendre au capteur à reconnaître le travail des bras. Garde la même cadence : deux fois 1 min 15 avec les bras, deux fois 1 min 15 jambes seules, mains posées sur les cuisses, loin des manches qui bougent."],
   paliers: ["Test par paliers (environ 12 min)", "Échauffement, puis 20 W de plus chaque minute. Arrête avec « Terminer » quand tu ne tiens plus la cible. Donne une estimation de ta référence."],
   test20: ["Test 20 min (référence mesurée)", "10 min d’échauffement, puis 20 min aussi régulières et fortes que possible. La moyenne devient ta référence."],
   perso: ["Séance personnalisée", "Choisis le nombre d’efforts, leur durée, la récupération et l’intensité."],
   libre: ["Libre (chrono)", "Pas de phases : chrono, tours manuels et courbe de puissance."]
 };
-var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Tests", ["paliers", "test20"]], ["À la carte", ["perso", "libre"]]];
+var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
 var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", z2: "endu", z2l: "endu" };
 function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
 function echoBuild(id, ref) {
@@ -2389,6 +2390,7 @@ function echoBuild(id, ref) {
   else if (id === "tabata" || id === "tabata6" || id === "tabata4") { add("warm", 180, 0.5, 0.65); rep(id === "tabata" ? 8 : id === "tabata6" ? 6 : 4, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "sprints") { add("warm", 300, 0.5, 0.65); rep(10, 15, 1.5, null, 45, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "test20") { add("warm", 600, 0.5, 0.7); P.push({ kind: "test", d: 1200, lo: 0, hi: null, rep: 0, n: 0, free: true }); add("cool", 300, 0.35, 0.5); }
+  else if (id === "bras") { add("warm", 45, 0.4, 0.6); for (var b = 1; b <= 2; b++) { P.push({ kind: "mixte", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); P.push({ kind: "jambes", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); } add("cool", 15, 0.3, 0.5); }
   else if (id === "paliers") { add("warm", 180, 0.4, 0.55); for (var i = 0; i < 18; i++) { var w = Math.round((0.55 * ref + 20 * i) / 5) * 5; P.push({ kind: "pal", d: 60, lo: w / ref, hi: (w + 15) / ref, rep: i + 1, n: 18 }); } }
   else if (id === "perso") { var c = echoPerso(); add("warm", 300, 0.5, 0.65); rep(c.n, c.work, c.pct / 100, c.work <= 30 && c.pct >= 125 ? null : c.pct / 100 + 0.1, c.rest, 0.3, 0.55); add("cool", 180, 0.35, 0.5); }
   return P;
@@ -4490,7 +4492,7 @@ refreshAll();
   function chart(v){var W=600,H=120,n=v.series.length,mx=Math.max(100,Math.max.apply(null,v.series))*1.1,X=function(i){return i/Math.max(1,n-1)*W},Y=function(x){return H-x/mx*H};
     var d=v.series.map(function(x,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(x).toFixed(1)}).join(""),ln=(v.markers||[]).map(function(i){return'<line x1="'+X(i).toFixed(1)+'" x2="'+X(i).toFixed(1)+'" y1="0" y2="'+H+'" stroke="currentColor" opacity=".25" stroke-dasharray="3 3"/>'}).join("");
     return'<svg viewBox="0 0 '+W+" "+H+'" preserveAspectRatio="none" style="width:100%;height:120px;display:block" role="img" aria-label="Puissance">'+ln+'<path d="'+d+'" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round"/></svg>'}
-  var KN={warm:"Échauffement",work:"Effort",rest:"Récupération",steady:"Endurance",cool:"Retour au calme",test:"Test 20 min",tour:"Tour",pal:"Palier"};
+  var KN={warm:"Échauffement",work:"Effort",rest:"Récupération",steady:"Endurance",cool:"Retour au calme",test:"Test 20 min",tour:"Tour",pal:"Palier",mixte:"Bras et jambes",jambes:"Jambes seules"};
   function clk(s){return Math.floor(s/60)+":"+("0"+Math.round(s%60)).slice(-2)}
   /* Records, progression, efficacité aérobie, plan de la semaine */
   function bestSeries(v,sec){var n=Math.round(sec/5),a=v.series||[];if(a.length<n)return 0;var run=0,m=0;for(var i=0;i<a.length;i++){run+=a[i];if(i>=n)run-=a[i-n];if(i>=n-1&&run/n>m)m=run/n}return Math.round(m)}
@@ -5362,7 +5364,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.20" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.21" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
