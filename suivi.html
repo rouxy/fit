@@ -1370,7 +1370,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.24";
+var APP_VERSION = "6.25";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2352,6 +2352,12 @@ function echoStep(H) {
   H = H || echoHist(); var st = 0, last = 0; H.forEach(function (h) { var i = ECHO_BLOCK_T.indexOf(h.t); if (i < 0) return; if (i === st || h.t !== "rehit") { st = (i + 1) % 4; last = h.s; } });
   var m = echoCfgGet().step; return m && m.i >= 0 && m.i < 4 && m.s > last ? m.i : st;
 }
+/* Bloc vélo + kettlebell : trois semaines où une séance mixte remplace les intervalles (6, 7 puis 8 tours). Après lui, le bloc d'intervalles reprend où il en était.
+   Réglage « kbStart » (lundi ISO) dans echoCfg, donc synchronisé et chiffré ; une semaine allégée l'emporte toujours. */
+var ECHO_KBW = ["mix1", "mix7", "mix8"];
+function echoKbWeek(iso, start) { start = start === undefined ? echoCfgGet().kbStart : start; if (!blocIso(start)) return null; var n = Math.floor(blocDiff(start, iso) / 7); return n >= 0 && n < 3 ? { i: n + 1, id: ECHO_KBW[n] } : null; }
+/* Début conseillé : le lundi qui suit la semaine allégée du bloc de musculation, sinon lundi prochain dans quatre semaines */
+function echoKbSuggest(iso, st) { st = st || blocState(); var m = blocMonday(iso), k; if (st.start) { k = blocAdd(st.start, 7 * BLOC_WEEKS); if (k > iso) return k; } return blocAdd(m, 28); }
 function echoDeload(iso) { var pl = jget("polar-plan", null), wk = blocWeek(iso || isoDay(Date.now())); return !!(pl && pl.deload) || !!(wk && wk.deload); }
 
 /* ---- Programmes : durées (s) et fractions de la référence ---- */
@@ -2370,6 +2376,8 @@ var ECHO_PROGS = {
   tabata4: ["Tabata léger 4 × 20 s / 10 s", "Quatre efforts de 20 s seulement."],
   sprints: ["Sprints 10 × 15 s / 45 s", "Dix sprints de 15 s à fond, 45 s faciles. Échauffement 5 min, retour 3 min."],
   mix1: ["Vélo + kettlebell, 22 min", "Six tours : 1 min de vélo soutenu, puis 40 s de kettlebell, avec 20 s pour descendre et 20 s pour remonter. Pose la kettlebell à côté du vélo, du côté où tu descends."],
+  mix7: ["Vélo + kettlebell, 24 min", "Sept tours : 1 min de vélo soutenu, puis 40 s de kettlebell. Même charge que la semaine à six tours, un tour de plus."],
+  mix8: ["Vélo + kettlebell, 27 min", "Huit tours : 1 min de vélo soutenu, puis 40 s de kettlebell. Même charge, encore un tour. Garde 2 ou 3 répétitions en réserve."],
   mix2: ["Endurance + kettlebell, 28 min", "Quatre tours : 3 min de vélo à allure tenable, puis 1 min de kettlebell. Moins intense, pour varier une séance d’endurance."],
   bras: ["Essai bras / jambes (6 min)", "Pour apprendre au capteur à reconnaître le travail des bras. Garde la même cadence : deux fois 1 min 15 avec les bras, deux fois 1 min 15 jambes seules, mains posées sur les cuisses, loin des manches qui bougent."],
   paliers: ["Test par paliers (environ 12 min)", "Échauffement, puis 20 W de plus chaque minute. Arrête avec « Terminer » quand tu ne tiens plus la cible. Donne une estimation de ta référence."],
@@ -2377,8 +2385,8 @@ var ECHO_PROGS = {
   perso: ["Séance personnalisée", "Choisis le nombre d’efforts, leur durée, la récupération et l’intensité."],
   libre: ["Libre (chrono)", "Pas de phases : chrono, tours manuels et courbe de puissance."]
 };
-var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Vélo et kettlebell", ["mix1", "mix2"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
-var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", mix1: "kb", mix2: "kb", z2: "endu", z2l: "endu" };
+var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Vélo et kettlebell", ["mix1", "mix7", "mix8", "mix2"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
+var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", mix1: "kb", mix7: "kb", mix8: "kb", mix2: "kb", z2: "endu", z2l: "endu" };
 function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
 /* Exercices des séances mixtes : choisis par toi, sinon quatre gestes sans rien au-dessus de la tête */
 var ECHO_KB = ["Swing à deux mains", "Goblet squat", "Rowing kettlebell, change de bras à mi-temps", "Soulevé de terre"];
@@ -2399,7 +2407,7 @@ function echoBuild(id, ref) {
   else if (id === "tabata" || id === "tabata6" || id === "tabata4") { add("warm", 180, 0.5, 0.65); rep(id === "tabata" ? 8 : id === "tabata6" ? 6 : 4, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "sprints") { add("warm", 300, 0.5, 0.65); rep(10, 15, 1.5, null, 45, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "test20") { add("warm", 600, 0.5, 0.7); P.push({ kind: "test", d: 1200, lo: 0, hi: null, rep: 0, n: 0, free: true }); add("cool", 300, 0.35, 0.5); }
-  else if (id === "mix1") { add("warm", 300, 0.5, 0.65); echoMix(P, 6, 60, 1, 1.15, 40, 20); add("cool", 180, 0.35, 0.5); }
+  else if (id === "mix1" || id === "mix7" || id === "mix8") { add("warm", 300, 0.5, 0.65); echoMix(P, id === "mix1" ? 6 : id === "mix7" ? 7 : 8, 60, 1, 1.15, 40, 20); add("cool", 180, 0.35, 0.5); }
   else if (id === "mix2") { add("warm", 300, 0.5, 0.65); echoMix(P, 4, 180, 0.75, 0.9, 60, 20); add("cool", 240, 0.35, 0.5); }
   else if (id === "bras") { add("warm", 45, 0.4, 0.6); for (var b = 1; b <= 2; b++) { P.push({ kind: "mixte", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); P.push({ kind: "jambes", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); } add("cool", 15, 0.3, 0.5); }
   else if (id === "paliers") { add("warm", 180, 0.4, 0.55); for (var i = 0; i < 18; i++) { var w = Math.round((0.55 * ref + 20 * i) / 5) * 5; P.push({ kind: "pal", d: 60, lo: w / ref, hi: (w + 15) / ref, rep: i + 1, n: 18 }); } }
@@ -2423,6 +2431,7 @@ function echoReco(c) {
   c = c || {}; var dl = c.deload !== undefined ? c.deload : echoDeload(), lv = c.level !== undefined ? c.level : (function () { try { return adaptLevel({ ready: jget("perflab-ready", null), feel: feelToday(), today: isoDay(Date.now()) }).level; } catch (e) { quiet(e); return "ok"; } })();
   if (lv === "low") return { id: "z2", why: "récupération incomplète aujourd’hui : endurance facile plutôt que des intervalles" };
   if (dl) return { id: "rehit", why: "semaine allégée : deux sprints courts suffisent" };
+  var kb = c.kb !== undefined ? c.kb : echoKbWeek(isoDay(Date.now())); if (kb) return { id: kb.id, why: "bloc vélo + kettlebell, semaine " + kb.i + " sur 3" };
   var st = echoStep(c.hist); return { id: ECHO_BLOCK[st], why: "séance " + (st + 1) + " sur 4 du bloc" };
 }
 
@@ -4024,14 +4033,16 @@ function planWeek(c) {
    Ce n'est pas une interdiction : avec deux séances puis un jour libre, le vélo tombe toujours la veille d'une musculation, et une nuit d'écart suffit d'après les études. */
 function echoAssign(out, c) {
   var need = {}, st = c.echoStep || 0, rank = function (i) { var n = out[i + 1]; return !n || n.kind !== "muscu" ? 0 : /^pull/.test(n.key) ? 1 : 2; }, E = [];
+  var rankKb = function (i) { var n = out[i + 1]; return !n || n.kind !== "muscu" ? 0 : /^pull/.test(n.key) ? 2 : 1; }; // avec la kettlebell, c'est la veille de tirage qu'il faut éviter : dos et ischios travaillent deux fois
   out.forEach(function (p, i) { if (p.kind === "echo") E.push(i); });
   E.forEach(function (i) {
-    var p = out[i], ws = blocMonday(p.d), n = need[ws] = need[ws] || Object.assign({}, c.echoNeed(ws)), bw = blocWeek(p.d, c.bloc), dl = !!(bw && bw.deload) || (c.echoDeload && ws === blocMonday(c.today)), r = rank(i);
-    var better = E.some(function (j) { return j > i && blocMonday(out[j].d) === ws && rank(j) < r; }), id, why;
+    var p = out[i], ws = blocMonday(p.d), n = need[ws] = need[ws] || Object.assign({}, c.echoNeed(ws)), bw = blocWeek(p.d, c.bloc), dl = !!(bw && bw.deload) || (c.echoDeload && ws === blocMonday(c.today)), kb = dl ? null : echoKbWeek(p.d, c.kbStart || ""), r = kb ? rankKb(i) : rank(i);
+    var better = E.some(function (j) { return j > i && blocMonday(out[j].d) === ws && (kb ? rankKb(j) : rank(j)) < r; }), id, why;
     if (i <= 1 && c.level === "mid") { id = "z2"; why = " Récupération à surveiller : endurance facile."; }
     else if (!n.inter) { id = "z2"; why = " Les intervalles de la semaine sont faits : endurance."; }
     else if (n.endu && better) { id = "z2"; why = " Endurance : les intervalles attendent un jour plus favorable."; }
     else if (dl) { id = "rehit"; why = " Semaine allégée : deux sprints courts."; }
+    else if (kb) { id = kb.id; why = " Semaine " + kb.i + " sur 3 du bloc vélo + kettlebell, à la place des intervalles." + (r === 2 ? " Tirage le lendemain : swing et soulevé de terre légers, ou remplace-les par du goblet squat." : ""); }
     else { id = ECHO_BLOCK[st % 4]; why = r ? " Musculation le lendemain : reste régulier, ne finis pas épuisé." : " Pas de musculation le lendemain : bon jour pour les intervalles."; }
     if (id === "z2") n.endu = false; else { n.inter = false; if (id === ECHO_BLOCK[st % 4]) st++; }
     p.echo = id; p.t = "Echo Bike · " + ECHO_PROGS[id][0]; p.why += why;
@@ -4058,7 +4069,7 @@ function weekContext(dec) {
   var lvl = dec && dec.level ? dec.level : !rd || rd.stale ? "ok" : rd.flags.length >= 2 ? "low" : rd.flags.length === 1 ? "mid" : "ok", t = localDate(), ws0 = blocMonday(t), goal = 0, done = 0;
   try { var vp = App.veloPlanDial && App.veloPlanDial(); if (vp && Modules.on("velo")) { goal = vp.goal; done = vp.done; } } catch (e) { quiet(e); }
   return { today: t, next: nextSessionKey(), days: weekDays(), level: lvl, marks: weekMarks(), bloc: blocState(), todayOk: dec ? /^Séance (?!légère)/.test(dec.t) : true, echoLeft: function (ws) { return ws === ws0 ? Math.max(0, goal - done) : goal; },
-    echoNeed: function (ws) { var n = ws === ws0 && App.veloNeed ? App.veloNeed(ws) : { inter: true, endu: true }; return n; }, echoStep: echoStep(), echoDeload: echoDeload(t) };
+    echoNeed: function (ws) { var n = ws === ws0 && App.veloNeed ? App.veloNeed(ws) : { inter: true, endu: true }; return n; }, echoStep: echoStep(), echoDeload: echoDeload(t), kbStart: echoCfgGet().kbStart || "" };
 }
 var WEEK_ICO = { done: "✓", muscu: "▤", echo: "⌁", squash: "◈", repos: "☾", off: "✕" };
 function weekCardHtml(plan, marks) {
@@ -4541,7 +4552,7 @@ refreshAll();
   App.veloRecords=function(){return RECS.map(function(r){var m=null;load().forEach(function(v){var x=recOf(v,r[0],r[2]);if(x>0&&(!m||x>m.w))m={w:x,date:v.date}});return{k:r[0],l:r[1],w:m?m.w:null,date:m?m.date:null}})};
   function effOf(v){return v.steadyW&&v.steadyH&&!suspect(v)&&v.steadyH>=60?+(v.steadyW/v.steadyH).toFixed(2):null}
   function weekPlan(ws){var we=isoOf(new Date(new Date(ws+"T12:00:00").getTime()+6*864e5)),L=load().filter(function(v){return v.date>=ws&&v.date<=we}); /* le doublon avec l'activité Garmin ne concerne que les totaux (veloRows, charge, kcal) : la séance enregistrée par Live compte toujours pour le plan */
-    var endu=L.filter(function(v){return(v.steadyS||0)>=1200}),inter=L.filter(isInter);var tst=L.filter(function(v){return v.phases.some(function(p){return p.k==="test"&&p.d>=300})});return{endu:endu.length,inter:inter.length,test:tst.length,n:L.length}}
+    var endu=L.filter(function(v){return(v.steadyS||0)>=1200||isMixEndu(v)}),inter=L.filter(isInter);var tst=L.filter(function(v){return v.phases.some(function(p){return p.k==="test"&&p.d>=300})});return{endu:endu.length,inter:inter.length,test:tst.length,n:L.length}}
   App.veloWeekText=function(ws){var p=weekPlan(ws),dl=false;try{var pl=jget("polar-plan");dl=!!(pl&&pl.deload)||!!(blocWeek(localDate())||{}).deload}catch(e){quiet(e)}
     return"endurance "+(p.endu?"✔":"☐")+" · "+(dl?"REHIT (semaine allégée) ":"intervalles ")+(p.inter?"✔":"☐")+(p.test?" · test de référence fait (hors plan)":"")};
   App.veloCards=function(){var L=load();if(!L.length)return[];var ws=weekStartIso(localDate()),p=weekPlan(ws);
@@ -4549,7 +4560,9 @@ refreshAll();
   App.veloPlanDial=function(){if(!load().length)return null;var p=weekPlan(weekStartIso(localDate())),dl=false;try{var pl=jget("polar-plan");dl=!!(pl&&pl.deload)||!!(blocWeek(localDate())||{}).deload}catch(e){quiet(e)}
     var goal=2,done=(p.endu?1:0)+(p.inter?1:0);return{done:done,goal:goal,sub:App.veloWeekText(weekStartIso(localDate()))}};
   /* Prochaine séance Echo Bike conseillée : 1 endurance + 1 séance d'intervalles par semaine ; bloc, cibles et avancement communs à Live (src/shared/echo.js) */
-  function isInter(v){return v.phases.filter(function(p){return p.k==="work"}).length>=2}
+  /* « Endurance + kettlebell » (tours de 3 min à allure tenable) compte comme l'endurance de la semaine, pas comme les intervalles */
+  function isMixEndu(v){return v.phases.some(function(p){return p.k==="kb"})&&echoMed(v.phases.filter(function(p){return p.k==="work"}).map(function(p){return p.d}))>=150}
+  function isInter(v){return !isMixEndu(v)&&v.phases.filter(function(p){return p.k==="work"}).length>=2}
   App.veloNeed=function(ws){var p=weekPlan(ws);return{inter:!p.inter,endu:!p.endu}};
   /* Première séance de vélo prévue cette semaine par le planning : la carte doit dire la même chose que lui */
   function planned(ws){try{if(!Modules.on("muscu"))return null;var x=planWeek(weekContext(coachDecide(coachContext()))).filter(function(q){return q.kind==="echo"&&q.echo&&blocMonday(q.d)===ws})[0];return x?x.echo:null}catch(e){quiet(e);return null}}
@@ -4559,8 +4572,8 @@ refreshAll();
     if(kind==="endu"){title="Endurance 30 à 45 min";prof=echoBars(echoBuild("z2"),r);if(R.id==="z2")items.push("Récupération incomplète aujourd’hui : rien de plus dur");
       items.push("30 min : 20 min à <b>"+rpm(.65*r,.8*r)+"</b> ("+Math.round(.65*r)+"–"+Math.round(.8*r)+" W)");items.push("45 min à la place de la marche : 35 min à <b>"+rpm(.6*r,.75*r)+"</b>");items.push("Tu dois pouvoir parler ; FC en zone 2")}
     else if(kind==="inter"){var g=echoGoal(R.id,H);title=ECHO_PROGS[R.id][0];tag=R.why+" · "+tag;prof=echoBars(echoBuild(R.id),r,g);
-      items.push("Efforts à <b>"+(g.hi?rpm(g.lo,g.hi):"≥ "+rpm(g.lo))+"</b> ("+(g.hi?g.lo+"–"+g.hi:"≥ "+g.lo)+" W)");items.push(esc(g.why.charAt(0).toUpperCase()+g.why.slice(1)));items.push("À au moins quelques heures de la musculation, pas juste avant")}
-    else{title="Plan de la semaine fait";items.push("Rien de plus à ajouter côté vélo");items.push("Prochaine séance d’intervalles : "+esc(ECHO_PROGS[ECHO_BLOCK[echoStep(H)]][0]))}
+      items.push("Efforts à <b>"+(g.hi?rpm(g.lo,g.hi):"≥ "+rpm(g.lo))+"</b> ("+(g.hi?g.lo+"–"+g.hi:"≥ "+g.lo)+" W)");items.push(esc(g.why.charAt(0).toUpperCase()+g.why.slice(1)));if(/^mix/.test(R.id)){items.push("Kettlebell : "+esc(echoKb().join(", "))+". Même charge sur les trois semaines, 2 ou 3 répétitions en réserve");items.push("Swing à deux mains, pas plus haut que la poitrine. Arrête au moindre pincement à l’épaule")}items.push(/^mix/.test(R.id)?"Après la musculation ou un autre jour, pas la veille d’un tirage":"À au moins quelques heures de la musculation, pas juste avant")}
+    else{title="Plan de la semaine fait";items.push("Rien de plus à ajouter côté vélo");items.push("Prochaine séance d’intervalles : "+esc(ECHO_PROGS[(echoKbWeek(blocAdd(ws,7))||{id:ECHO_BLOCK[echoStep(H)]}).id][0]))}
     items.push("Référence : "+r+" W"+(echoRefKnown()?"":" (par défaut : fais un test, par paliers ou de 20 min)"));
     return{title:title,tag:tag,items:items,prof:prof}};
   App.veloKcalDay=function(d){return load().filter(function(v){return v.date===d&&!dupOf(v)}).reduce(function(a,v){return a+App.veloKcal(v)},0)};
@@ -4584,6 +4597,10 @@ refreshAll();
     else h+='<p class="note">Efficacité : elle se calcule sur les séances d’endurance avec une FC crédible. '+(ep.length?"Une séance pour l’instant ("+ep[0].y.toString().replace(".",",")+" W/bpm).":"Aucune séance exploitable pour l’instant.")+"</p>";
     if(dr)h+='<p class="note">Dernière dérive de la FC ('+ds(dr.date)+') : <b>'+driftTxt(dr.drift)+'</b>.</p>';
     return h}
+  /* Bloc vélo + kettlebell : date de début, à choisir une fois */
+  function kbPanel(){var t=localDate(),c=echoCfgGet().kbStart||"",sg=echoKbSuggest(t),w=echoKbWeek(t),m=blocMonday(t),D=[],d=function(x){return new Date(x+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long"})},end=c?blocAdd(c,20):"";
+    for(var i=0;i<13;i++)D.push(blocAdd(m,7*i));if(c&&end>=t&&D.indexOf(c)<0)D.unshift(c);var on=c&&end>=t,dl=blocDeloadDates(),hit=on&&[0,7,14].some(function(n){return dl[blocAdd(c,n)]});
+    return'<div class="velo-kb"><label>Bloc vélo + kettlebell (3 semaines, à la place des intervalles) <select id="veloKb"><option value="">Pas prévu</option>'+D.map(function(x){return'<option value="'+x+'"'+(on&&x===c?" selected":"")+">À partir du "+d(x)+(x===sg?" (conseillé)":"")+"</option>"}).join("")+"</select></label>"+(!on?'<p class="note">Conseillé à partir du '+d(sg)+', après la semaine allégée : 6 tours, puis 7, puis 8, à charge égale.</p>':w?'<p class="note">Semaine '+w.i+" sur 3 : "+esc(ECHO_PROGS[w.id][0])+".</p>":'<p class="note">Prévu jusqu’au '+d(end)+". Ensuite, ton bloc d’intervalles reprend où il en était.</p>")+(hit?'<p class="note">Une de ces trois semaines est allégée en musculation : le REHIT y remplacera la séance mixte.</p>':"")+"</div>"}
   function durTxt(s){return s<60?s+" s":s/60+" min"}
   /* Axe des durées en logarithme ; deux courbes et la référence */
   function curveSvg(W,L){
@@ -4609,6 +4626,7 @@ refreshAll();
     var host=document.getElementById("veloPanel");if(!host)return;var L=load();
     if(!L.length){host.innerHTML='<p class="note">Aucune séance Echo Bike importée. Dans Live, ouvre la séance (liste des séances) puis « JSON » ou « Partager », et importe le fichier ici avec « Importer des fichiers » (en haut de la page).</p>';return}
     var h='<p class="note">Référence de puissance (≈ 20 min à fond) : <input type="number" id="veloRef" min="40" max="600" step="5" value="'+ref()+'" style="width:5em"> W. C’est la même que dans Live : elle règle les cibles des séances, et la charge estimée quand la FC n’est pas crédible.</p>';
+    h+=kbPanel();
     var tests=L.filter(function(v){return v.phases&&v.phases.some(function(p){return p.k==="test"&&p.d>=300&&p.w>0})}),lt=tests[tests.length-1];
     if(lt){var tp=lt.phases.filter(function(p){return p.k==="test"})[0],est=tp.d>=1080?tp.w:Math.round(tp.w*(1-0.05*Math.log(1200/tp.d)/Math.LN2));
       h+='<p class="note">Dernier test ('+ds(lt.date)+', '+Math.round(tp.d/60)+' min) : '+tp.w+' W en moyenne, FC '+(tp.h||"–")+' bpm'+(tp.hm?' (max '+tp.hm+')':'')+'. '+(tp.d>=1080?'':'Sur 20 min : environ <b>'+est+' W</b> (estimation, −5 % pour un test de 10 min). ')+(Number(ref())===est?'C’est ta référence actuelle.':'<button class="btn-sm btn-outline" id="veloRefTest" data-w="'+est+'">Utiliser '+est+' W</button>')+'</p>'}
@@ -4624,7 +4642,7 @@ refreshAll();
       if(v.phases.length)h+='<details><summary>Détail des phases</summary><div class="wrap"><table><tr><th>Phase</th><th>Durée</th><th>W moy.</th><th>W max</th><th>tr/min</th><th>FC moy.</th><th>FC max</th></tr>'+v.phases.map(function(p){return"<tr><td>"+(KN[p.k]||p.k)+(p.r?" "+p.r:"")+"</td><td>"+clk(p.d)+"</td><td>"+p.w+"</td><td>"+p.p+"</td><td>"+(p.c==null?"--":p.c)+"</td><td>"+(p.h==null?"--":p.h)+"</td><td>"+(p.hm==null?"--":p.hm)+"</td></tr>"}).join("")+"</table></div></details>";
       h+="</div>"});
     host.innerHTML=h;curves(L);host.querySelectorAll("[data-vt]").forEach(function(b){b.onclick=function(){VT=b.getAttribute("data-vt");render()}});
-    var rt=document.getElementById("veloRefTest");if(rt)rt.onclick=function(){echoRefSet(rt.getAttribute("data-w"));refreshAll()};var r=document.getElementById("veloRef");if(r)r.onchange=function(){var x=Number(r.value);if(echoRefSet(x))refreshAll()};
+    var rt=document.getElementById("veloRefTest");if(rt)rt.onclick=function(){echoRefSet(rt.getAttribute("data-w"));refreshAll()};var kb=document.getElementById("veloKb");if(kb)kb.onchange=function(){var o=echoCfgGet();if(kb.value)o.kbStart=kb.value;else delete o.kbStart;sset("echoCfg",JSON.stringify(o));refreshAll()};var r=document.getElementById("veloRef");if(r)r.onchange=function(){var x=Number(r.value);if(echoRefSet(x))refreshAll()};
     host.querySelectorAll("[data-vdel]").forEach(function(b){b.onclick=function(){if(!confirm("Supprimer cette séance Echo Bike du suivi ?"))return;var vs=load().filter(function(x){return x.id===b.getAttribute("data-vdel")}).map(function(x){return x.startMs});vs.forEach(function(t){echoTomb(t)});save(readArr(KEY).filter(function(x){return x&&x.id!==b.getAttribute("data-vdel")&&vs.indexOf(x.startMs)<0}));refreshAll()}})}
   /* Séances déposées dans le dossier polar_seances (reprises par garmin_sync.py dans le fichier de données) */
   try{var gb=window.GARMIN_BUNDLE;if(gb&&Array.isArray(gb.velo))gb.velo.forEach(function(x){App.veloImport(x,"Dossier polar_seances")})}catch(e){quiet(e)}
@@ -5415,7 +5433,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.24" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.25" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };

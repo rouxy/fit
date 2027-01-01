@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.opentopomap.org https://data.geopf.fr https://tilecache.rainviewer.com; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://api.github.com https://world.openfoodfacts.org https://fr.openfoodfacts.org https://*.tile.opentopomap.org https://data.geopf.fr; media-src blob: data:; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.opentopomap.org https://data.geopf.fr https://tilecache.rainviewer.com; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.rainviewer.com https://tilecache.rainviewer.com https://ovp.dresel.systems https://overpass.private.coffee https://geotrek-admin.ecrins-parcnational.fr https://adminrando.vanoise.com https://geotrek-admin.cevennes-parcnational.net https://randoadmin.parc-haut-jura.fr https://explore-admin.doubs.fr https://geotrekadmin.tarn.fr https://geotrek-admin.parc-livradois-forez.org https://admin48.openig.org https://admin-pnrgca.openig.org https://api.github.com https://world.openfoodfacts.org https://fr.openfoodfacts.org https://*.tile.opentopomap.org https://data.geopf.fr; media-src blob: data:; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1299,6 +1299,12 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 @media (min-width:760px){.sp-recent,.sp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .run-bar{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:0 0 14px;border-radius:16px;background:var(--c-162033);border:1px solid var(--c-334155)}.run-bar[hidden]{display:none}.run-bar>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.run-bar b{font-size:17px}.run-bar strong{font-size:30px;font-variant-numeric:tabular-nums}.run-bar .echo-pause{margin:0;flex:none}.run-bar.paused{border-color:#fbbf24}
 
+/* Trouver une rando */
+.rn-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px } .rn-list li { border: 1px solid var(--line, rgba(139,147,161,.35)); border-radius: 12px; overflow: hidden }
+.rn-list li > button { display: grid; gap: 3px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer } .rn-list li > button span { font-size: 15px; font-variant-numeric: tabular-nums } .rn-list li > button:focus-visible { outline: 3px solid var(--a, #7c3aed); outline-offset: -3px }
+.rn-fiche { padding: 0 14px 14px } .rn-map { display: block; width: 100%; max-height: 220px; margin: 8px 0 } .rn-map path { fill: none; stroke: #7c3aed; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round } .rn-a { fill: #16a34a; stroke: #fff; stroke-width: 2 } .rn-z { fill: #dc2626; stroke: #fff; stroke-width: 2 }
+.rn-warn { padding: 8px 12px; border-left: 4px solid #f97316; background: rgba(249,115,22,.12); border-radius: 6px } .rn-fiche .actions { flex-wrap: wrap; margin: 12px 0 } .rn-fiche a.btn-sm { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line, rgba(139,147,161,.5)); border-radius: 12px; text-decoration: none }
+
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
    Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
@@ -1407,6 +1413,11 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <button class="btn-main sp-go" id="spGo"></button><p class="muted" id="spState" role="status"></p>
       <div id="spOut">
       <label class="check"><input type="checkbox" id="sGps"> GPS de cet appareil (téléphone, en extérieur)</label>
+      <details id="rnBox"><summary>Trouver une rando</summary>
+        <div class="opts" style="margin-top:10px"><label>Où<select id="rnWhere"><option value="here">Autour de moi</option><option value="place">Dans un lieu</option></select></label><label id="rnPlaceL" hidden>Lieu<input id="rnPlace" type="search" autocomplete="off" placeholder="Commune"></label><label>Rayon<select id="rnR"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="20">20 km</option><option value="30">30 km</option></select></label><label>Distance<select id="rnKm"><option value="0-60">Toutes</option><option value="0-6">Moins de 6 km</option><option value="5-11">5 à 11 km</option><option value="10-17">10 à 17 km</option><option value="15-60">15 km et plus</option></select></label><label>Dénivelé<select id="rnUp"><option value="99999">Peu importe</option><option value="200">200 m au plus</option><option value="400">400 m au plus</option><option value="700">700 m au plus</option><option value="1000">1 000 m au plus</option></select></label><label class="check"><input type="checkbox" id="rnLoop"> Boucles seulement</label><button class="btn-sm btn-main" id="rnGo">Chercher</button></div>
+        <p class="muted" id="rnState" role="status"></p><div id="rnOut"></div>
+        <p class="muted">Les services reçoivent une position arrondie à environ 1 km. Sources : portails Geotrek des parcs et départements partenaires, et © les contributeurs d’OpenStreetMap (ODbL). Relief : IGN. Une fiche ne dit rien des fermetures ni de l’état du sentier : renseigne-toi avant de partir.</p>
+      </details>
       <details id="pcWrap"><summary>Parcours ou fantôme</summary>
       <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" title="Envoie le tracé à l’IGN pour obtenir l’altitude du terrain" hidden>Ajouter le relief (IGN)</button></div>
       <label class="check"><input type="checkbox" id="pcTurns" checked> Indications de virage (voix, son ou vibration selon « Alertes »)</label>
@@ -1638,7 +1649,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.24";
+var APP_VERSION = "6.25";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2620,6 +2631,12 @@ function echoStep(H) {
   H = H || echoHist(); var st = 0, last = 0; H.forEach(function (h) { var i = ECHO_BLOCK_T.indexOf(h.t); if (i < 0) return; if (i === st || h.t !== "rehit") { st = (i + 1) % 4; last = h.s; } });
   var m = echoCfgGet().step; return m && m.i >= 0 && m.i < 4 && m.s > last ? m.i : st;
 }
+/* Bloc vélo + kettlebell : trois semaines où une séance mixte remplace les intervalles (6, 7 puis 8 tours). Après lui, le bloc d'intervalles reprend où il en était.
+   Réglage « kbStart » (lundi ISO) dans echoCfg, donc synchronisé et chiffré ; une semaine allégée l'emporte toujours. */
+var ECHO_KBW = ["mix1", "mix7", "mix8"];
+function echoKbWeek(iso, start) { start = start === undefined ? echoCfgGet().kbStart : start; if (!blocIso(start)) return null; var n = Math.floor(blocDiff(start, iso) / 7); return n >= 0 && n < 3 ? { i: n + 1, id: ECHO_KBW[n] } : null; }
+/* Début conseillé : le lundi qui suit la semaine allégée du bloc de musculation, sinon lundi prochain dans quatre semaines */
+function echoKbSuggest(iso, st) { st = st || blocState(); var m = blocMonday(iso), k; if (st.start) { k = blocAdd(st.start, 7 * BLOC_WEEKS); if (k > iso) return k; } return blocAdd(m, 28); }
 function echoDeload(iso) { var pl = jget("polar-plan", null), wk = blocWeek(iso || isoDay(Date.now())); return !!(pl && pl.deload) || !!(wk && wk.deload); }
 
 /* ---- Programmes : durées (s) et fractions de la référence ---- */
@@ -2638,6 +2655,8 @@ var ECHO_PROGS = {
   tabata4: ["Tabata léger 4 × 20 s / 10 s", "Quatre efforts de 20 s seulement."],
   sprints: ["Sprints 10 × 15 s / 45 s", "Dix sprints de 15 s à fond, 45 s faciles. Échauffement 5 min, retour 3 min."],
   mix1: ["Vélo + kettlebell, 22 min", "Six tours : 1 min de vélo soutenu, puis 40 s de kettlebell, avec 20 s pour descendre et 20 s pour remonter. Pose la kettlebell à côté du vélo, du côté où tu descends."],
+  mix7: ["Vélo + kettlebell, 24 min", "Sept tours : 1 min de vélo soutenu, puis 40 s de kettlebell. Même charge que la semaine à six tours, un tour de plus."],
+  mix8: ["Vélo + kettlebell, 27 min", "Huit tours : 1 min de vélo soutenu, puis 40 s de kettlebell. Même charge, encore un tour. Garde 2 ou 3 répétitions en réserve."],
   mix2: ["Endurance + kettlebell, 28 min", "Quatre tours : 3 min de vélo à allure tenable, puis 1 min de kettlebell. Moins intense, pour varier une séance d’endurance."],
   bras: ["Essai bras / jambes (6 min)", "Pour apprendre au capteur à reconnaître le travail des bras. Garde la même cadence : deux fois 1 min 15 avec les bras, deux fois 1 min 15 jambes seules, mains posées sur les cuisses, loin des manches qui bougent."],
   paliers: ["Test par paliers (environ 12 min)", "Échauffement, puis 20 W de plus chaque minute. Arrête avec « Terminer » quand tu ne tiens plus la cible. Donne une estimation de ta référence."],
@@ -2645,8 +2664,8 @@ var ECHO_PROGS = {
   perso: ["Séance personnalisée", "Choisis le nombre d’efforts, leur durée, la récupération et l’intensité."],
   libre: ["Libre (chrono)", "Pas de phases : chrono, tours manuels et courbe de puissance."]
 };
-var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Vélo et kettlebell", ["mix1", "mix2"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
-var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", mix1: "kb", mix2: "kb", z2: "endu", z2l: "endu" };
+var ECHO_GROUPS = [["Bloc d’intervalles", ECHO_BLOCK], ["Endurance", ["z2", "z2l"]], ["Autres intervalles", ["t3030", "tabata", "tabata6", "tabata4", "sprints", "c5x3", "long"]], ["Vélo et kettlebell", ["mix1", "mix7", "mix8", "mix2"]], ["Tests", ["paliers", "test20", "bras"]], ["À la carte", ["perso", "libre"]]];
+var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit", long: "m4", t3030: "t3030", tabata: "tabata", tabata6: "tabata", tabata4: "tabata", sprints: "sprints", mix1: "kb", mix7: "kb", mix8: "kb", mix2: "kb", z2: "endu", z2l: "endu" };
 function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
 /* Exercices des séances mixtes : choisis par toi, sinon quatre gestes sans rien au-dessus de la tête */
 var ECHO_KB = ["Swing à deux mains", "Goblet squat", "Rowing kettlebell, change de bras à mi-temps", "Soulevé de terre"];
@@ -2667,7 +2686,7 @@ function echoBuild(id, ref) {
   else if (id === "tabata" || id === "tabata6" || id === "tabata4") { add("warm", 180, 0.5, 0.65); rep(id === "tabata" ? 8 : id === "tabata6" ? 6 : 4, 20, 1.25, null, 10, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "sprints") { add("warm", 300, 0.5, 0.65); rep(10, 15, 1.5, null, 45, 0, 0.4); add("cool", 180, 0.35, 0.5); }
   else if (id === "test20") { add("warm", 600, 0.5, 0.7); P.push({ kind: "test", d: 1200, lo: 0, hi: null, rep: 0, n: 0, free: true }); add("cool", 300, 0.35, 0.5); }
-  else if (id === "mix1") { add("warm", 300, 0.5, 0.65); echoMix(P, 6, 60, 1, 1.15, 40, 20); add("cool", 180, 0.35, 0.5); }
+  else if (id === "mix1" || id === "mix7" || id === "mix8") { add("warm", 300, 0.5, 0.65); echoMix(P, id === "mix1" ? 6 : id === "mix7" ? 7 : 8, 60, 1, 1.15, 40, 20); add("cool", 180, 0.35, 0.5); }
   else if (id === "mix2") { add("warm", 300, 0.5, 0.65); echoMix(P, 4, 180, 0.75, 0.9, 60, 20); add("cool", 240, 0.35, 0.5); }
   else if (id === "bras") { add("warm", 45, 0.4, 0.6); for (var b = 1; b <= 2; b++) { P.push({ kind: "mixte", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); P.push({ kind: "jambes", d: 75, lo: 0.5, hi: 0.7, rep: b, n: 2 }); } add("cool", 15, 0.3, 0.5); }
   else if (id === "paliers") { add("warm", 180, 0.4, 0.55); for (var i = 0; i < 18; i++) { var w = Math.round((0.55 * ref + 20 * i) / 5) * 5; P.push({ kind: "pal", d: 60, lo: w / ref, hi: (w + 15) / ref, rep: i + 1, n: 18 }); } }
@@ -2691,6 +2710,7 @@ function echoReco(c) {
   c = c || {}; var dl = c.deload !== undefined ? c.deload : echoDeload(), lv = c.level !== undefined ? c.level : (function () { try { return adaptLevel({ ready: jget("perflab-ready", null), feel: feelToday(), today: isoDay(Date.now()) }).level; } catch (e) { quiet(e); return "ok"; } })();
   if (lv === "low") return { id: "z2", why: "récupération incomplète aujourd’hui : endurance facile plutôt que des intervalles" };
   if (dl) return { id: "rehit", why: "semaine allégée : deux sprints courts suffisent" };
+  var kb = c.kb !== undefined ? c.kb : echoKbWeek(isoDay(Date.now())); if (kb) return { id: kb.id, why: "bloc vélo + kettlebell, semaine " + kb.i + " sur 3" };
   var st = echoStep(c.hist); return { id: ECHO_BLOCK[st], why: "séance " + (st + 1) + " sur 4 du bloc" };
 }
 
@@ -4449,6 +4469,85 @@ function rdSum(L) {
 // Mouvement assez net pour donner une heure d'arrivée ? Averses dispersées (superposition < 0,5) : plus de la moitié des arrivées annoncées étaient fausses sur de vraies images
 function rdSure(mv) { return !!mv && mv.q >= 0.5; }
 function rdPix(lat, lon, z) { var n = Math.pow(2, z) * 256; return { x: (lon + 180) / 360 * n, y: (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n }; }
+
+// ================= 7 ter. TROUVER UNE RANDO : calculs purs (sources, tri, assemblage des tracés) =================
+// Portails Geotrek publics qui acceptent les appels d'une page web. b : sud, nord, ouest, est · p : à pied · t : trail · l : boucle · a : aller-retour · d : décalage des niveaux (0 = pas de « très facile »)
+var RN_GEO = [
+  { h: "geotrek-admin.ecrins-parcnational.fr", n: "Parc national des Écrins", b: [44.43, 45.1, 5.86, 6.82], p: [4, 7], t: [8], l: [1], a: [2], d: 1 },
+  { h: "adminrando.vanoise.com", n: "Parc national de la Vanoise", b: [45.09, 45.7, 6.2, 7.14], p: [4], t: [6], l: [1], a: [2], d: 0 },
+  { h: "geotrek-admin.cevennes-parcnational.net", n: "Parc national des Cévennes", b: [43.95, 44.73, 3.21, 4.2], p: [4, 3], t: [5], l: [1], a: [2], d: 1 },
+  { h: "randoadmin.parc-haut-jura.fr", n: "Parc du Haut-Jura", b: [45.97, 46.9, 5.45, 6.4], p: [1, 3], t: [8], l: [1], a: [2], d: 0 },
+  { h: "explore-admin.doubs.fr", n: "Département du Doubs", b: [46.59, 47.58, 5.73, 6.95], p: [4, 9, 13], t: [6], l: [2], a: [1], d: 1 },
+  { h: "geotrekadmin.tarn.fr", n: "Département du Tarn", b: [43.42, 44.19, 1.68, 3.01], p: [4], t: [6], l: [1], a: [2], d: 1 },
+  { h: "geotrek-admin.parc-livradois-forez.org", n: "Parc Livradois-Forez", b: [45.25, 46.12, 3.23, 3.95], p: [2, 6], t: [7], l: [4], a: [5], d: 1 },
+  { h: "admin48.openig.org", n: "Département de la Lozère", b: [44.18, 44.98, 3.21, 3.89], p: [4, 10], t: [5], l: [1], a: [2], d: 1 },
+  { h: "admin-pnrgca.openig.org", n: "Parcs des Grands Causses et de l’Aubrac", b: [43.67, 45.03, 1.92, 3.92], p: [12], t: [18], l: [1], a: [2], d: 1 }
+];
+var RN_OSM = ["https://ovp.dresel.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+var RN_LEVEL = ["très facile", "facile", "moyen", "difficile", "très difficile"];
+function rnBox(p, km) { var a = km / 111.2, o = a / Math.cos(p.lat * Math.PI / 180); return [p.lat - a, p.lat + a, p.lon - o, p.lon + o]; } // sud, nord, ouest, est
+function rnPortals(p, km) { var B = rnBox(p, km); return RN_GEO.filter(function (g) { return B[1] >= g.b[0] && B[0] <= g.b[1] && B[3] >= g.b[2] && B[2] <= g.b[3]; }); }
+function rnGeoUrl(g, p, km, run) { var B = rnBox(p, km), f = function (v) { return v.toFixed(3); }; return "https://" + g.h + "/api/v2/trek/?language=fr&format=json&page_size=200&practices=" + (run ? g.p.concat(g.t) : g.p).join(",") + "&in_bbox=" + [f(B[2]), f(B[0]), f(B[3]), f(B[1])].join(",") + "&fields=id,name,departure_geom,length_2d,ascent,duration,difficulty,route,max_elevation,description_teaser"; }
+function rnText(h) { if (!h) return ""; try { return new DOMParser().parseFromString(String(h).replace(/<\/(p|li|h\d|div)>|<br\s*\/?>/gi, " \n"), "text/html").body.textContent.replace(/[ \t\u00a0]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); } catch (e) { return ""; } } // texte seul : aucun code venu d'ailleurs n'est affiché
+function rnGeoList(g, j) {
+  return ((j && j.results) || []).map(function (x) {
+    var d = x.departure_geom; if (!Array.isArray(d) || !isFinite(d[0]) || !isFinite(d[1]) || !(x.length_2d > 0)) return null;
+    return { k: "g" + g.h + x.id, src: "geo", g: g, id: x.id, name: rnText(x.name).slice(0, 90) || "Sans nom", lat: d[1], lon: d[0], m: x.length_2d, up: isFinite(x.ascent) && x.ascent !== null ? Math.round(x.ascent) : null, max: x.max_elevation || null, hrs: x.duration > 0 ? x.duration : null, lv: x.difficulty > 0 ? Math.min(4, x.difficulty - g.d) : null, kind: g.l.indexOf(x.route) >= 0 ? "boucle" : g.a.indexOf(x.route) >= 0 ? "aller-retour" : "", teaser: rnText(x.description_teaser).slice(0, 220) };
+  }).filter(Boolean);
+}
+// OpenStreetMap : d'abord la liste des itinéraires et leur longueur, puis le tracé des seuls retenus. Les grandes traversées (GR, sentiers européens) sont laissées de côté.
+function rnOsmQuery(p, km) { return '[out:json][timeout:25];relation["type"="route"]["route"~"^(hiking|foot)$"]["name"]["name"!~"[?]"]["network"!~"^(iwn|nwn)$"]["network:type"!="node_network"](around:' + Math.round(km * 1000) + "," + p.lat.toFixed(2) + "," + p.lon.toFixed(2) + ")->.r;foreach.r->.x(way(r.x)->.w;make len id=x.set(id()),l=w.sum(length());out;);.r out tags bb;"; }
+function rnOsmGeom(ids) { return "[out:json][timeout:25];relation(id:" + ids.join(",") + ");out geom;"; }
+function rnOsmPick(j, p, km0, km1, max) {
+  var len = {}, out = []; ((j && j.elements) || []).forEach(function (e) { if (e.type === "len" && e.tags) len[e.tags.id] = Number(e.tags.l); });
+  ((j && j.elements) || []).forEach(function (e) {
+    if (e.type !== "relation" || !e.tags || !e.bounds) return; var T = e.tags, L = len[e.id]; if (!(L >= Math.max(1000, km0 * 450)) || L > km1 * 1150) return; // un aller-retour peut n'être tracé qu'à l'aller
+    if (L < 4000 && / [-–] /.test(T.name) && !T.operator && !T.website && !T.ref) return; // simple liaison entre deux poteaux
+    var b = e.bounds; out.push({ id: e.id, far: haversine(p.lat, p.lon, Math.max(b.minlat, Math.min(b.maxlat, p.lat)), Math.max(b.minlon, Math.min(b.maxlon, p.lon))) });
+  });
+  return out.sort(function (a, b) { return a.far - b.far; }).slice(0, max).map(function (x) { return x.id; });
+}
+// Met bout à bout les tronçons d'un itinéraire, dans le bon sens. Un tronçon parcouru deux fois n'est dessiné qu'une fois dans OpenStreetMap : on revient alors sur ses pas plutôt que de couper tout droit.
+// jump : total des vrais trous, en mètres
+function rnNear(O, p, a, b) { var k = -1, m = 15; for (var i = a; i < b; i++) { var d = haversine(O[i].lat, O[i].lon, p.lat, p.lon); if (d < m) { m = d; k = i; } } return k; }
+function rnStitch(W) {
+  W = W.filter(function (w) { return w && w.length > 1; }).map(function (w) { return w.slice(); }); if (!W.length) return { pts: [], jump: 0 };
+  var D = function (a, b) { return haversine(a.lat, a.lon, b.lat, b.lon); }, O = W.shift(), jump = 0, i, t;
+  if (W.length) { var n = W[0], e1 = Math.min(D(O[O.length - 1], n[0]), D(O[O.length - 1], n[n.length - 1])), e0 = Math.min(D(O[0], n[0]), D(O[0], n[n.length - 1])); if (e0 < e1) O.reverse(); }
+  while (W.length) {
+    var end = O[O.length - 1], beg = O[0], best = null; for (i = 0; i < W.length; i++) { var w = W[i], z = w[w.length - 1], C = [[D(end, w[0]), 0, 0], [D(end, z), 1, 0], [D(beg, z) + 0.5, 0, 1], [D(beg, w[0]) + 0.5, 1, 1]].sort(function (a, b) { return a[0] - b[0]; })[0]; if (!best || C[0] < best.d - 0.01) best = { i: i, d: C[0], rev: C[1], front: C[2] }; if (best.d < 2) break; }
+    if (best.d > 30) { // rien au bout : un tronçon part-il du milieu du tracé, ou passe-t-il par l'une de ses extrémités ?
+      var hit = null; for (i = 0; i < W.length && !hit; i++) { var v = W[i]; if ((t = rnNear(O, v[0], 1, O.length - 1)) > 0) hit = { i: i, t: t, rev: 0 }; else if ((t = rnNear(O, v[v.length - 1], 1, O.length - 1)) > 0) hit = { i: i, t: t, rev: 1 }; else if (D(v[0], v[v.length - 1]) < 15 && (t = rnNear(v, end, 1, v.length - 1)) > 0) { W[i] = v.slice(t).concat(v.slice(1, t + 1)); hit = { i: i, t: O.length - 1, rev: 0 }; } }
+      var turn = hit && D(beg, end) < 15 && hit.t < O.length - 1; if (hit && (turn || rnLen(O.slice(hit.t)) < 200 + 2.5 * best.d)) { if (turn) O = O.slice(hit.t).concat(O.slice(1, hit.t + 1)); else for (i = O.length - 2, t = hit.t; i >= t; i--) O.push(O[i]); best = { i: hit.i, d: 0, rev: hit.rev, front: 0 }; }
+    }
+    var q = W.splice(best.i, 1)[0]; if (best.rev) q.reverse(); if (best.d > 30) jump += best.d; O = best.front ? q.concat(O) : O.concat(q);
+  }
+  // Boucle avec un bout de chemin commun à l'aller et au retour : on ajoute le retour jusqu'au départ
+  if (D(O[0], O[O.length - 1]) > 150) { var far = function (a, b) { return rnLen(O.slice(a, b + 1)) > 300; }, all = rnLen(O); if ((t = rnNear(O, O[0], 1, O.length - 1)) > 0 && far(0, t)) O.reverse(); if ((t = rnNear(O, O[O.length - 1], 1, O.length - 1)) > 0 && far(t, O.length - 1) && rnLen(O.slice(0, t + 1)) < 0.5 * all) for (i = t; i >= 0; i--) O.push(O[i]); }
+  return { pts: O, jump: jump };
+}
+function rnLen(P) { var d = 0; for (var i = 1; i < P.length; i++) d += haversine(P[i - 1].lat, P[i - 1].lon, P[i].lat, P[i].lon); return d; }
+function rnOsmRoute(e) {
+  var W = (e.members || []).filter(function (m) { return m.type === "way" && m.geometry && !/altern|excursion|approach|connection/.test(m.role || ""); }).map(function (m) { return m.geometry.filter(Boolean); }), S = rnStitch(W), m = rnLen(S.pts), T = e.tags || {}; var L = W.reduce(function (a, w) { return a + rnLen(w); }, 0); if (m < 500 || S.jump > 0.15 * m || m > 1.6 * L) return null; // tracé trop décousu pour être suivi
+  var a = S.pts[0], b = S.pts[S.pts.length - 1], loop = haversine(a.lat, a.lon, b.lat, b.lon) < Math.max(150, 0.03 * m), th = /^https?:\/\//.test(T.website || "") ? T.website : "";
+  return { k: "o" + e.id, src: "osm", id: e.id, name: String(T.name).slice(0, 90), lat: a.lat, lon: a.lon, m: m, up: null, max: null, hrs: null, lv: null, kind: loop ? "boucle" : "aller simple", teaser: [T.from && T.to ? T.from + " → " + T.to : "", T.description || ""].filter(Boolean).join(" · ").slice(0, 220), web: th, holes: S.jump > 60 ? Math.round(S.jump) : 0, pts: S.pts };
+}
+// Durée indicative (règle suisse) : 4 km/h à plat, 300 m/h en montée, 500 m/h en descente ; le plus long compte entier, l'autre pour moitié
+function rnHours(m, up, down) { var h = m / 4000, v = (up || 0) / 300 + (down === undefined ? up || 0 : down) / 500; return Math.max(h, v) + Math.min(h, v) / 2; }
+function rnClimb(Z) { var up = 0, mn = Z[0], mx = Z[0], on = false; Z.forEach(function (z) { if (on) { if (z > mx) mx = z; else if (mx - z >= 5) { up += mx - mn; on = false; mn = z; } } else if (z < mn) mn = z; else if (z - mn >= 5) { on = true; mx = z; } }); return Math.round(on ? up + mx - mn : up); } // un creux de moins de 5 m ne compte pas : c'est le bruit du relief
+function rnSample(P, n) { var L = rnLen(P), o = [], d = 0, i = 1, k; for (k = 0; k <= n; k++) { var t = L * k / n; while (i < P.length - 1) { var s = haversine(P[i - 1].lat, P[i - 1].lon, P[i].lat, P[i].lon); if (d + s >= t) break; d += s; i++; } var a = P[i - 1], b = P[i], S = haversine(a.lat, a.lon, b.lat, b.lon) || 1, f = Math.max(0, Math.min(1, (t - d) / S)); o.push({ lat: a.lat + f * (b.lat - a.lat), lon: a.lon + f * (b.lon - a.lon) }); } return o; }
+// Filtres et tri : f = { km, lo, hi, up, loop } ; une rando présente des deux côtés n'apparaît qu'une fois (on garde la fiche du portail, mieux renseignée)
+function rnFilter(L, p, f) {
+  L = L.map(function (x) { return Object.assign(x, { far: haversine(p.lat, p.lon, x.lat, x.lon) }); });
+  L = L.filter(function (x) { return x.src === "geo" || !L.some(function (g) { return g.src === "geo" && haversine(g.lat, g.lon, x.lat, x.lon) < 400 && Math.abs(g.m - x.m) < 0.12 * g.m; }); });
+  return L.filter(function (x) { return x.far <= f.km * 1000 * 1.05 && x.m >= f.lo * 1000 && x.m <= f.hi * 1000 && (!f.loop || x.kind === "boucle") && (x.up === null || x.up <= f.up); }).sort(function (a, b) { return a.far - b.far; });
+}
+function rnGeoPts(G) { var q = function (c) { return { lat: c[1], lon: c[0], alt: isFinite(c[2]) ? c[2] : null }; }; if (!G || !Array.isArray(G.coordinates)) return []; return G.type === "MultiLineString" ? rnStitch(G.coordinates.map(function (l) { return l.map(q); })).pts : G.type === "LineString" ? G.coordinates.map(q) : []; }
+function rnGpx(name, P) { return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Performance Lab" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>' + xml(name) + "</name><trkseg>\n" + P.map(function (q) { return '<trkpt lat="' + q.lat.toFixed(6) + '" lon="' + q.lon.toFixed(6) + '">' + (typeof q.alt === "number" ? "<ele>" + q.alt.toFixed(1) + "</ele>" : "") + "</trkpt>"; }).join("\n") + "\n</trkseg></trk>\n</gpx>\n"; }
+function rnSketch(P) { // tracé seul, sans fond de carte
+  var W = 320, H = 150, la = P.map(function (q) { return q.lat; }), lo = P.map(function (q) { return q.lon; }), a0 = Math.min.apply(null, la), a1 = Math.max.apply(null, la), o0 = Math.min.apply(null, lo), o1 = Math.max.apply(null, lo), c = Math.cos((a0 + a1) / 2 * Math.PI / 180), k = Math.min((W - 24) / Math.max(1e-6, (o1 - o0) * c), (H - 24) / Math.max(1e-6, a1 - a0)), X = function (q) { return (W / 2 + (q.lon - (o0 + o1) / 2) * c * k).toFixed(1); }, Y = function (q) { return (H / 2 - (q.lat - (a0 + a1) / 2) * k).toFixed(1); }, s = Math.max(1, Math.ceil(P.length / 400)), z = P[P.length - 1];
+  return '<svg class="rn-map" data-nofs viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Forme du parcours"><path d="M' + P.filter(function (q, i) { return i % s === 0 || i === P.length - 1; }).map(function (q) { return X(q) + " " + Y(q); }).join("L") + '"/><circle cx="' + X(z) + '" cy="' + Y(z) + '" r="5" class="rn-z"/><circle cx="' + X(P[0]) + '" cy="' + Y(P[0]) + '" r="6" class="rn-a"/></svg>';
+}
 
 // ================= 2 sexies. MUSCULATION : séries et répétitions (fonctions pures) =================
 // Le bras pivote à chaque répétition : la direction de la gravité, vue par le capteur, oscille.
@@ -6555,7 +6654,7 @@ function init() {
   $("btnMemRefresh").onclick = refreshMemory; $("btnMemStatus").onclick = memoryStatus; $("btnMemSession").onclick = function () { offline([[TYPE.ACC, "mouvement"], [OFFLINE_HR, "FC"]], true); }; $("btnMemStart").onclick = function () { offline([[TYPE.PPG, "PPG"]], true); }; $("btnMemStop").onclick = function () { offline([[TYPE.ACC, "mouvement"], [TYPE.GYRO, "gyroscope"], [OFFLINE_HR, "FC"], [TYPE.PPG, "PPG"]], false); };
   addEventListener("beforeunload", function (e) { if (rec) { flush(rec).catch(function () {}); e.preventDefault(); } });
   addEventListener("resize", function () { dirty = true; renderReplay(); if (tab === "form") renderForm(); if (tab === "lift") renderLiftTab(); });
-  initDiag(); Modules.mount($("modulesBox"), { canReload: function () { return !rec; } }); initPlus(); initWatch(); initBike(); initEcho(); initGait(); initGps(); initArm2(); initFlow(); initParcours(); initMeteo(); initLift();
+  initDiag(); Modules.mount($("modulesBox"), { canReload: function () { return !rec; } }); initPlus(); initWatch(); initRandos(); initBike(); initEcho(); initGait(); initGps(); initArm2(); initFlow(); initParcours(); initMeteo(); initLift();
   setInterval(function () { if (calib && tab === "profile") renderCalib(); if (tab !== "live" && tab !== "free") lastCur = curNow(); if (dirty || ready()) { dirty = false; renderLive(); renderEcho(); } }, 250);
   Store.open().then(function (ok) { if (!ok) showError("Stockage local indisponible : les séances seront perdues à la fermeture. Pense à les exporter."); renderSessions(); hrObsRefresh().then(refreshSummaries).then(function () { previewProfile(); }); liftFields(); });
   if (window.self !== window.top) showError("Dans un aperçu intégré, le Bluetooth peut être bloqué. Ouvre le fichier directement dans Chrome.");
@@ -7392,7 +7491,7 @@ function pcFromGarmin(id) {
 async function pcFillList() {
   var sel = $("pcSel"); if (!sel || !Store.db) return; await pcTraces(); var all = await Store.list();
   var ok = all.filter(function (m) { return m.counts && m.counts.gps >= 20 && m.status !== "en cours" && !sportOf(m.activity).kmh; }).sort(function (a, b) { return b.startMs - a.startMs; }).slice(0, 40), gl = pcGarmin().list;
-  sel.innerHTML = '<option value="">Aucun</option>' + (pc.route && pc.route.src === "fichier" ? '<option value="_cur" selected>' + esc(pc.route.name) + " (fichier)</option>" : "") +
+  sel.innerHTML = '<option value="">Aucun</option>' + (pc.route && /^(fichier|rando)$/.test(pc.route.src) ? '<option value="_cur" selected>' + esc(pc.route.name) + (pc.route.src === "rando" ? " (rando)" : " (fichier)") + "</option>" : "") +
     (gl.length ? '<optgroup label="Sorties de la montre (Garmin)">' + gl.map(function (x) { return '<option value="g:' + esc(String(x.id)) + '">' + esc(x.d + " · " + (x.n || x.t || "Activité") + (x.km ? " · " + fr(x.km, 1) + " km" : "")) + "</option>"; }).join("") + "</optgroup>" : "") +
     (ok.length ? '<optgroup label="Séances enregistrées avec Live">' + ok.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(frDate(m.startMs).slice(0, 16) + " · " + m.name) + "</option>"; }).join("") + "</optgroup>" : "");
   if (pc.route && pc.route.src && pc.route.src.indexOf("séance:") === 0) sel.value = pc.route.src.slice(7); else if (pc.route && pc.route.src && pc.route.src.indexOf("garmin:") === 0) sel.value = "g:" + pc.route.src.slice(7); else if (!pc.route) sel.value = "";
@@ -7646,6 +7745,65 @@ function initMeteo() {
   $("rdBtn").onclick = function () { rdToggle(); }; $("rdPlay").onclick = rdReplay;
   var link = function () { var u = String(mt.cfg.link || ""), ok = /^https:\/\/[^\s"'<>]+$/.test(u); $("mtLinkGo").hidden = !ok; if (ok) $("mtLinkGo").href = u; }; $("mtLink").value = mt.cfg.link || ""; $("mtLink").onchange = function () { mt.cfg.link = this.value.trim(); mtSave(); link(); }; link();
   mtRoute();
+}
+
+// ================= 9 quinquies. TROUVER UNE RANDO : portails Geotrek et OpenStreetMap, rien n'est envoyé sans appui =================
+var rn = { list: [], all: [], at: null, f: null, open: null, run: 0 };
+async function rnOverpass(q) {
+  var err = null; for (var i = 0; i < RN_OSM.length; i++) { var c = new AbortController(), t = setTimeout(c.abort.bind(c), 35000); try { var r = await fetch(RN_OSM[i], { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" }); if (!r.ok) throw new Error("service indisponible (" + r.status + ")"); return await r.json(); } catch (e) { err = e; } finally { clearTimeout(t); } }
+  throw new Error(err && /service/.test(err.message) ? "OpenStreetMap ne répond pas" : "OpenStreetMap est injoignable");
+}
+async function rnAlt(P) { // altitudes IGN, une requête pour plusieurs parcours à la fois
+  var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 30000); try {
+    var r = await fetch("https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lon: P.map(function (q) { return q.lon.toFixed(5); }).join("|"), lat: P.map(function (q) { return q.lat.toFixed(5); }).join("|"), resource: "ign_rge_alti_wld", delimiter: "|", zonly: "true" }), signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" }), j = await r.json(), Z = j && j.elevations; if (!Array.isArray(Z) || Z.length !== P.length) throw new Error("relief indisponible");
+    return Z.map(function (z) { return typeof z === "number" ? z : z && z.z; });
+  } finally { clearTimeout(t); }
+}
+async function rnRelief(L) { // dénivelé des itinéraires OpenStreetMap, par lots de 3 000 points
+  var todo = L.filter(function (x) { return x.src === "osm" && x.up === null && x.pts; }); while (todo.length) {
+    var lot = [], Q = []; while (todo.length && Q.length < 3000) { var x = todo.shift(), n = Math.min(300, Math.max(20, Math.ceil(x.m / 60))); lot.push([x, Q.length, n]); Q = Q.concat(rnSample(x.pts, n)); }
+    var Z = await rnAlt(Q); lot.forEach(function (l) { var z = Z.slice(l[1], l[1] + l[2] + 1); if (z.some(function (v) { return !(v > -100 && v < 9000); })) return; l[0].up = rnClimb(z); l[0].down = rnClimb(z.slice().reverse()); l[0].max = Math.round(Math.max.apply(null, z)); });
+  }
+}
+function rnSay(t) { $("rnState").textContent = t; }
+function rnForm() { var D = $("rnKm").value.split("-"); return { km: Number($("rnR").value), lo: Number(D[0]), hi: Number(D[1]), up: Number($("rnUp").value), loop: $("rnLoop").checked }; }
+async function rnGo() {
+  var id = ++rn.run, b = $("rnGo"), miss = []; b.disabled = true; rn.open = null; $("rnOut").innerHTML = ""; clearError();
+  try {
+    rnSay("Position…"); var w = $("rnWhere").value, me = w === "here" ? await mtHere() : await mtFind($("rnPlace").value), p = { lat: mtRound(me.lat), lon: mtRound(me.lon) }, f = rnForm(), run = setup.activity === "course"; rn.at = me; rn.f = f; rn.all = [];
+    rnSay("Je cherche dans les portails Geotrek et OpenStreetMap… (10 à 20 s)"); var G = rnPortals(p, f.km), jobs = G.map(function (g) { return mtGet(rnGeoUrl(g, p, f.km, run), 25000).then(function (r) { return r.json(); }).then(function (j) { rn.all = rn.all.concat(rnGeoList(g, j)); if (id === rn.run) rnShow(); }).catch(function (e) { quiet(e); miss.push(g.n); }); });
+    jobs.push((async function () { try { var ids = rnOsmPick(await rnOverpass(rnOsmQuery(p, f.km)), p, f.lo, f.hi, 40); if (!ids.length) return; var j = await rnOverpass(rnOsmGeom(ids)), L = (j.elements || []).map(rnOsmRoute).filter(Boolean); rn.all = rn.all.concat(L); if (id === rn.run) rnShow(); try { await rnRelief(rnFilter(rn.all.slice(), rn.at, rn.f)); } catch (e) { quiet(e); miss.push("le relief IGN"); } } catch (e) { quiet(e); miss.push("OpenStreetMap"); } })());
+    await Promise.all(jobs); if (id !== rn.run) return; rnShow();
+    rnSay((rn.list.length ? rn.list.length + " rando" + (rn.list.length > 1 ? "s" : "") + (w === "here" ? " autour de toi" : " autour de " + me.name) : "Aucune rando avec ces critères : élargis le rayon ou la distance") + "." + (miss.length ? " Sans réponse : " + miss.join(", ") + "." : ""));
+  } catch (e) { rnSay("Recherche impossible : " + e.message + "."); } b.disabled = false;
+}
+function rnH(h) { h = Math.round(h * 12) / 12; var a = Math.floor(h + 1e-6), m = Math.round((h - a) * 60); return a ? a + " h" + (m ? " " + pad(m) : "") : m + " min"; }
+function rnMeta(x) { var h = x.up === null && x.hrs === null ? null : x.hrs || rnHours(x.m, x.up, x.down); return [fr(x.m / 1000, 1) + " km", x.up === null ? "D+ inconnu" : "D+ " + fr(x.up) + " m", h ? "environ " + rnH(h) : "", x.kind, x.lv === null || x.lv < 0 ? "" : RN_LEVEL[x.lv]].filter(Boolean).join(" · "); }
+function rnShow() {
+  rn.list = rnFilter(rn.all.slice(), rn.at, rn.f); var n = rn.more || 12;
+  $("rnOut").innerHTML = '<ul class="rn-list">' + rn.list.slice(0, n).map(function (x) { return '<li><button type="button" data-rn="' + esc(x.k) + '" aria-expanded="' + (rn.open === x.k) + '"><b>' + esc(x.name) + "</b><span>" + esc(rnMeta(x)) + '</span><small class="muted">départ à ' + (x.far < 950 ? fr(Math.round(x.far / 50) * 50) + " m" : fr(x.far / 1000, 1) + " km") + " · " + esc(x.src === "geo" ? x.g.n : "OpenStreetMap") + "</small></button>" + (rn.open === x.k ? '<div class="rn-fiche" id="rnFiche">' + (x.html || '<p class="muted">Chargement…</p>') + "</div>" : "") + "</li>"; }).join("") + "</ul>" + (rn.list.length > n ? '<button type="button" class="btn-sm btn-outline" id="rnMore">Voir la suite (' + (rn.list.length - n) + ")</button>" : "");
+}
+function rnSnow(x, m) { var h = x.max || 0; return h >= 1200 && (m >= 10 || m <= 4) ? "Elle monte à " + fr(h) + " m : neige possible en cette saison. Regarde l’enneigement et le bulletin d’avalanche avant de partir." : ""; }
+async function rnOpen(k) {
+  if (rn.open === k) { rn.open = null; rnShow(); return; } var x = rn.list.filter(function (q) { return q.k === k; })[0]; if (!x) return; rn.open = k; rnShow();
+  try {
+    if (x.src === "geo" && !x.pts) { var j = await (await mtGet("https://" + x.g.h + "/api/v2/trek/" + x.id + "/?language=fr&format=json&fields=id,name,geometry,description,advice,access", 25000)).json(); x.pts = rnGeoPts(j.geometry); x.desc = rnText(j.description); x.adv = rnText(j.advice); x.acc = rnText(j.access); }
+    if (!x.pts || x.pts.length < 5) throw new Error("tracé indisponible");
+    var sn = rnSnow(x, new Date().getMonth()), D = function (t, v) { return v ? "<details><summary>" + t + "</summary><p>" + esc(v).replace(/\n/g, "<br>") + "</p></details>" : ""; };
+    x.html = (x.teaser ? "<p>" + esc(x.teaser) + "</p>" : "") + rnSketch(x.pts) + (x.max ? '<p class="muted">Point haut : ' + fr(x.max) + " m." + (x.hrs ? " Durée annoncée par le portail." : x.up === null ? "" : " Durée estimée pour un marcheur moyen, sans les pauses.") + "</p>" : "") + (sn ? '<p class="rn-warn">' + esc(sn) + "</p>" : "") + (x.holes ? '<p class="rn-warn">Tracé incomplet dans OpenStreetMap : environ ' + fr(x.holes) + " m manquants, reliés en ligne droite.</p>" : "") + (x.kind === "aller simple" ? '<p class="muted">Aller simple : prévois le retour.</p>' : "") +
+      '<div class="actions"><button type="button" class="btn-sm btn-main" data-rn-use="' + esc(x.k) + '">Choisir ce parcours</button><button type="button" class="btn-sm btn-outline" data-rn-gpx="' + esc(x.k) + '">GPX pour la montre</button><a class="btn-sm btn-outline" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=' + x.lat.toFixed(5) + "," + x.lon.toFixed(5) + '">Aller au départ</a>' + (x.web ? '<a class="btn-sm btn-outline" target="_blank" rel="noopener noreferrer" href="' + esc(x.web) + '">Page officielle</a>' : "") + "</div>" + D("Étapes", x.desc) + D("Conseils", x.adv) + D("Accès", x.acc);
+  } catch (e) { x.html = '<p class="rn-warn">Fiche indisponible : ' + esc(e.message) + ".</p>"; var bad = true; }
+  if (rn.open === k) rnShow(); if (bad) x.html = "";
+}
+async function rnUse(k) {
+  var x = rn.list.filter(function (q) { return q.k === k; })[0]; if (!x || !x.pts) return; if (rec && !confirm("Une séance est en cours. Changer de parcours maintenant ?")) return;
+  var r = routeBuild(x.pts.map(function (q) { return { lat: q.lat, lon: q.lon, ms: NaN, alt: q.alt }; }), x.name, "rando"); pcSet(r); await pcFillList(); $("pcSel").value = "_cur"; $("pcWrap").open = true; rnSay("« " + x.name + " » est prêt dans « Parcours ou fantôme »."); var pi = $("pcInfo"); if (pi.scrollIntoView) pi.scrollIntoView({ block: "center" }); if (!r.ign) await pcIgn();
+}
+function initRandos() {
+  var c = jget("polar-randos", {}) || {}, S = ["rnR", "rnKm", "rnUp"]; S.forEach(function (i) { if (c[i]) $(i).value = c[i]; if (!$(i).value) $(i).selectedIndex = 1; }); $("rnLoop").checked = !!c.rnLoop; // réglages seulement : ni lieu ni position ne sont gardés
+  var keep = function () { var o = { rnLoop: $("rnLoop").checked ? 1 : 0 }; S.forEach(function (i) { o[i] = $(i).value; }); jset("polar-randos", o); if (rn.all.length && rn.at) { var f = rnForm(); if (f.km <= rn.f.km) { f.km = Math.min(f.km, rn.f.km); rn.f = f; rnShow(); rnSay(rn.list.length + " rando" + (rn.list.length > 1 ? "s" : "") + " parmi celles déjà trouvées. Relance la recherche pour en voir d’autres."); } } };
+  S.concat("rnLoop").forEach(function (i) { $(i).onchange = keep; }); $("rnWhere").onchange = function () { $("rnPlaceL").hidden = this.value !== "place"; }; $("rnGo").onclick = function () { rn.more = 12; rnGo(); }; $("rnPlace").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); $("rnGo").click(); } };
+  $("rnOut").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; if (b.id === "rnMore") { rn.more = (rn.more || 12) + 12; rnShow(); } else if (b.dataset.rn) rnOpen(b.dataset.rn); else if (b.dataset.rnUse) rnUse(b.dataset.rnUse); else if (b.dataset.rnGpx) { var x = rn.list.filter(function (q) { return q.k === b.dataset.rnGpx; })[0]; if (x) download(new Blob([rnGpx(x.name, x.pts)], { type: "application/gpx+xml" }), x.name.replace(/[^\p{L}\p{N} _-]+/gu, " ").trim().slice(0, 60) + ".gpx"); } };
 }
 
 // ================= 10. MUSCULATION : séance, repos, carnet =================
@@ -8532,7 +8690,7 @@ function renderChoix() {
   $("spRecent").innerHTML = R.map(sportTile).join("");
   $("spGroups").innerHTML = SPORT_GROUPS.map(function (g) { var L = Object.keys(SPORTS).filter(function (k) { return SPORTS[k].g === g[0] && sportShown(k); }); return L.length ? "<h3>" + esc(g[1]) + '</h3><div class="sp-grid">' + L.map(sportTile).join("") + "</div>" : ""; }).join("");
   $("sAct").value = id; $("spName").textContent = s.n;
-  $("spOut").hidden = !s.gps; $("nqRow").hidden = id !== "nordique"; $("flowBox").hidden = !s.flow; $("ivBox").hidden = !s.iv; $("spZoneBox").hidden = id === "muscu" || id === "jour";
+  $("spOut").hidden = !s.gps; $("rnBox").hidden = !!s.kmh || id === "ski"; $("nqRow").hidden = id !== "nordique"; $("flowBox").hidden = !s.flow; $("ivBox").hidden = !s.iv; $("spZoneBox").hidden = id === "muscu" || id === "jour";
   $("arm2Box").hidden = !(id === "muscu" || id === "nordique"); sportGpsBox(); sportSummary(); sportGo();
 }
 function sportGo() { // gros bouton : connecter, démarrer, terminer
