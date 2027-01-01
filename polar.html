@@ -1390,7 +1390,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <label class="check"><input type="checkbox" id="sKeep"> Garder la page active écran éteint (expérimental : son inaudible, consomme un peu plus de batterie)</label>
       <div class="stack" id="arm2Box"><button class="btn-outline" type="button" id="arm2Btn">Connecter un second capteur (bras droit)</button><p class="muted" id="arm2Status" role="status"></p></div>
       <label class="check"><input type="checkbox" id="sGps"> GPS de cet appareil (téléphone, en extérieur)</label>
-      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" hidden>Ajouter le relief (IGN)</button></div>
+      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" title="Envoie le tracé à l’IGN pour obtenir l’altitude du terrain" hidden>Ajouter le relief (IGN)</button></div>
       <label class="check"><input type="checkbox" id="pcTurns" checked> Indications de virage (voix, son ou vibration selon « Alertes »)</label>
       <label class="check"><input type="checkbox" id="pcTalk" checked> Annonce à chaque kilomètre : fantôme et heure d’arrivée (si « Alertes » = voix)</label>
       <p class="muted" id="pcInfo"></p>
@@ -1427,7 +1427,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
     <div class="notice info" id="profileHint" hidden><span>Les zones utilisent des valeurs par défaut (40 ans, repos 60 bpm). Renseigne ton profil pour qu’elles te correspondent.</span><button class="btn-sm btn-outline" id="goProfile">Régler mon profil</button></div>
     <div class="card g-hrcard" id="liveHero"></div>
     <div hidden><span id="hrVal">--</span><span id="zoneLabel"></span><div id="liveHrDial"></div><span id="avgVal">--</span><span id="sessTime"></span><span id="minVal">--</span><span id="maxVal">--</span><span id="batVal">--</span><div class="progress"><div id="batBar"></div></div></div>
-    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><div id="mtHud" class="pc-hud" hidden></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="rdBtn" aria-pressed="false">Radar de pluie</button><button class="btn-sm btn-outline" id="gpsFull">⛶ Plein écran</button></div></div>
+    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><div id="mtHud" class="pc-hud" hidden></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="rdBtn" aria-pressed="false">Radar de pluie</button><button class="btn-sm btn-outline" id="rdPlay" hidden>↻ Rejouer la dernière heure</button><button class="btn-sm btn-outline" id="gpsFull">⛶ Plein écran</button></div></div>
     <div class="card" id="gaitCard" hidden><div class="section-head"><h2>Marche et course, d’après le Polar</h2><button class="btn-sm btn-outline" id="gCalib" hidden>Étalonner</button></div>
       <div class="figs"><div><span class="kpi mid" id="gMode">--</span></div><div><span class="kpi mid" id="gSteps">--</span> <span class="unit">pas</span></div><div><span class="kpi mid" id="gCad">--</span> <span class="unit">pas/min</span></div><div><span class="kpi mid" id="gPace">--</span> <span class="unit">min/km, estimé</span></div><div><span class="kpi mid" id="gDist">--</span> <span class="unit">estimés</span></div></div><p class="muted" id="gNote"></p></div>
     <div class="card" id="bikeCard" hidden><div class="section-head"><h2>Vélo · Echo Bike</h2></div><div class="figs"><div><span class="kpi mid" id="bkPow">--</span> <span class="unit">W</span></div><div><span class="kpi mid" id="bkCad">--</span> <span class="unit">tr/min</span></div><div><span class="kpi mid" id="bkSpd">--</span> <span class="unit">km/h</span></div><div><span class="kpi mid" id="bkDist">--</span> <span class="unit">km</span></div><div><span class="kpi mid" id="bkKcal">--</span> <span class="unit">kcal</span></div></div><p class="muted" id="bkNote"></p></div>
@@ -1601,7 +1601,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.15";
+var APP_VERSION = "6.16";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -3873,11 +3873,11 @@ function routePointsOf(text) {
   if (pts.length < 5) throw new Error("moins de 5 positions dans ce fichier");
   var nm = all(doc, "name")[0]; return { points: pts, name: nm ? nm.textContent.trim().slice(0, 60) : "" };
 }
-function routeToStore(r) { return { name: r.name, src: r.src, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round(q.t * 10) / 10].concat(q.alt === null ? [] : [Math.round(q.alt * 10) / 10]); }) }; }
+function routeToStore(r) { return { name: r.name, src: r.src, ign: r.ign ? 1 : 0, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round(q.t * 10) / 10].concat(q.alt === null ? [] : [Math.round(q.alt * 10) / 10]); }) }; }
 function routeFromStore(o) {
   if (!o || !Array.isArray(o.p) || o.p.length < 2) return null;
   var hasT = o.p.every(function (q) { return q[2] !== null && isFinite(q[2]); }), pts = o.p.map(function (q) { return { lat: q[0], lon: q[1], ms: hasT ? q[2] * 1000 : NaN, alt: q[3] }; });
-  return routeBuild(pts, o.name, o.src);
+  var r = routeBuild(pts, o.name, o.src); r.ign = !!o.ign; return r;
 }
 // ---- Relief ----
 // Altitude tous les 20 m, lissée sur une centaine de mètres (le bruit du GPS gonfle le dénivelé). null si trop de points sans altitude.
@@ -6890,8 +6890,8 @@ function pcSet(r) {
 }
 function pcInfo() {
   var r = pc.route, e = $("pcInfo"); if (!e) return;
-  e.textContent = !r ? "Aucun parcours : l’enregistrement GPS se fait librement." : r.name + " · " + km(r.total) + (r.hasTime ? " · fantôme actif : tu verras ton avance ou ton retard (" + clock(r.dur) + " à l’époque)." : " · à suivre, sans chrono de référence.") + (r.turns.length ? " " + r.turns.length + " virage(s) repéré(s)." : "") + (r.prof ? " Montée totale : environ " + fr(profUp(r, 0, r.total)) + " m." : " Relief inconnu.") + (r.hasTime && !(setup.cap >= 60) ? " Conseil : règle un « Plafond FC » pour ne pas courir après le fantôme les jours faciles." : "");
-  $("pcAlt").hidden = !r || !!r.prof
+  e.textContent = !r ? "Aucun parcours : l’enregistrement GPS se fait librement." : r.name + " · " + km(r.total) + (r.hasTime ? " · fantôme actif : tu verras ton avance ou ton retard (" + clock(r.dur) + " à l’époque)." : " · à suivre, sans chrono de référence.") + (r.turns.length ? " " + r.turns.length + " virage(s) repéré(s)." : "") + (r.prof ? " Montée totale : environ " + fr(profUp(r, 0, r.total)) + " m (" + (r.ign ? "altitudes IGN" : "altitudes de l’enregistrement ; une montre mal étalonnée au départ peut se tromper") + ")." : " Relief inconnu.") + (r.hasTime && !(setup.cap >= 60) ? " Conseil : règle un « Plafond FC » pour ne pas courir après le fantôme les jours faciles." : "");
+  $("pcAlt").hidden = !r || !!r.ign; $("pcAlt").textContent = r && r.prof ? "Corriger le relief (IGN)" : "Ajouter le relief (IGN)"
   $("pcClear").hidden = !r;
 }
 // Sorties Garmin avec trace (celles des cartes du Suivi) : lues dans le stockage de la page Suivi, si elle est sur la même origine
@@ -7000,7 +7000,7 @@ async function pcIgn() {
     var n = Math.min(150, Math.max(12, Math.ceil(r.total / 50))), Q = []; for (var i = 0; i <= n; i++) Q.push(routeAtDist(r, r.total * i / n));
     var u = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?resource=ign_rge_alti_wld&zonly=true&delimiter=%7C&lon=" + Q.map(function (q) { return q.lon.toFixed(5); }).join("%7C") + "&lat=" + Q.map(function (q) { return q.lat.toFixed(5); }).join("%7C"), j = await (await mtGet(u, 20000)).json(), Z = j && j.elevations;
     if (!Array.isArray(Z) || Z.length !== Q.length) throw new Error("réponse inattendue"); Z = Z.map(function (z) { return typeof z === "number" ? z : z && z.z; }); if (Z.some(function (z) { return !(z > -100 && z < 9000); })) throw new Error("altitude inconnue sur une partie du parcours");
-    r.pts.forEach(function (q) { var x = q.d / r.total * n, k = Math.min(n - 1, Math.floor(x)); q.alt = Z[k] + (x - k) * (Z[k + 1] - Z[k]); }); r.prof = routeProfile(r); r.svg = r.climbs = null; pcSave(); pcInfo(); pcHud();
+    r.pts.forEach(function (q) { var x = q.d / r.total * n, k = Math.min(n - 1, Math.floor(x)); q.alt = Z[k] + (x - k) * (Z[k + 1] - Z[k]); }); r.ign = true; r.prof = routeProfile(r); r.svg = r.climbs = null; pcSave(); pcInfo(); pcHud();
   } catch (e) { showError("Relief : " + e.message + "."); } b.disabled = false;
 }
 function pcWalkS(T) { var P = T.p, n = P.length; if (n < 2) return 0; var k = 0; while (k < n - 1 && P[k + 1].d < 2) k++; return P[n - 1].t - P[k].t; } // secondes depuis le premier vrai pas
@@ -7108,14 +7108,23 @@ function rdShow(i) {
   mt.layer = Leaf.tileLayer(mt.host + f.path + "/256/{z}/{x}/{y}/2/1_1.png", { maxNativeZoom: 7, maxZoom: 19, opacity: 0.55, zIndex: 5, attribution: "Radar © RainViewer" }).addTo(c.map); if (old) setTimeout(function () { try { c.map.removeLayer(old); } catch (e) { quiet(e); } }, 350);
   var a = rdAge(f), last = i === mt.frames.length - 1; $("mtHud").dataset.radar = (last ? "Radar de " : "Il y a " + a + " min · ") + mtHour(f.time) + (last ? a > 20 ? " : image ancienne, pluie actuelle inconnue" : " (il y a " + a + " min)" : ""); mtHud();
 }
+// Une heure d'images, puis arrêt sur la dernière ; le bouton rejoue (et va chercher les images plus récentes)
+function rdStop() { clearInterval(mt.timer); mt.timer = null; var b = $("rdPlay"); b.textContent = "↻ Rejouer la dernière heure"; b.hidden = !mt.radar || !mt.frames.length; }
+function rdPlay() {
+  var n = mt.frames.length, i = Math.max(0, n - 7); rdStop(); $("rdPlay").textContent = "■ Arrêter"; rdShow(i++);
+  mt.timer = setInterval(function () { if (document.hidden || tab !== "live") return; rdShow(i++); if (i >= n) rdStop(); }, 900);
+}
+async function rdReplay() {
+  if (mt.timer) { rdStop(); rdShow(mt.frames.length - 1); return; } var b = $("rdPlay"); b.disabled = true;
+  try { await rdFrames(); if (mt.radar) rdPlay(); } catch (e) { $("mtHud").dataset.radar = "Radar non actualisé : " + e.message + "."; mtHud(); } b.disabled = false;
+}
 async function rdToggle(on) {
-  mt.radar = on === undefined ? !mt.radar : on; clearInterval(mt.timer); mt.timer = null; var b = $("rdBtn"); b.setAttribute("aria-pressed", mt.radar); b.textContent = mt.radar ? "Masquer le radar" : "Radar de pluie"; delete $("mtHud").dataset.radar;
+  mt.radar = on === undefined ? !mt.radar : on; rdStop(); $("rdPlay").hidden = true; var b = $("rdBtn"); b.setAttribute("aria-pressed", mt.radar); b.textContent = mt.radar ? "Masquer le radar" : "Radar de pluie"; delete $("mtHud").dataset.radar;
   if (!mt.radar) { if (mt.layer && liveCarte && liveCarte.ok) liveCarte.map.removeLayer(mt.layer); mt.layer = null; mtHud(); renderGps(); return; }
   renderGps(); $("mtHud").dataset.radar = "Chargement du radar…"; mtHud();
   try {
-    await rdFrames(); ensureLiveCarte(); if (!mt.radar) return; if (!gps.on && !pc.route && mt.place && liveCarte.ok) liveCarte.map.setView([mt.place.lat, mt.place.lon], 9); else if (liveCarte.ok && liveCarte.map.getZoom() > 11) liveCarte.map.setZoom(10);
-    var n = mt.frames.length, i = Math.max(0, n - 7), hold = 0; rdShow(n - 1); // une heure d'images, puis arrêt sur la dernière
-    mt.timer = setInterval(function () { if (document.hidden || tab !== "live") return; if (hold-- > 0) return; if (i >= n) { clearInterval(mt.timer); mt.timer = null; rdShow(n - 1); return; } rdShow(i++); }, 900);
+    await rdFrames(); ensureLiveCarte(); if (!mt.radar) return; if (!liveCarte || !liveCarte.ok) throw new Error("carte indisponible"); if (!gps.on && !pc.route && mt.place) liveCarte.map.setView([mt.place.lat, mt.place.lon], 9); else if (liveCarte.map.getZoom() > 11) liveCarte.map.setZoom(10);
+    rdPlay();
   } catch (e) { $("mtHud").dataset.radar = "Radar inconnu : " + e.message + "."; mtHud(); }
 }
 // ---- Pendant la sortie ----
@@ -7156,7 +7165,7 @@ function initMeteo() {
   $("mtWhere").onchange = function () { $("mtOut").innerHTML = ""; mtForm(); }; $("mtGo").onclick = mtGo; $("mtPlace").onkeydown = function (e) { if (e.key === "Enter") mtGo(); };
   $("mtWatch").checked = !!mt.cfg.watch; $("mtWatch").onchange = function () { mt.cfg.watch = this.checked; mt.last = 0; mtSave(); mtHud(); };
   $("mtRadar").onclick = async function () { if ($("mtWhere").value !== "route" || !pc.route) { try { var w = await mtWhere(); if (w.place) mt.place = { lat: w.place.lat, lon: w.place.lon }; } catch (e) { $("mtOut").innerHTML = '<p class="warn-t">Radar : ' + esc(e.message) + ".</p>"; return; } } setTab("live"); rdToggle(true); $("gpsCard").scrollIntoView({ block: "start" }); };
-  $("rdBtn").onclick = function () { rdToggle(); };
+  $("rdBtn").onclick = function () { rdToggle(); }; $("rdPlay").onclick = rdReplay;
   var link = function () { var u = String(mt.cfg.link || ""), ok = /^https:\/\/[^\s"'<>]+$/.test(u); $("mtLinkGo").hidden = !ok; if (ok) $("mtLinkGo").href = u; }; $("mtLink").value = mt.cfg.link || ""; $("mtLink").onchange = function () { mt.cfg.link = this.value.trim(); mtSave(); link(); }; link();
   mtRoute();
 }
