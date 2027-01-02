@@ -1345,7 +1345,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 .mt-bar { height: 64px; width: 22px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--c-64748b) } .mt-bar i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: #38bdf8 } .mt-bar .mt-k0 { background: var(--c-64748b) } .mt-bar .mt-k2 { background: #2563eb } .mt-bar .mt-k3 { background: #c026d3 }
 #gpsCard.gps-plein #mtHud { order: 2 }
 .st-ok { color: var(--c-34d399) } .st-mid { color: var(--c-fbbf24) } .st-bad { color: var(--c-f87171) }
-.pc-prof { display: block; width: 100%; height: 58px; margin-top: 10px } .pp-all { fill: var(--c-475569); opacity: 0.55 } .pp-done { fill: #7c3aed; opacity: 0.8 } .pp-me { fill: #a3e635; stroke: #1b1b18; stroke-width: 2 } .pp-ghost { fill: #fff; stroke: #7c3aed; stroke-width: 3 } .pp-lab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px }
+.pc-prof { display: block; width: 100%; height: 58px; margin-top: 10px } .pp-all { fill: var(--c-475569); opacity: 0.55 } .pp-done { fill: #8b5cf6; opacity: 0.9 } .pp-me { fill: #a3e635; stroke: #1b1b18; stroke-width: 2 } .pp-ghost { fill: #fff; stroke: #7c3aed; stroke-width: 3 } .pp-lab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px }
 .sp-recent,.sp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sp-recent{margin-bottom:12px}#spGroups h3{margin:16px 0 8px;font-size:14px;color:var(--c-94a3b8)}
 .sp-tile{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;min-height:52px;border-radius:14px;padding:8px 12px;font-size:15px;line-height:1.2}.sp-tile svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--mark);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sp-tile[aria-pressed=true]{outline:2px solid var(--mark);outline-offset:-1px;font-weight:700}.sp-go{width:100%;min-height:58px;font-size:18px;border-radius:14px;margin:4px 0 8px}
@@ -1758,7 +1758,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
       <div class="inner" id="rLiftBox"><h3>Séries</h3><div id="rSets"></div><p class="muted" id="rLiftInfo" style="margin:8px 0"></p>
         <div class="actions"><button class="btn-sm btn-outline" id="rDetect">Détecter les séries</button><button class="btn-sm btn-outline" id="rAddSet">Ajouter une série</button><label class="muted">Ressenti de la séance <select id="rRpe"><option value="">–</option><option value="1">1, très facile</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option value="10">10, maximal</option></select></label></div>
         <p class="muted" style="margin-top:8px">Fatigue : allongement des dernières répétitions par rapport aux premières.</p></div>
-      <div class="inner" id="rGpsBox"><h3>Parcours, coloré par zone de FC</h3><div class="carte-box" id="rMap" role="img" aria-label="Carte du parcours"></div><p class="muted" style="margin:6px 0 0">Fond : Plan IGN. Touche le tracé pour placer la lecture à cet endroit.</p>
+      <div class="inner" id="rGpsBox"><h3>Parcours et relief, colorés par zone de FC</h3><div class="carte-box" id="rMap" role="img" aria-label="Carte du parcours"></div><p class="muted" style="margin:6px 0 0">Fond : Plan IGN. Touche le tracé ou le relief pour placer la lecture à cet endroit. Violet : FC non mesurée.</p><svg class="carte-profil" id="rProf" role="img" aria-label="Relief du parcours, coloré par zone de FC" style="margin-top:10px" hidden></svg>
         <div class="stream-grid" style="margin-top:12px"><dl id="rGpsInfo" style="align-content:start"></dl><div class="scroll"><table id="rSplits"></table></div></div></div>
       <div class="inner" id="rGaitBox"><h3>Marche et course, d’après le Polar</h3><div id="rGait"></div>
         <div class="actions" id="rCalibRow" style="margin-top:10px"><label>Distance réelle (m) <input type="number" id="rMeters" min="50" max="100000"></label><button class="btn-sm btn-outline" id="rCalib">Étalonner avec cette distance</button><button class="btn-sm btn-main" id="rCalibGps">Étalonner avec le GPS</button><span class="muted" id="rCalibDone" role="status"></span></div></div>
@@ -1840,7 +1840,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.2.1";
+var APP_VERSION = "7.2.2";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -7868,10 +7868,17 @@ function renderMap() {
   var keep = hideEnds(T.p, document.body.classList.contains("printing") ? setup.hide : 0), P = T.p, b = replay.r.bounds;
   if (!rCarte || rCarte.el !== box) { rCarte = new Carte(box); rCarte.onPick(function (i) { seek(P[i].t); }); }
   if (!rCarte.ok) return;
-  rCarte.trace(P, function (i) { var hr = S.hr1[Math.floor(P[i].t)]; return hr > 0 ? ZONES[zoneIndex(hr, b)].color : C.hr; }, function (i) { return !keep[i]; });
-  moveMapDot();
+  rCarte.trace(P, function (i) { var hr = S.hr1[Math.floor(P[i].t)]; return hr > 0 ? ZONES[zoneIndex(hr, b)].color : SANS_FC; }, function (i) { return !keep[i]; });
+  renderRelief(); moveMapDot();
 }
-function moveMapDot() { var T = replay.S.track; if (!T || !rCarte || !rCarte.ok) return; var t = T.p, a = 0, b = t.length - 1; while (a < b) { var m = a + b >> 1; if (t[m].t < replay.t) a = m + 1; else b = m; } rCarte.cursor(a); }
+// Relief de la séance, mêmes couleurs que le tracé ; altitude médiane sur 15 points contre les sauts du GPS
+var rProf = null, SANS_FC = "#8b5cf6"; // violet : FC non mesurée (le rose de la zone 5 servait aussi à ça)
+function renderRelief() {
+  var S = replay.S, P = S.track.p, b = replay.r.bounds, e = $("rProf"), A = P.map(function (p) { return p.alt; }).filter(function (v) { return v !== null; }); rProf = null; e.toggleAttribute("hidden", A.length < 20); if (A.length < 20) { e.innerHTML = ""; return; }
+  var Q = P.map(function (p, i) { var w = []; for (var k = Math.max(0, i - 7); k <= Math.min(P.length - 1, i + 7); k++) if (P[k].alt !== null) w.push(P[k].alt); return { lat: p.lat, lon: p.lon, alt: w.length ? median(w) : null }; });
+  rProf = carteProfil(e, Q, P.map(function (p) { return p.d; }), function (i) { seek(P[i].t); }, function (i) { var hr = S.hr1[Math.floor(P[i].t)]; return hr > 0 ? ZONES[zoneIndex(hr, b)].color : SANS_FC; });
+}
+function moveMapDot() { var T = replay.S.track; if (!T || !rCarte || !rCarte.ok) return; var t = T.p, a = 0, b = t.length - 1; while (a < b) { var m = a + b >> 1; if (t[m].t < replay.t) a = m + 1; else b = m; } rCarte.cursor(a); if (rProf) rProf.cursor(a); }
 // Carte en direct pendant l'enregistrement GPS du téléphone
 function ensureLiveCarte() {
   if ($("gpsCard").hidden) return false;
@@ -7906,7 +7913,7 @@ function initGps() {
 var pc = { route: null, turns: true, line: null, layer: null, ghostDot: null }; pcReset();
 function pcLoad() { try { var o = JSON.parse(sget("polar-parcours") || "null"); pc.route = routeFromStore(o); } catch (e) { pc.route = null; quiet(e); } pc.turns = sget("polar-parcours-virages") !== "0"; }
 function pcSave() { if (pc.route) sset("polar-parcours", JSON.stringify(routeToStore(pc.route))); else try { localStorage.removeItem("polar-parcours"); } catch (e) { quiet(e); } }
-function pcReset() { Object.assign(pc, { trk: null, s: 0, dir: 1, sure: false, on: true, weak: false, done: false, g0: null, gBase: 0, from: 0, lastD: 0, off: null, t0: null, delta: null, gap: null, said: -1, saidNow: false, km: 0, eta: null, arrow: null }); }
+function pcReset() { Object.assign(pc, { trk: null, s: 0, dir: 1, sure: false, on: true, weak: false, done: false, g0: null, gBase: 0, from: 0, lastD: 0, off: null, t0: null, delta: null, gap: null, said: -1, saidNow: false, km: 0, eta: null, arrow: null, bins: {} }); }
 function pcSet(r) {
   pc.route = r; pcReset(); pcSave(); mtRoute(); if (r && !setup.gps) { setup.gps = true; $("sGps").checked = true; sportPref(setup.activity).gps = true; saveSetup(); }
   pcInfo(); pcDraw(); renderGps(); pcHud();
@@ -7976,7 +7983,7 @@ function pcFix(f) {
     if (q.turned && Math.abs(q.s - q.top) > 150) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, s0) - routeTimeAt(r, pc.g0)); pc.g0 = q.s; } pc.from = q.s; pc.said = -1; } // même chemin, mais sur une autre partie du parcours et dans l'autre sens
     else if (q.turned) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, q.top) - routeTimeAt(r, pc.g0)); pc.g0 = q.top; } pc.said = -1; }
     else if (q.moved && pc.g0 !== null && Math.abs(q.s - s0) > 150) { pc.gBase += Math.abs(routeTimeAt(r, s0) - routeTimeAt(r, pc.g0)); pc.g0 = q.s; } // même endroit sur l'autre branche d'un aller-retour : l'écart ne doit pas bouger // demi-tour : le fantôme repart du point le plus loin atteint
-    pc.s = q.s; pc.dir = q.dir;
+    pcBins(s0, q.s, f.t, onRoute && !q.turned && !q.moved && pc.t0 !== null); pc.s = q.s; pc.dir = q.dir;
     if (pc.t0 === null) { pc.t0 = Math.max(0, f.t - pcWalkS(T)); pc.from = Math.max(0, Math.min(r.total, q.s - q.dir * pc.trk.walk)); if (pc.from < 15) pc.from = 0; if (r.hasTime) pc.g0 = pc.from; } // chrono calé sur le moment où tu as commencé à avancer, et sur l'endroit d'où tu es parti
   }
   if (r.hasTime && pc.g0 !== null && onRoute) {
@@ -8011,11 +8018,23 @@ function pcClimb() { // montée en cours, ou qui commence dans moins de 300 m
   var r = pc.route, key = pc.dir; if (!r.prof) return null; if (!r.climbs) r.climbs = {}; var L = r.climbs[key] = r.climbs[key] || routeClimbs(r, key);
   for (var i = 0; i < L.length; i++) { var c = L[i], a = (pc.s - c.from) * pc.dir, b = (c.to - pc.s) * pc.dir; if (b > 20 && a > -300) return { in: Math.max(0, -a), left: Math.min(b, c.len), up: Math.max(0, profAt(r, c.to) - profAt(r, a > 0 ? pc.s : c.from)), pct: c.pct }; } return null;
 }
-function pcProfile() { // profil : parcouru en clair, position et fantôme
+// Tronçons de 20 m réellement parcourus, avec l'instant du passage (le dernier compte) : la zone de FC est lue au moment du dessin
+function pcBins(s0, s1, t, link) { var a = Math.floor(s1 / 20), b = link && Math.abs(s1 - s0) < 150 ? Math.floor(s0 / 20) : a; for (var i = Math.min(a, b); i <= Math.max(a, b); i++) pc.bins[i] = t; }
+function pcZoneAt(t, b) { // zone de la mesure la plus proche, à moins de 10 s ; -1 sans mesure
+  var T = live.hrT || [], lo = 0, hi = T.length; while (lo < hi) { var m = lo + hi >> 1; if (T[m] < t) lo = m + 1; else hi = m; }
+  var k = lo > 0 && (lo >= T.length || t - T[lo - 1] <= T[lo] - t) ? lo - 1 : lo; return k < T.length && Math.abs(T[k] - t) <= 10 && live.hr[k] > 0 ? zoneIndex(live.hr[k], b) : -1;
+}
+function pcZones(X, H, path) { // le relief parcouru, aux couleurs des zones de FC ; violet quand la FC manquait
+  var b = zoneBounds(profile), R = {}, h = "", any = false, run = null, end = function () { if (run) (R[run.z] = R[run.z] || []).push('<rect x="' + X(run.a * 20) + '" y="0" width="' + Math.max(0.6, X((run.b + 1) * 20) - X(run.a * 20)).toFixed(1) + '" height="' + H + '"/>'); run = null; };
+  Object.keys(pc.bins).map(Number).sort(function (x, y) { return x - y; }).forEach(function (i) { var z = pcZoneAt(pc.bins[i], b); if (run && run.z === z && i === run.b + 1) run.b = i; else { end(); run = { a: i, b: i, z: z }; } }); end();
+  Object.keys(R).forEach(function (z) { var n = z < 0 ? "x" : z; if (z >= 0) any = true; h += '<clipPath id="ppz' + n + '">' + R[z].join("") + '</clipPath><path d="' + path + '" class="pp-done"' + (z < 0 ? "" : ' style="fill:' + ZONES[z].color + '"') + ' clip-path="url(#ppz' + n + ')"/>'; });
+  return { h: h, any: any };
+}
+function pcProfile() { // profil : parcouru en couleur, position et fantôme
   var r = pc.route, A = r.prof; if (!A) return ""; var W = 320, H = 58, mn = Math.min.apply(null, A), mx = Math.max(mn + 20, Math.max.apply(null, A)), n = A.length - 1, X = function (s) { return (W * Math.max(0, Math.min(1, s / (n * 20)))).toFixed(1); }, Y = function (a) { return (H - 12 - (H - 18) * (a - mn) / (mx - mn)).toFixed(1); };
   if (!r.svg) r.svg = "M0 " + H + " " + A.map(function (a, i) { return "L" + X(i * 20) + " " + Y(a); }).join(" ") + " L" + W + " " + H + " Z";
-  var go = pc.sure, x = X(pc.s), rtl = pc.dir < 0, g = go && pc.gap !== null && !pc.done ? Math.max(0, Math.min(r.total, pc.s + pc.dir * pc.gap)) : null;
-  return '<svg class="pc-prof" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Profil d’altitude, de ' + Math.round(mn) + " à " + Math.round(mx) + ' m"><path d="' + r.svg + '" class="pp-all"/>' + (go ? '<clipPath id="ppc"><rect x="' + (rtl ? x : 0) + '" y="0" width="' + (rtl ? W - x : x) + '" height="' + H + '"/></clipPath><path d="' + r.svg + '" class="pp-done" clip-path="url(#ppc)"/>' : "") + (g !== null ? '<circle cx="' + X(g) + '" cy="' + Y(profAt(r, g)) + '" r="4.5" class="pp-ghost"/>' : "") + (go ? '<circle cx="' + x + '" cy="' + Y(profAt(r, pc.s)) + '" r="5.5" class="pp-me"/>' : "") + "</svg><div class=\"muted pp-lab\"><span>" + Math.round(mn) + "–" + Math.round(mx) + " m</span><span>" + (go ? "reste " + fr(profUp(r, pc.s, pc.dir > 0 ? r.total : 0)) + " m de montée" : fr(profUp(r, 0, r.total)) + " m de montée") + "</span></div>";
+  var go = pc.sure, x = X(pc.s), Z = go ? pcZones(X, H, r.svg) : { h: "", any: false }, g = go && pc.gap !== null && !pc.done ? Math.max(0, Math.min(r.total, pc.s + pc.dir * pc.gap)) : null;
+  return '<svg class="pc-prof" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Profil d’altitude, de ' + Math.round(mn) + " à " + Math.round(mx) + ' m"><path d="' + r.svg + '" class="pp-all"/>' + Z.h + (g !== null ? '<circle cx="' + X(g) + '" cy="' + Y(profAt(r, g)) + '" r="4.5" class="pp-ghost"/>' : "") + (go ? '<circle cx="' + x + '" cy="' + Y(profAt(r, pc.s)) + '" r="5.5" class="pp-me"/>' : "") + "</svg><div class=\"muted pp-lab\"><span>" + Math.round(mn) + "–" + Math.round(mx) + " m</span><span>" + (go ? "reste " + fr(profUp(r, pc.s, pc.dir > 0 ? r.total : 0)) + " m de montée" : fr(profUp(r, 0, r.total)) + " m de montée") + "</span></div>" + (Z.any ? '<div class="muted pp-lab"><span>Couleur : ta zone de FC à chaque endroit</span></div>' : "");
 }
 // Relief manquant (itinéraire sans altitude) : altitudes du terrain demandées à l'IGN, sur appui
 async function pcIgn() {
