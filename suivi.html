@@ -1383,7 +1383,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.30";
+var APP_VERSION = "6.31";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -5690,7 +5690,7 @@ var rw=reviewData();if(rw.tw)o.push("","Équilibre estimé (niveau de kcal noté
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.30" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.31" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };

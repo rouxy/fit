@@ -913,6 +913,31 @@ body.g-light #gBody img, body.g-light #gBody svg { filter: invert(1) hue-rotate(
 .g-pain{border:2px solid #ff8a5c}.g-pain-b{display:grid;gap:8px;margin:12px 0}.g-pain-b button{min-height:56px;font-size:17px;width:100%}.g-aie{border-color:#ff8a5c!important}
 .notice.g-half{display:block}.g-half button{display:block;margin-top:10px;width:100%;min-height:44px}
 
+/* V6.31 · écran d'effort Echo Bike */
+#efOv{position:fixed;inset:0;z-index:6500;display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));background:#14161c;color:#fff;overflow:auto}body.ef-on{overflow:hidden}#efOv [hidden]{display:none!important}
+.ef-top{display:flex;align-items:center;gap:10px}.ef-top>div{flex:1;min-width:0}.ef-top b{display:block;font-size:22px;line-height:1.2}.ef-top span{font-size:17px;color:#c9ced8}.ef-top strong{font-size:clamp(48px,15vw,84px);line-height:1;font-variant-numeric:tabular-nums}.ef-top button{width:48px;height:48px;min-height:0;padding:0;border-radius:12px;border:1px solid #5b6373;background:transparent;color:#fff;font-size:22px}
+.ef-tl{position:relative;display:flex;gap:2px;height:12px;flex:none}.ef-tl span{border-radius:3px}.ef-tl i{position:absolute;top:-5px;bottom:-5px;width:5px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #14161c}
+.ef-main{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px;border-radius:22px;background:#2b303b;text-align:center}.ef-main[data-state=ok]{background:#6fcf3f;color:#11180b}.ef-main[data-state=low]{background:#7cc4ff;color:#0b1622}.ef-main[data-state=high]{background:#ff9a4d;color:#1f1003}.ef-main[data-state=pause]{background:#fbbf24;color:#1c1400}
+.ef-word{font-size:clamp(34px,10.5vw,64px);font-weight:800;line-height:1.1}.ef-num{font-size:clamp(130px,46vw,300px);font-weight:800;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.ef-num.ef-long,.ef-main[data-state=pause] .ef-num{font-size:clamp(90px,30vw,200px)}.ef-sub{font-size:20px;font-weight:700}
+.ef-bar{position:relative;width:100%;max-width:560px;height:30px;margin-top:16px;border-radius:15px;background:rgba(0,0,0,.24)}.ef-bar i{position:absolute;top:0;bottom:0;background:#fff;border:3px solid #11180b;border-radius:8px}.ef-bar u{position:absolute;top:-9px;bottom:-9px;width:16px;margin-left:-8px;border-radius:8px;background:#11180b;box-shadow:0 0 0 3px #fff;transition:left .25s linear}.ef-ends{width:100%;max-width:560px;display:flex;justify-content:space-between;font-size:16px;font-weight:700}
+.ef-warn{padding:10px 12px;border-radius:12px;background:#fbbf24;color:#1c1400;font-size:16px;font-weight:600}.ef-figs{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}.ef-figs>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:10px 14px;border-radius:14px;background:#262b35;border-left:6px solid transparent}.ef-figs b{font-size:38px;line-height:1;font-variant-numeric:tabular-nums}.ef-figs span{font-size:16px;color:#c9ced8;text-align:right}
+.ef-act{display:flex;gap:10px;flex:none}.ef-act button{flex:1;min-height:64px;border-radius:16px;border:2px solid #fff;font-size:21px;font-weight:800}#efPause{flex:1.8;background:#fff;color:#14161c}#efLap,#efEnd{background:transparent;color:#fff}#efEnd.armed{background:#e11d48;border-color:#e11d48}
+@media(max-height:620px){.ef-num{font-size:clamp(80px,30vh,150px)}.ef-word{font-size:30px}.ef-main{padding:8px}.ef-act button{min-height:52px}}
+@media(orientation:landscape) and (max-height:520px){#efOv{gap:6px}.ef-num{font-size:24vh}.ef-top strong{font-size:44px}.ef-figs{display:none}.ef-bar{margin-top:6px;height:20px}.ef-ends{display:none}.ef-word{font-size:26px}.ef-sub{font-size:17px}.ef-main{gap:2px}.ef-act button{min-height:48px}}
+@media(prefers-reduced-motion:reduce){.ef-bar u{transition:none}}
+/* Préparation : « Démarrer » toujours visible */
+#echoCfgCard #echoActs{position:sticky;bottom:0;z-index:3;padding:10px 0 4px;background:linear-gradient(to top,var(--c-1e293b,#1e293b) 70%,transparent)}#echoCfgCard #echoGo{width:100%;min-height:56px;font-size:19px}
+@media(max-width:760px){#echoCfgCard #echoActs{bottom:calc(66px + env(safe-area-inset-bottom,0px))}}
+.echo-opt summary{min-height:44px;display:flex;align-items:center}.echo-opt>*+*{margin-top:12px}
+/* Choix direct des répétitions */
+.g-step .g-num{min-width:52px;min-height:52px;padding:0 4px;background:transparent;border:0;border-bottom:2px dashed currentColor;border-radius:0;color:inherit;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}.g-why{font-size:13px;min-height:18px;color:var(--c-94a3b8)}.g-pick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}.g-pick button{min-height:52px;padding:0;font-size:21px;font-weight:700}.g-pick button.on{outline:3px solid var(--c-34d399,#34d399)}
+@media(max-width:520px){.g-step .g-num{font-size:26px;min-width:40px}}
+.salle-pm .salle-num{border:0;background:transparent;min-height:60px;line-height:1.1}.salle-pm .salle-num small{pointer-events:none}.salle-pick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ef-figs span{white-space:nowrap}.ef-figs>div{padding:10px 12px 10px 10px}
+@media(max-width:400px){.ef-figs b{font-size:34px}}
+@media(max-height:740px) and (orientation:portrait){.ef-num{font-size:clamp(90px,36vw,220px)}.ef-main{padding:10px}.ef-act button{min-height:58px}.ef-bar{margin-top:10px}}
+#echoRecap{overflow-x:auto}
+
 /* ===== V5.30 : cibles tactiles et lisibilité ===== */
 body { font-size: 15px; }
 .muted { font-size: 13px; }
@@ -1309,6 +1334,8 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 .rn-fiche { padding: 0 14px 14px } .rn-map { display: block; width: 100%; max-height: 220px; margin: 8px 0 } .rn-map path { fill: none; stroke: #7c3aed; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round } .rn-a { fill: #16a34a; stroke: #fff; stroke-width: 2 } .rn-z { fill: #dc2626; stroke: #fff; stroke-width: 2 }
 .rn-warn { padding: 8px 12px; border-left: 4px solid #f97316; background: rgba(249,115,22,.12); border-radius: 6px } .rn-fiche .actions { flex-wrap: wrap; margin: 12px 0 } .rn-fiche a.btn-sm { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line, rgba(139,147,161,.5)); border-radius: 12px; text-decoration: none }
 
+@media(max-width:420px){.subtabs button{padding:0 11px;font-size:15px}}
+
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
    Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
@@ -1376,17 +1403,20 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 
   <section class="page" id="page-echo" hidden>
     <div class="card stack" id="echoCfgCard"><div class="section-head"><h2>Séance Echo Bike</h2></div>
-      <div class="actions echo-cfg"><label class="field">Programme <select id="echoProg"></select></label><label class="field">Puissance de référence (W) <input id="echoRef" type="number" min="40" max="600" step="5" inputmode="numeric"></label></div>
+      <div class="actions echo-cfg"><label class="field">Programme <select id="echoProg"></select></label></div>
       <p class="echo-cfg" id="echoReco"></p><div class="actions echo-cfg"><button class="btn-sm btn-outline" id="echoPickInt">Prendre la séance conseillée</button><button class="btn-sm btn-outline" id="echoPickEnd">Endurance 45 min (à la place de la marche)</button><label class="field">Étape du bloc <select id="echoWeek"><option value="1">1 · 6 × 1 min</option><option value="2">2 · 5 × 2 min</option><option value="3">3 · 4 × 3 min</option><option value="4">4 · REHIT</option></select></label></div>
       <div class="actions echo-cfg" id="echoPersoBox" hidden><label class="field">Efforts <input id="echoPn" type="number" min="1" max="30" inputmode="numeric"></label><label class="field">Effort (s) <input id="echoPw" type="number" min="10" max="900" step="5" inputmode="numeric"></label><label class="field">Récupération (s) <input id="echoPr" type="number" min="5" max="600" step="5" inputmode="numeric"></label><label class="field">Intensité (% de la référence) <input id="echoPp" type="number" min="50" max="250" step="5" inputmode="numeric"></label></div>
       <label class="field echo-cfg" id="echoKbBox" hidden>Exercices, un par ligne (sans rien au-dessus de la tête)<textarea id="echoKb" rows="6" style="width:100%" spellcheck="false"></textarea><small id="echoKbMsg" role="status"></small></label>
       <div id="echoProf" class="echo-cfg"></div>
       <p id="echoDesc" class="echo-cfg"></p><p class="muted echo-cfg" id="echoPlan"></p>
-      <p class="muted echo-cfg">Référence = la puissance moyenne que tu tiendrais environ 20 min, la même que dans Suivi. Les cibles d’effort partent de ta dernière séance du même type, sinon d’un pourcentage de cette référence. Garde les mains sous la hauteur des épaules.</p>
-      <div class="actions echo-cfg"><label class="field">Mode arcade <select id="echoGame"><option value="">Sans jeu</option><option value="dirigeable">Dirigeable</option><option value="forge">Forge (intervalles)</option></select></label><button type="button" class="btn-outline" id="echoGameTry">Essayer sans vélo</button></div>
+      <details class="echo-cfg echo-opt"><summary>Options : jeu, musique, puissance de référence</summary>
+      <label class="field">Puissance de référence (W) <input id="echoRef" type="number" min="40" max="600" step="5" inputmode="numeric"></label>
+      <p class="muted">Référence = la puissance moyenne que tu tiendrais environ 20 min, la même que dans Suivi. Les cibles d’effort partent de ta dernière séance du même type, sinon d’un pourcentage de cette référence. Garde les mains sous la hauteur des épaules.</p>
+      <div class="actions"><label class="field">Mode arcade <select id="echoGame"><option value="">Sans jeu</option><option value="dirigeable">Dirigeable</option><option value="forge">Forge (intervalles)</option></select></label><button type="button" class="btn-outline" id="echoGameTry">Essayer sans vélo</button></div>
       <p class="muted" id="echoGameTxt"></p>
-      <div class="actions echo-cfg"><label class="field"><input type="checkbox" id="echoMus"> Musique générée selon la phase</label><label class="field">Style <select id="echoMusStyle"><option value="electro">Électro</option><option value="trap">Rap / trap</option></select></label><label class="field">Volume <input type="range" id="echoVol" min="10" max="100"></label><label class="field"><input type="checkbox" id="echoMusCad"> Tempo calé sur la cadence (endurance)</label><button class="btn-sm btn-outline" id="echoMusTest">Écouter un aperçu</button></div>
-      <div class="actions" id="echoActs"><button class="btn-main" id="echoGo">▶ Démarrer</button><button class="btn-outline" id="echoLap" hidden>Tour</button></div>
+      <div class="actions"><label class="field"><input type="checkbox" id="echoMus"> Musique générée selon la phase</label><label class="field">Style <select id="echoMusStyle"><option value="electro">Électro</option><option value="trap">Rap / trap</option></select></label><label class="field">Volume <input type="range" id="echoVol" min="10" max="100"></label><label class="field"><input type="checkbox" id="echoMusCad"> Tempo calé sur la cadence (endurance)</label><button class="btn-sm btn-outline" id="echoMusTest">Écouter un aperçu</button></div>
+      </details>
+      <div class="actions" id="echoActs"><button class="btn-main" id="echoGo">▶ Démarrer</button><button class="btn-outline" id="echoLap" hidden>Tour</button><button class="btn-outline" id="echoBig" hidden>⛶ Plein écran</button></div>
       <div class="notice info" id="echoNoBike"><span>Vélo non connecté : utilise « Connecter le vélo » en haut de la page, puis reviens ici. Le Polar Sense donne la FC.</span></div>
     </div>
     <div class="card stack" id="echoLive" hidden>
@@ -1653,7 +1683,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.30";
+var APP_VERSION = "6.31";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -5776,7 +5806,7 @@ async function echoFinish(auto) {
 function renderEcho() {
   if (tab !== "echo" || !$("echoLive")) return;
   var r = echo.run, el = echoElapsed(), on = bikeOn(), ph = r && r.i >= 0 ? r.phases[r.i] : null, tg = echoTarget(ph), w = echoPower3(), hr = echoHr(), p = bike.last && Date.now() - bike.last.now < 6000 ? bike.last.p : {};
-  $("echoGo").textContent = r ? "■ Terminer" : "▶ Démarrer"; $("echoGo").className = r ? "btn-danger" : "btn-main"; $("echoLap").hidden = !r; $("echoProg").disabled = $("echoRef").disabled = !!r;
+  $("echoGo").textContent = r ? "■ Terminer" : "▶ Démarrer"; $("echoGo").className = r ? "btn-danger" : "btn-main"; $("echoLap").hidden = !r; $("echoBig").hidden = !r; $("echoProg").disabled = $("echoRef").disabled = !!r;
   $("page-echo").classList.toggle("running", !!r); document.body.classList.toggle("e-run", !!r); $("echoNoBike").hidden = on; $("echoLive").hidden = !on && !r;
   var txt = function (v, d) { return v === null || v === undefined ? "--" : fr(v, d || 0); };
   $("echoW").textContent = txt(w === null ? null : Math.round(w)); $("echoCad").textContent = txt(p.cad); $("echoSpd").textContent = txt(p.speed, 1); $("echoDist").textContent = txt(p.dist === undefined || p.dist === null ? null : p.dist / 1000, 2); $("echoKcal").textContent = txt(p.kcal);
@@ -5803,8 +5833,8 @@ function renderEcho() {
   echoDials(tg, wl0 = echoPowerLead(), w, hr, p, z);
   var wl = wl0; $("echoMark").style.left = gp(wl === null ? 0 : wl) + "%";
   var wn = echoHrWarn(); $("echoWarn").textContent = wn; $("echoWarn").hidden = !wn;
-  var pel = r && r.i >= 0 ? el - r.phases.slice(0, r.i).reduce(function (s, x) { return s + x.d; }, 0) : 99, ramp = ph && ((ph.kind === "work" && pel < 5) || (ph.kind === "rest" && pel < 8)); // le volant d'inertie met ~10 s à monter ou à retomber
-  var wj = echoPowerLead(), state = !tg || w === null ? "" : ramp ? "" : wj < tg.lo ? "low" : tg.hi !== null && wj > tg.hi ? "high" : "ok"; $("echoGauge").dataset.state = state; $("echoW").dataset.state = state;
+  var pel = r && r.i >= 0 ? el - r.phases.slice(0, r.i).reduce(function (s, x) { return s + x.d; }, 0) : 99, vd = echoVerdict(ph, tg, pel), ramp = vd.ramp, state = vd.state;
+  $("echoGauge").dataset.state = state; $("echoW").dataset.state = state;
   $("echoHint").textContent = r && r.pause ? "En pause" : ramp ? (ph.kind === "work" ? "Accélère !" : "Laisse retomber") : state === "low" ? "Plus fort" : state === "high" ? "Trop fort, relâche un peu" : state === "ok" ? "Dans la cible" : "";
   // Courbe des 90 dernières secondes
   var now = echoNow(), pts = [], i, ew = echoWin(), span0 = ew ? ew : Math.max(60, now);
@@ -8857,6 +8887,76 @@ function arcLoop() {
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") arcClose(); });
 })();
 
+// ================= Écran d'effort Echo Bike : plein écran dès le départ. Une consigne, la cadence, le temps qui reste. =================
+var ef = { box: null, want: false, st: "", cand: "", since: 0, arm: 0, sig: "", hist: false };
+/* Verdict de la phase, le même sur la page et en plein écran : il compare la cadence affichée à la cible affichée (la puissance seulement si la cadence manque).
+   Le volant d'inertie met environ 10 s à monter ou à retomber. En récupération, rouler plus doucement que prévu n'est jamais un défaut. */
+function echoRpmGoal(tg) { var lo = Math.max(0, echoRpm(tg.lo)); return { lo: tg.lo <= 0 ? 0 : lo, hi: tg.hi === null ? null : Math.max(lo + 1, echoRpm(tg.hi)) }; }
+function echoCadNow() { var p = bike.last && Date.now() - bike.last.now < 6000 ? bike.last.p : {}; if (p.cad !== undefined && p.cad !== null) return p.cad; var w = echoPower3(); return w === null ? null : echoRpm(w); }
+function echoVerdict(ph, tg, pel) {
+  var c = echoCadNow(), ramp = !!ph && ((ph.kind === "work" && pel < 5) || (ph.kind === "rest" && pel < 8)), st = ""; if (c !== null) c = Math.round(c);
+  if (tg && c !== null && !ramp) { var t = echoRpmGoal(tg); st = c < t.lo ? (ph && ph.kind === "rest" ? "ok" : "low") : t.hi !== null && c > t.hi ? "high" : "ok"; }
+  return { ramp: ramp, state: st };
+}
+// Position du repère sur la barre, en tours par minute : la cible occupe toujours le tiers du milieu, quelle que soit sa largeur
+function efPos(v, lo, hi) {
+  var c = function (x) { return Math.max(0, Math.min(100, x)); }, side = 0.25;
+  if (hi === null) return c(v < lo ? 50 - 50 * (lo - v) / (side * lo) : 50 + 50 * (v - lo) / (0.5 * lo));
+  if (lo <= 0) return c(v <= hi ? 66 * v / hi : 66 + 34 * (v - hi) / (side * hi));
+  return c(v < lo ? 33 - 33 * (lo - v) / (side * lo) : v <= hi ? 33 + 34 * (v - lo) / Math.max(1, hi - lo) : 67 + 33 * (v - hi) / (side * hi));
+}
+function efBand(tg) { return tg.hi === null ? [50, 50] : tg.lo <= 0 ? [0, 66] : [33, 34]; }
+function efTarget(tg) { var t = echoRpmGoal(tg); return t.hi === null ? "cible " + t.lo + " ou plus" : t.lo <= 0 ? "pas plus de " + t.hi : "cible " + t.lo + " à " + t.hi; }
+function efWord(ph, v, pause, cad) {
+  if (pause) return "En pause"; if (!ph) return "Séance libre"; if (ph.kind === "kb") return ph.ex; if (ph.kind === "trans") return "Prépare-toi";
+  if (v.ramp) return ph.kind === "work" ? "Accélère" : "Laisse retomber"; if (cad === null) return "Pas de mesure du vélo";
+  return v.state === "low" ? "▲ Plus vite" : v.state === "high" ? "▼ Moins vite" : ph.kind === "rest" ? "Récupère" : v.state === "ok" ? "Tiens" : echoPhName(ph);
+}
+function efOpen() {
+  if (ef.box || !echo.run) return; var b = document.createElement("div"); b.id = "efOv"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Écran d’effort Echo Bike");
+  b.innerHTML = '<div class="ef-top"><div><b id="efName"></b><span id="efNext"></span></div><strong id="efTime"></strong><button type="button" data-ef="x" aria-label="Réduire : voir les courbes">⤡</button></div><div class="ef-tl" id="efTl"></div>' +
+    '<div class="ef-main" id="efMain"><div class="ef-word" id="efWord" role="status"></div><div class="ef-num" id="efNum"></div><div class="ef-sub" id="efSub"></div><div class="ef-bar" id="efBar"><i id="efBand"></i><u id="efMark"></u></div><div class="ef-ends" id="efEnds"><span id="efSlow">trop lent</span><span>trop vite</span></div></div>' +
+    '<div class="ef-warn" id="efWarn" hidden></div><div class="ef-figs"><div><b id="efW"></b><span>watts</span></div><div id="efHrBox"><b id="efHr"></b><span id="efZone"></span></div></div><div class="ef-act"><button type="button" data-ef="pause" id="efPause">Pause</button><button type="button" data-ef="lap" id="efLap">Tour</button><button type="button" data-ef="end" id="efEnd">Terminer</button></div>';
+  b.onclick = function (e) {
+    var t = e.target.closest("[data-ef]"), a = t && t.dataset.ef; if (!a) return;
+    if (a === "x") { ef.want = false; return efClose(); } if (a === "pause") return echoPause(); if (a === "lap") return echoLap();
+    if (Date.now() - ef.arm < 4000) { ef.arm = 0; return $("echoGo").onclick(); } ef.arm = Date.now(); efDraw(); // deux appuis : un frôlement ne termine pas la séance
+  };
+  document.body.appendChild(b); document.body.classList.add("ef-on"); ef.box = b; ef.sig = ""; ef.st = ef.cand = ""; ef.arm = 0;
+  try { history.pushState({ ef: 1 }, ""); ef.hist = true; } catch (e) { quiet(e); } efDraw();
+}
+function efClose(fromBack) {
+  if (!ef.box) return; ef.box.remove(); ef.box = null; document.body.classList.remove("ef-on");
+  if (ef.hist) { ef.hist = false; if (!fromBack) try { history.back(); } catch (e) { quiet(e); } }
+}
+function efDraw() {
+  var r = echo.run, arcOn = typeof arc !== "undefined" && arc.box; if (!r) { ef.want = false; return efClose(); } if (arcOn) return efClose(); if (ef.want && !ef.box) return efOpen(); if (!ef.box) return;
+  var el = echoElapsed(), ph = r.i >= 0 ? r.phases[r.i] : null, before = r.phases.slice(0, Math.max(0, r.i)).reduce(function (s, x) { return s + x.d; }, 0), pel = el - before, tg = echoTarget(ph), nx = r.phases[r.i + 1], pause = !!r.pause, set = function (id, t) { var e = $(id); if (e.textContent !== t) e.textContent = t; };
+  var p = bike.last && Date.now() - bike.last.now < 6000 ? bike.last.p : {}, cad = p.cad === undefined || p.cad === null ? null : Math.round(p.cad), w = echoPower3(), hr = echoHr(), z = hr === null ? -1 : zoneIndex(hr, zoneBounds(profile)), v = echoVerdict(ph, tg, pel), t = Date.now(), kb = !!ph && (ph.kind === "kb" || ph.kind === "trans");
+  if (kb) { tg = null; v.state = ""; }
+  // la couleur ne change que si le nouvel avis tient une seconde : pas de clignotement au bord de la cible
+  if (v.state !== ef.cand) { ef.cand = v.state; ef.since = t; } if (t - ef.since >= 1000 || v.ramp || !ef.st) ef.st = v.state; v.state = ef.st;
+  set("efName", ph ? echoPhName(ph) + (ph.rep ? " " + ph.rep + " sur " + ph.n : "") : "Séance libre" + (r.laps ? " · tour " + (r.laps + 1) : ""));
+  set("efNext", ph ? nx ? "Puis " + echoPhName(nx).toLowerCase() + ", " + clock(nx.d) : "Dernière phase" : "");
+  set("efTime", ph ? clock(Math.max(0, Math.ceil(ph.d - pel))) : clock(Math.floor(el)));
+  var tl = $("efTl"), tot = r.phases.reduce(function (s, x) { return s + x.d; }, 0), sig = tot + ":" + r.phases.length; tl.hidden = !tot;
+  if (tot && ef.sig !== sig) { ef.sig = sig; tl.innerHTML = r.phases.map(function (x) { return '<span style="flex:' + x.d + " 0 0;background:" + ECHO_KIND[x.kind][1] + '"></span>'; }).join("") + "<i></i>"; } if (tot) tl.lastChild.style.left = Math.min(100, el / tot * 100) + "%";
+  $("efMain").dataset.state = pause ? "pause" : v.state || "none"; set("efWord", efWord(ph, v, pause, cad));
+  $("efNum").className = "ef-num" + (kb ? " ef-long" : ""); set("efNum", pause ? clock(Math.floor((t - r.pause) / 1000)) : kb ? clock(Math.max(0, Math.ceil(ph.d - pel))) : cad === null ? "--" : String(cad));
+  set("efSub", pause ? "Tu reprends là où tu t’es arrêté" : kb ? (ph.kind === "trans" ? "Ensuite : " + ph.ex : "Rien au-dessus de la tête") : "tours par minute" + (tg ? ", " + efTarget(tg) : ""));
+  var bar = !!tg && !pause; $("efBar").hidden = $("efEnds").hidden = !bar; if (bar) { set("efSlow", ph.kind === "rest" ? "doux" : "trop lent"); var B = efBand(tg), q = echoCadNow(), R = echoRpmGoal(tg); $("efBand").style.left = B[0] + "%"; $("efBand").style.width = B[1] + "%"; $("efMark").hidden = q === null; if (q !== null) $("efMark").style.left = efPos(q, R.lo, R.hi) + "%"; }
+  set("efW", w === null ? "--" : String(Math.round(w))); set("efHr", hr === null ? "--" : String(hr)); set("efZone", hr === null ? "bpm" : "bpm · " + (z > 0 ? "Z" + z : "sous Z1")); $("efHrBox").style.borderLeftColor = z < 0 ? "" : ZONES[z].color;
+  var wn = echoHrWarn(); $("efWarn").hidden = !wn; set("efWarn", wn);
+  set("efPause", pause ? "▶ Reprendre" : "Pause"); $("efLap").hidden = !!ph; var armed = t - ef.arm < 4000; set("efEnd", armed ? "Confirmer" : "Terminer"); $("efEnd").classList.toggle("armed", armed);
+}
+(function () {
+  if (!$("echoGo")) return; var re = renderEcho, es = echoStart; renderEcho = function () { re(); efDraw(); };
+  echoStart = function () { var on = !!echo.run, q = es(); return Promise.resolve(q).then(function () { if (!on && echo.run) { ef.want = true; efDraw(); } else if (on && !echo.run) setTimeout(function () { /* après le retour d'historique, qui remet l'ancien défilement */ var R = $("echoRecap"); if (R && !R.hidden && R.scrollIntoView) R.scrollIntoView({ block: "start" }); }, 350); }); };
+  $("echoBig").onclick = function () { ef.want = true; efDraw(); };
+  window.addEventListener("popstate", function () { if (ef.box && ef.hist) { ef.want = false; efClose(true); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ef.box) { ef.want = false; efClose(); } });
+})();
+
 // ================= Bilan unifié : la séance Live face à l'activité Garmin du même moment =================
 // Lit les activités du Suivi (même appareil, même origine). Aucune donnée n'est envoyée ni écrite.
 function sourcesFind(m) {
@@ -8911,10 +9011,10 @@ function salleDraw() {
     ctl = '<div class="salle-act"><button data-s="warmdone" class="main">Échauffement fait</button></div>';
   } else if (e) {
     var j = it.sets.length + 1, st = window.guided.serieTxt(it, j).split(" · ");
-    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" + salleInfo(e, G);
+    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" + (G.pick ? "" : salleInfo(e, G));
     if (G.cur) {
       saisie = true; var pm = function (id, v, lab) { return '<div class="salle-pm"><button data-s="' + id + '-" aria-label="Moins de ' + id + '">−</button><span>' + v + "<small>" + lab + '</small></span><button data-s="' + id + '+" aria-label="Plus de ' + id + '">+</button></div>'; };
-      ctl = '<div class="salle-set">' + pm("charge", fr(G.cur.load) + " kg", "charge") + pm("reps", G.cur.reps, "répétitions") + "<p>Série finie ? Touche ton RIR pour valider :</p>" +
+      ctl = '<div class="salle-set">' + pm("charge", fr(G.cur.load) + " kg", "charge") + pm("reps", G.cur.reps, "répétitions").replace("<span>", '<button class="salle-num" data-s="repspick" aria-label="' + G.cur.reps + ' répétitions, choisir un autre nombre">').replace("</span>", "</button>") + (G.pick ? '<div class="salle-pick">' + window.guided.pickRange(e).map(function (n) { return '<button data-s="repsset|' + n + '">' + n + "</button>"; }).join("") + "</div>" : "") + "<p>Série finie ? Touche ton RIR pour valider :</p>" +
         '<div class="salle-rir">' + [0, 1, 2, 3, 4].map(function (r) { return '<button data-s="rir|' + r + '" aria-label="RIR ' + r + '">' + (r === 4 ? "4+" : r) + "</button>"; }).join("") + "</div></div>";
     }
   }
@@ -9088,9 +9188,20 @@ function bilanShare() {
     var it = curItem(); if (!it) return; var e = it.def;
     liftCfg.ex = e.id; liftCfg.loads[e.id] = g.cur ? g.cur.load : e.load; liftCfg.target = e.hi; syncDet();
   }
+  /* Répétitions préremplies : ce que tu as fait la dernière fois à la même charge, sinon la série précédente, sinon le bas de la fourchette.
+     Jamais le haut par défaut : une valeur non vérifiée ferait monter la charge pour rien. L'origine du chiffre est affichée. */
+  function repsGuess(it, load) {
+    var e = it.def, n = it.sets.length, two = e.alt ? 2 : 1, done0 = it.sets, back = e.alt && n % 2 ? 1 : two, prev = n >= back ? done0[n - back] : null, L = prevSets(g.key, e.id, g.date), old = L && L[n] && L[n].load === load ? L[n] : null, oldPrev = L && n >= back ? L[n - back] : null;
+    if (prev && prev.load !== load) prev = null;
+    if (old && old.reps > 0 && !(prev && oldPrev && prev.reps < oldPrev.reps && prev.reps < old.reps)) return [old.reps, "comme la dernière fois"]; // moins de force que la dernière fois : la série précédente prédit mieux
+    if (prev && back === 1 && e.alt) return [prev.reps, "comme l’autre côté"];
+    return prev ? [prev.reps, "comme la série précédente"] : [e.lo, "bas de la fourchette"];
+  }
+  function pickRange(e) { var a = Math.max(1, e.hi - 11), b = Math.max(a + 14, e.hi + 3), o = []; for (var i = a; i <= b; i++) o.push(i); return o; }
   function newCur() {
     var it = curItem(), prev = it.sets[it.sets.length - 1];
-    g.cur = { load: prev ? prev.load : it.def.load, reps: it.def.lo, touched: false, polarReps: null, hrMax: 0, startMs: Date.now() };
+    var ld = prev ? prev.load : it.def.load, gs = repsGuess(it, ld);
+    g.pick = 0; g.cur = { load: ld, reps: gs[0], why: gs[1], touched: false, polarReps: null, hrMax: 0, startMs: Date.now() };
   }
 
   // ---- Démarrage ----
@@ -9407,6 +9518,10 @@ function bilanShare() {
   var $g = function (id) { return document.getElementById(id); };
   function polarBadge() { return polarOn() ? '<span class="badge on">Polar ' + (state === "demo" ? "démo" : "connecté") + "</span>" : '<span class="badge warn">Polar non connecté</span>'; }
   function repsBox(v, lab) { return '<div class="g-box"><div class="g-lab">' + lab + '</div><div class="g-step"><button class="g-pm" data-g="' + lab + '-">−</button><b>' + v + '</b><button class="g-pm" data-g="' + lab + '+">+</button></div></div>'; }
+  function repsNumBox(c, e) { // le chiffre se touche : choix direct, sans appuyer dix fois sur +
+    return '<div class="g-box"><div class="g-lab">reps</div><div class="g-step"><button class="g-pm" data-g="reps-" aria-label="Une répétition de moins">−</button><button class="g-num" data-g="repspick" aria-expanded="' + !!g.pick + '" aria-label="' + c.reps + ' répétitions, choisir un autre nombre">' + c.reps + '</button><button class="g-pm" data-g="reps+" aria-label="Une répétition de plus">+</button></div></div>';
+  }
+  function pickHtml(c, e) { return (g.pick ? '<div class="g-pick" role="group" aria-label="Nombre de répétitions">' + pickRange(e).map(function (n) { return '<button type="button" class="btn-outline' + (n === c.reps ? " on" : "") + '" data-g="repsset|' + n + '">' + n + "</button>"; }).join("") + "</div>" : "") + '<div class="g-why">' + (c.touched || c.polarReps !== null || !c.why ? "" : c.reps + " répétitions préremplies : " + esc(c.why) + ". Corrige si besoin.") + "</div>"; }
   function adaptHtml(sd) {
     if (sd.deload) return "";
     var ai = sd.adaptInfo, lab = { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[ai.level];
@@ -9470,7 +9585,7 @@ function bilanShare() {
       (e.alt ? '<div class="muted">' + (e.limb === "jambe" ? "Jambe gauche puis jambe droite" : "Bras gauche puis bras droit") + " sans repos entre les deux. Valide chaque côté.</div>" : "") +
       '<details class="g-tips"><summary>Conseils · RIR visé ' + esc(e.rir) + "</summary>" + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, g.key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, g.key)) + "</div>" : "") + helpHtml(PROGRAMME.HELP[e.id]) + "<div>" + sensorHint(e) + "</div></details>" +
       '<div class="g-polar" id="gPolar">' + polarLine0(e, c, live) + "</div>" +
-      '<div class="g-row">' + repsBox(nf(c.load), "charge") + repsBox(c.reps, "reps") + "</div>" +
+      '<div class="g-row">' + repsBox(nf(c.load), "charge") + repsNumBox(c, e) + "</div>" + pickHtml(c, e) +
       '<div class="muted" style="margin:10px 0 6px">RIR (reps en réserve) :</div>' + rirSuggest() + '<div class="g-rir">' + [0, 1, 2, 3, 4].map(function (r) { return '<button data-g="rir|' + r + '">' + (r === 4 ? "4+" : r) + "</button>"; }).join("") + "</div>" +
       '<div class="actions g-act2" style="margin-top:12px"><button class="btn-sm btn-outline" data-g="norir" aria-label="Valider sans RIR">Sans RIR</button><button class="btn-sm btn-outline" data-g="skipex">Passer l’exercice</button>' + '<button class="btn-sm btn-outline g-aie" data-g="pain|ask">Douleur</button>' + (it.sets.length ? '<button class="btn-sm btn-outline" data-g="undo">Annuler la dernière série</button>' : "") + "</div></div>";
     return h + redoHtml() + hrCardHtml();
@@ -9568,6 +9683,8 @@ function bilanShare() {
     if (a === "charge+") { c.load = Math.round((c.load + (curItem().def.step || 1)) * 100) / 100; return render(); }
     if (a === "reps-") { c.reps = Math.max(0, c.reps - 1); c.touched = true; return render(); }
     if (a === "reps+") { c.reps += 1; c.touched = true; return render(); }
+    if (a === "repspick") { g.pick = g.pick ? 0 : 1; return render(); }
+    if (p[0] === "repsset") { c.reps = +p[1]; c.touched = true; g.pick = 0; return render(); }
     if (p[0] === "rir") return commitSet(+p[1]);
     if (a === "rirauto") { var rs = rirSensor(); return rs ? commitSet(rs.rir, true) : undefined; }
     if (a === "norir") return commitSet(null);
@@ -9607,7 +9724,7 @@ function bilanShare() {
   var _rd = restDone; restDone = function (w) { return g ? false : _rd(w); }; // le repos est géré par la séance guidée
   document.addEventListener("visibilitychange", function () { if (g && document.visibilityState === "visible") wake(); });
   var host = $g("gBody"); host.addEventListener("click", onClick); host.addEventListener("change", onChange);
-  window.guided = { abView: function () { return abView(); }, absTick: abTick,
+  window.guided = { pickRange: pickRange, abView: function () { return abView(); }, absTick: abTick,
     nextKey: nextFix, infoOf: function (e, key) { return { help: PROGRAMME.HELP[e.id] || null, rir: e.rir || "", note: e.note || "", last: e.id ? lastText(e.id, key) : "" }; }, DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* refusé : sans conséquence */ }
   render();
