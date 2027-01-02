@@ -1339,6 +1339,8 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 
 @media(max-width:420px){.subtabs button{padding:0 11px;font-size:15px}}
 
+.salle-pain{display:grid;gap:10px;width:100%;max-width:520px}.salle-pain button{min-height:60px;font-size:20px;font-weight:800;border-radius:14px;border:2px solid #64748b;background:transparent;color:inherit}.salle-pain button.main{background:#a6e22e;color:#0b1220;border-color:#a6e22e}.salle-wp{font-size:20px;line-height:1.5;font-weight:700}
+
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
    Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
@@ -1787,7 +1789,7 @@ html,body{overscroll-behavior-x:none}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.0";
+var APP_VERSION = "7.0.1";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1796,17 +1798,17 @@ function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return 
 function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { if (typeof Journal !== "undefined") Journal.add("stockage", "écriture impossible : " + k + " (" + (e && e.name) + ")"); return false; } }
 function readArr(k) { var a = jget(k, []); return Array.isArray(a) ? a : []; }
 function toastMsg(t) { try { var n = document.createElement("div"); n.setAttribute("role", "status"); n.textContent = t; n.style.cssText = "position:fixed;left:12px;right:12px;bottom:84px;z-index:99999;padding:12px 14px;border-radius:12px;background:#222;color:#fff;border:1px solid #555;font:15px/1.35 system-ui,sans-serif;text-align:center"; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 4500); } catch (e) { quiet(e); } }
-/* Navigateur : téléchargement classique. Appli Android : la WebView ne télécharge pas les blobs, on passe par le plugin natif (Téléchargements/PerformanceLab). */
+/* Renvoie une promesse : vrai si le fichier est parti, faux s'il a été refusé. Navigateur : téléchargement classique. Appli Android : la WebView ne télécharge pas les blobs, on passe par le plugin natif (Téléchargements/PerformanceLab). */
 function download(blob, name) {
   var C = typeof window !== "undefined" && window.Capacitor, NF = C && C.isNativePlatform && C.isNativePlatform() ? (C.Plugins && C.Plugins.NativeFile) || (C.registerPlugin && C.registerPlugin("NativeFile")) : null;
-  var classic = function () { var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); };
-  if (!NF || !NF.save) return classic();
-  var rd = new FileReader();
+  var classic = function () { var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); return true; };
+  if (!NF || !NF.save) { try { return Promise.resolve(classic()); } catch (e) { quiet(e); return Promise.resolve(false); } }
+  return new Promise(function (ok) { var rd = new FileReader();
   rd.onload = function () {
     var b64 = String(rd.result).split(",")[1] || "";
-    NF.save({ name: name, mime: blob.type || "application/octet-stream", data: b64 }).then(function (r) { toastMsg("Enregistré : " + (r && r.where ? r.where + "/" : "") + (r && r.name ? r.name : name)); }, function (e) { if (/not implemented|UNIMPLEMENTED/i.test(String(e && (e.message || e.code || e)))) classic(); else toastMsg("Enregistrement impossible : " + (e && e.message ? e.message : e)); });
+    NF.save({ name: name, mime: blob.type || "application/octet-stream", data: b64 }).then(function (r) { toastMsg("Enregistré : " + (r && r.where ? r.where + "/" : "") + (r && r.name ? r.name : name)); ok(true); }, function (e) { if (/not implemented|UNIMPLEMENTED/i.test(String(e && (e.message || e.code || e)))) ok(classic()); else { toastMsg("Enregistrement impossible : " + (e && e.message ? e.message : e)); ok(false); } });
   };
-  rd.onerror = classic; rd.readAsDataURL(blob);
+  rd.onerror = function () { ok(classic()); }; rd.readAsDataURL(blob); });
 }
 
 /* ---- Dates, formats, texte (communs aux deux applications) ---- */
@@ -2453,8 +2455,10 @@ var Viz = (function () {
 /* ===== Retour : geste (glisser le doigt de la gauche vers la droite) et bouton retour du téléphone, même règle partout =====
    Ordre : fermer ce qui est ouvert par-dessus, puis revenir à l'onglet précédent, puis à la page précédente ou à l'accueil.
    Pendant une séance, le retour ne quitte jamais la page et le geste est coupé. */
+function navFrom() { try { var me = location.pathname.split("/").pop() || "index.html", was = sessionStorage.getItem("perflab-page") || ""; sessionStorage.setItem("perflab-page", me); return was && was !== me ? was : ""; } catch (e) { return ""; } } // page précédente de cet onglet
+window.addEventListener("pageshow", function (e) { if (e.persisted) navFrom(); });
 var Nav = (function () {
-  var C = null, depth = 0, cur = "", busyT = 0;
+  var C = null, depth = 0, cur = "", busyT = 0, from = navFrom();
   function st(d, v, y) { return { pl: { d: d, v: v, y: y || 0 } }; }
   function put(how, s, url) { try { if (url) history[how](s, "", url); else history[how](s, ""); return true; } catch (e) { quiet(e); return false; } }
   function busy() { try { return !!C.busy(); } catch (e) { return false; } }
@@ -2483,7 +2487,7 @@ var Nav = (function () {
   function back() {
     if (layer()) return true; var s = history.state; if (s && (s.fs || s.ef)) { history.back(); return true; }
     if (depth > 0) { history.back(); return true; } if (busy()) { toastMsg("Séance en cours : termine-la avant de quitter Live."); return true; }
-    var same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1; } catch (e) { quiet(e); }
+    var same = !!from && history.length > 1;
     if (!same) { location.replace("index.html"); return true; }
     var t = setTimeout(function () { location.replace("index.html"); }, 700); window.addEventListener("pagehide", function () { clearTimeout(t); }, { once: true }); history.back(); return true;
   }
@@ -2537,8 +2541,16 @@ document.addEventListener("click", function (e) {
   if (window.guided && window.guided.render) window.guided.render(); else if (typeof refreshAll === "function") refreshAll();
   var n = document.querySelector('[data-feel="' + p.join("|") + '"]'); if (n) n.focus({ preventScroll: true });
 });
-/* « Malade » noté dans la nutrition : vaut pour la journée */
-function sickToday() { var t = isoDay(Date.now()); return readArr("suivi-nutri-jours").some(function (x) { return x && x.d === t && x.s === "mal"; }); }
+/* Une épaule notée sensible ou douloureuse le reste, en « sensible », jusqu'à ce que tu répondes de nouveau (30 jours au plus). Renvoie la date de la dernière réponse, ou "". */
+function painSince() {
+  var t = isoDay(Date.now()), h = jget("perflab-feels", {}) || {}, f = feelToday(); if (f && f.e !== null) return "";
+  var k = Object.keys(h).filter(function (d) { return d < t && h[d] && (h[d].e === 0 || h[d].e === 1 || h[d].e === 2); }).sort().pop();
+  return k && h[k].e >= 1 && Math.round((Date.parse(t) - Date.parse(k)) / 864e5) <= 30 ? k : "";
+}
+/* « Malade » noté dans la nutrition ou avant une séance : vaut pour la journée, puis la reprise se fait en deux temps */
+function sickDays() { return readArr("suivi-nutri-jours").filter(function (x) { return x && x.s === "mal" && /^\d{4}-\d\d-\d\d$/.test(x.d); }).map(function (x) { return x.d; }).sort(); }
+function sickToday() { return sickDays().indexOf(isoDay(Date.now())) >= 0; }
+function sickSet(on) { var t = isoDay(Date.now()), a = readArr("suivi-nutri-jours").filter(function (x) { return x && x.d && x.d !== t; }); if (on) a.push({ d: t, s: "mal" }); return jset("suivi-nutri-jours", a); }
 
 /* ===== Programme d'entraînement : une seule définition pour le suivi et l'application Polar =====
    Les séances, exercices, fourchettes de répétitions, charges de départ et règle de progression vivent ici.
@@ -2689,17 +2701,26 @@ function adaptLevel(c) {
     if (hard === 2) { lv = 2; t = "tu te sens fatigué, fortes courbatures"; } else if (hard) lv = Math.min(2, lv + 1); else if (!(rd && rd.red && obj)) lv = Math.max(0, lv - 1); // une nuit de moins de 5 h ou une FC de repos très haute comptent même si tu te sens bien
     why.unshift(t);
   }
-  var sh = !!(f && f.e >= 1), pain = !!(f && f.e === 2); if (sh) why.unshift(pain ? "épaule douloureuse" : "épaule sensible"); if (pain) lv = 2;
-  var gap = c && c.gap >= 14 ? c.gap : 0, sick = !!(c && c.sick); if (gap) { lv = Math.max(lv, 1); why.unshift("reprise après " + gap + " jours sans musculation"); } if (sick) { lv = 2; why.unshift("malade"); }
-  return { level: ["ok", "mid", "low"][lv], shoulder: sh, pain: pain, sick: sick, gap: gap, why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
+  var sh = !!(f && f.e >= 1), pain = !!(f && f.e === 2); if (sh) why.unshift(pain ? "épaule douloureuse" : "épaule sensible" + (c.painDay ? " depuis le " + c.painDay.slice(8, 10) + "/" + c.painDay.slice(5, 7) + ", réponds aux questions si c’est passé" : "")); if (pain) lv = 2;
+  var gap = c && c.gap >= 14 ? c.gap : 0, sick = !!(c && c.sick); if (gap) { lv = Math.max(lv, 1); why.unshift("reprise après " + gap + " jours sans musculation"); } else if (c && c.back) { lv = Math.max(lv, 1); why.unshift("semaine de reprise après " + c.back + " jours d’arrêt"); }
+  if (c && c.after && !sick) { lv = Math.max(lv, c.after); why.unshift(c.after === 2 ? "première séance après la maladie" : "deuxième séance après la maladie"); } if (sick) { lv = 2; why.unshift("malade"); }
+  return { level: ["ok", "mid", "low"][lv], shoulder: sh, pain: pain, sick: sick, gap: gap, since: c && c.painDay || "", why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
 }
-/* Jours depuis la dernière séance de musculation connue, toutes sources (0 si aucune) ; extra : date déjà connue de l'appelant */
-function liftGap(extra) {
-  var m = extra || "", see = function (d) { if (/^\d{4}-\d\d-\d\d$/.test(d) && d > m) m = d; }, s = jget("perflab-summary", null); see(s && s.next && s.next.after);
-  readArr("polar-guidees").forEach(function (r) { if (r && r.sets && r.sets.length) see(r.date); }); readArr("suivi-polar").forEach(function (r) { see(r && r.date); }); return m ? Math.max(0, adaptDays(m, isoDay(Date.now()))) : 0;
+/* Jours de musculation connus, toutes sources : résumé de Suivi (montre et saisie), séances guidées, adaptées comprises */
+function liftDays(extra) {
+  var m = {}, t = isoDay(Date.now()), see = function (d) { if (/^\d{4}-\d\d-\d\d$/.test(d) && d <= t) m[d] = 1; }, s = jget("perflab-summary", null); see(extra); see(s && s.next && s.next.after); (s && Array.isArray(s.lifts) ? s.lifts : []).forEach(see);
+  readArr("polar-guidees").forEach(function (r) { if (r && r.sets && r.sets.length) see(r.date); }); readArr("suivi-polar").forEach(function (r) { see(r && r.date); }); return Object.keys(m).sort();
 }
+function liftGap(extra) { var L = liftDays(extra); return L.length ? Math.max(0, adaptDays(L[L.length - 1], isoDay(Date.now()))) : 0; }
+/* Semaine de reprise : la première séance après au moins 14 jours d'arrêt date de 7 jours au plus. Renvoie la durée de l'arrêt, sinon 0. */
+function comebackWeek(extra) { var L = liftDays(extra), t = isoDay(Date.now()); for (var i = L.length - 1; i > 0 && adaptDays(L[i], t) <= 7; i--) { var g = adaptDays(L[i - 1], L[i]); if (g >= 14) return g; } return 0; }
+/* Après une maladie (14 jours au plus) : 2 = première séance, 1 = deuxième, 0 = reprise faite */
+function afterSick(extra) { var t = isoDay(Date.now()), d = sickDays().filter(function (x) { return x < t; }).pop(); if (!d || adaptDays(d, t) > 14) return 0; var n = liftDays(extra).filter(function (x) { return x > d && x < t; }).length; return n === 0 ? 2 : n === 1 ? 1 : 0; }
 /* L'avis du jour, calculé de la même façon partout */
-function adaptNow(feel, ready, last) { return adaptLevel({ ready: ready === undefined ? jget("perflab-ready", null) : ready, feel: feel, today: isoDay(Date.now()), gap: liftGap(last), sick: sickToday() }); }
+function adaptNow(feel, ready, last) {
+  var f = feelNorm(feel), ps = painSince(); if (ps && !(f && f.e !== null)) f = Object.assign({ f: 0, c: 0 }, f, { e: 1 }); else ps = "";
+  return adaptLevel({ ready: ready === undefined ? jget("perflab-ready", null) : ready, feel: f, today: isoDay(Date.now()), gap: liftGap(last), back: comebackWeek(last), sick: sickToday(), after: afterSick(last), painDay: ps });
+}
 /* Reprise après plus de 4 semaines sans l'exercice : environ 10 % de moins ; un palier de moins si la charge s'ajoute au poids du corps */
 function comebackLoad(def, load) { if (!(load > 0) || !(def.step > 0)) return load; return def.pull || def.id === "pompes_lest" ? Math.max(0, Math.round((load - def.step) * 100) / 100) : gridLoad(load, 0.9, def.step); }
 /* Vraie baisse de force : les deux dernières séances sont chacune à plus de 3 % sous la médiane des précédentes (perfs : 1RM estimés, du plus ancien au plus récent) */
@@ -2947,7 +2968,7 @@ function echoGoal(id, H, now) {
   else if (l.n < W.length - 1 && l.n < 0.9 * W.length) { f = 1; why = "même puissance que la dernière fois (" + l.w + " W), avec plus d’efforts"; }
   else if (l.dec !== null && l.dec > lim) { f = 0.97; why = "départ trop rapide la dernière fois (−" + String(l.dec).replace(".", ",") + " % en moyenne) : vise plus régulier"; }
   else { f = 1.02; why = "+2 % par rapport à la dernière fois (" + l.w + " W)"; }
-  return { lo: r5(l.w * f), hi: out ? null : r5(l.w * f * 1.06), type: t, why: why, last: l };
+  return { lo: r5(l.w * f * (out ? 1 : 0.94)), hi: out ? null : r5(l.w * f * 1.06), type: t, why: why, last: l };
 }
 /* Séance d'intervalles conseillée */
 function echoReco(c) {
@@ -8566,7 +8587,7 @@ function renderToday() {
   host.addEventListener("click", function (e) {
     var b = e.target.closest("[data-today]"); if (!b) return; var a = b.dataset.today;
     if (a === "connect") { connect(); return; }
-    if (a === "start") { setTab("plan"); guided.start(guided.nextKey(), true); return; }
+    if (a === "start") { setTab("plan"); guided.launch(guided.nextKey(), true); return; }
     setTab(a);
   });
   var _rh = renderHeader; renderHeader = function () { _rh(); if (tab === "today") renderToday(); };
@@ -9132,9 +9153,14 @@ function efDraw() {
   var wn = echoHrWarn(); $("efWarn").hidden = !wn; set("efWarn", wn);
   set("efPause", pause ? "▶ Reprendre" : "Pause"); $("efLap").hidden = !!ph; var armed = t - ef.arm < 4000; set("efEnd", armed ? "Confirmer" : "Terminer"); $("efEnd").classList.toggle("armed", armed);
 }
+// Avant un effort intense : malade ou épaule gênée, on demande confirmation
+function echoStop() {
+  if (!echoBuild(echo.prog).some(function (x) { return ["work", "test", "pal", "kb"].indexOf(x.kind) >= 0; })) return ""; var a = adaptNow(feelToday());
+  return a.sick ? "Malade. " + SICK_TXT + "\n\nDémarrer quand même cet effort intense ?" : a.shoulder ? "Épaule gênée. Choisis plutôt « Endurance », jambes seules, mains posées sur les manches.\n\nDémarrer quand même cet effort intense ?" : "";
+}
 (function () {
   if (!$("echoGo")) return; var re = renderEcho, es = echoStart; renderEcho = function () { re(); efDraw(); };
-  echoStart = function () { var on = !!echo.run, q = es(); return Promise.resolve(q).then(function () { if (!on && echo.run) { ef.want = true; efDraw(); } else if (on && !echo.run) setTimeout(function () { /* après le retour d'historique, qui remet l'ancien défilement */ var R = $("echoRecap"); if (R && !R.hidden && R.scrollIntoView) R.scrollIntoView({ block: "start" }); }, 350); }); };
+  echoStart = function () { var on = !!echo.run, w = on ? "" : echoStop(); if (w && !confirm(w)) return Promise.resolve(); var q = es(); return Promise.resolve(q).then(function () { if (!on && echo.run) { ef.want = true; efDraw(); } else if (on && !echo.run) setTimeout(function () { /* après le retour d'historique, qui remet l'ancien défilement */ var R = $("echoRecap"); if (R && !R.hidden && R.scrollIntoView) R.scrollIntoView({ block: "start" }); }, 350); }); };
   $("echoBig").onclick = function () { ef.want = true; efDraw(); };
   window.addEventListener("popstate", function () { if (ef.box && ef.hist) { ef.want = false; efClose(true); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ef.box) { ef.want = false; efClose(); } });
@@ -9183,24 +9209,27 @@ function salleDraw() {
     var left = Math.max(0, Math.ceil((G.restUntil - Date.now()) / 1000));
     h += '<div class="salle-lbl">Repos</div><div class="salle-clock">' + clock(left) + "</div>";
     var next = it ? (it.sets.length > 0 && it.sets.length < window.guided.totalSets(it) ? "Prochaine : série " + window.guided.serieTxt(it, it.sets.length + 1) + " · " : "Exercice suivant · ") + esc(e.name) : "";
-    h += '<div class="salle-next">' + next + (G.cur ? "<br><b>" + fr(G.cur.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" : "") + "</div>" + (e ? salleInfo(e, G) : "");
+    h += '<div class="salle-next">' + next + (G.cur ? "<br><b>" + window.guided.loadTxt(e, G.cur.load) + " × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b>" : "") + "</div>" + (e ? salleInfo(e, G) : "");
     ctl = '<div class="salle-act"><button data-s="r30">+30 s</button><button data-s="skiprest" class="main">Repartir</button></div>' + (G.log && G.log.length ? '<div class="salle-act salle-sub"><button data-s="undo">Annuler la dernière série</button></div>' : "");
   } else if (G.phase === "abs") {
     var v = window.guided.abView(); saisie = true;
     h += '<div class="salle-lbl">' + esc(v.step + (v.label ? " · " + v.label : "")) + '</div><div class="salle-name">' + esc(v.name) + '</div><div class="salle-lbl">' + esc(v.state) + '</div><div class="salle-clock ' + (/rép/.test(v.clock) ? "salle-reps" : "salle-ab") + '">' + esc(v.clock) + "</div>" + (v.note ? '<div class="salle-tip">' + esc(v.note) + "</div>" : "") + salleHelp(v.help, v.m === "hold");
     ctl = '<div class="salle-act">' + v.btns.map(function (b) { return '<button data-s="' + b[0] + '"' + (b[2] ? ' class="main"' : "") + ">" + esc(b[1]) + "</button>"; }).join("") + "</div>" + (v.undo ? '<div class="salle-act salle-sub"><button data-s="' + v.undo + '">Annuler la dernière série</button></div>' : "");
   } else if (e && G.phase === "warm") { // les paliers, pas la charge de travail
-    h += '<div class="salle-lbl">Échauffement</div><div class="salle-name">' + esc(e.name) + '</div><div class="salle-warm">' + window.guided.warmups(e.load).map(function (x) { return "<div>" + fr(x[0], x[0] % 1 ? 1 : 0) + " kg × " + x[1] + "</div>"; }).join("") + '</div><div class="salle-tip">Ensuite : ' + e.sets + " × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + " à " + fr(e.load, e.load % 1 ? 1 : 0) + " kg</div>";
+    h += '<div class="salle-lbl">Échauffement</div><div class="salle-name">' + esc(e.name) + '</div><div class="salle-warm">' + (e.pull ? window.guided.warmPull(e.load).map(function (x) { return '<div class="salle-wp">' + esc(x) + "</div>"; }) : window.guided.warmups(e.load).map(function (x) { return "<div>" + fr(x[0], x[0] % 1 ? 1 : 0) + " kg × " + x[1] + "</div>"; })).join("") + '</div><div class="salle-tip">Ensuite : ' + e.sets + " × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + ", " + window.guided.loadTxt(e, e.load) + "</div>";
     ctl = '<div class="salle-act"><button data-s="warmdone" class="main">Échauffement fait</button></div>';
   } else if (e) {
     var j = it.sets.length + 1, st = window.guided.serieTxt(it, j).split(" · ");
-    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + fr(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" + (G.pick ? "" : salleInfo(e, G));
+    h += '<div class="salle-lbl">' + esc(e.name) + (st[1] ? "<br><b>" + st[1] + "</b>" : "") + '</div><div class="salle-clock">' + st[0] + '</div><div class="salle-next"><b>' + window.guided.loadTxt(e, e.load) + " × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</b></div>" + (G.pick ? "" : salleInfo(e, G));
     if (G.cur) {
       saisie = true; var pm = function (id, v, lab) { return '<div class="salle-pm"><button data-s="' + id + '-" aria-label="Moins de ' + id + '">−</button><span>' + v + "<small>" + lab + '</small></span><button data-s="' + id + '+" aria-label="Plus de ' + id + '">+</button></div>'; };
-      ctl = '<div class="salle-set">' + pm("charge", fr(G.cur.load) + " kg", "charge") + pm("reps", G.cur.reps, "répétitions").replace("<span>", '<button class="salle-num" data-s="repspick" aria-label="' + G.cur.reps + ' répétitions, choisir un autre nombre">').replace("</span>", "</button>") + (G.pick ? '<div class="salle-pick">' + window.guided.pickRange(e).map(function (n) { return '<button data-s="repsset|' + n + '">' + n + "</button>"; }).join("") + "</div>" : "") + "<p>Série finie ? Touche ton RIR pour valider :</p>" +
+      ctl = '<div class="salle-set">' + pm("charge", window.guided.loadTxt(e, G.cur.load), "charge") + pm("reps", G.cur.reps, "répétitions").replace("<span>", '<button class="salle-num" data-s="repspick" aria-label="' + G.cur.reps + ' répétitions, choisir un autre nombre">').replace("</span>", "</button>") + (G.pick ? '<div class="salle-pick">' + window.guided.pickRange(e).map(function (n) { return '<button data-s="repsset|' + n + '">' + n + "</button>"; }).join("") + "</div>" : "") + "<p>Série finie ? Touche ton RIR pour valider :</p>" +
         '<div class="salle-rir">' + [0, 1, 2, 3, 4].map(function (r) { return '<button data-s="rir|' + r + '" aria-label="RIR ' + r + '">' + (r === 4 ? "4+" : r) + "</button>"; }).join("") + "</div></div>";
     }
   }
+  var pv = window.guided.painView(); // douleur : même choix que sur la page, à la place des commandes
+  if (pv) { saisie = true; h = h.slice(0, h.indexOf('<div class="salle-hr">')) + '<div class="salle-name">' + esc(pv.t) + '</div><div class="salle-tip">' + esc(pv.p) + "</div>"; ctl = '<div class="salle-pain">' + pv.b.map(function (b) { return '<button data-s="' + b[0] + '"' + (b[2] ? ' class="main"' : "") + ">" + esc(b[1]) + "</button>"; }).join("") + "</div>"; }
+  else if (document.querySelector('[data-g="pain|ask"]')) ctl += '<div class="salle-act salle-sub"><button data-s="pain|ask">Douleur</button></div>';
   // les commandes sont dans un bloc à part : la FC qui change sans arrêt ne remplace plus un bouton pendant l'appui
   el.classList.toggle("saisie", saisie);
   if (!el.firstChild) el.innerHTML = '<div class="salle-top"></div><div class="salle-ctl"></div>';
@@ -9316,13 +9345,13 @@ function bilanShare() {
   // Charge de base : cibles publiées par Suivi, sauf réglage manuel ou séance Live plus récents
   function liveLoad(key, e, x, o) {
     if (e.noLoad) return x.load; var T = jget("perflab-targets", null), t = T && T.k && T.k[key] && T.k[key][e.id], l = done(), live = null;
-    for (var i = l.length - 1; i >= 0 && !live; i--) { var r = l[i]; if (r.key !== key || r.deload || r.adapt || !r.date) continue; var ss = (r.sets || []).filter(function (s) { return s.ex === e.id; }); if (ss.length) { var a = advice(x, ss, prevSets(key, e.id, r.date)); live = { d: r.date, load: adaptDays(r.date, isoDay(Date.now())) > 28 ? comebackLoad(e, ss[ss.length - 1].load) : adaptDays(r.date, isoDay(Date.now())) > 14 ? Math.min(a.load, ss[ss.length - 1].load) : a.load }; } }
+    for (var i = l.length - 1; i >= 0 && !live; i--) { var r = l[i]; if (r.key !== key || r.deload || r.adapt || !r.date) continue; var ss = (r.sets || []).filter(function (s) { return s.ex === e.id; }); if (ss.length) { var a = advice(x, ss, prevSets(key, e.id, r.date)), seen = l.filter(function (q) { return q.key === key && q.adapt && q.date > r.date && (q.sets || []).some(function (s) { return s.ex === e.id; }); }).pop(), days = adaptDays(seen ? seen.date : r.date, isoDay(Date.now())); live = { d: r.date, load: days > 28 ? comebackLoad(e, ss[ss.length - 1].load) : days > 14 ? Math.min(a.load, ss[ss.length - 1].load) : a.load }; } }
     return pickLoad({ live: live, target: t ? { load: +t.load, d: t.d } : null, manual: o && o.loadAt ? { load: +o.load, d: o.loadAt } : null, old: o && isFinite(o.load) ? +o.load : undefined, base: e.load });
   }
   function sessionDef(key, raw) {
-    var d = DEF[key], o = P.over[key] || {}, wk = raw ? null : blocWeek(isoDay(Date.now())), dl = !raw && (P.deload || !!(wk && wk.deload)), ai = adaptInfo(), ad = !raw && !dl && ai.on && (ai.level !== "ok" || ai.shoulder) ? ai : null;
+    var d = DEF[key], o = P.over[key] || {}, wk = raw ? null : blocWeek(isoDay(Date.now())), dl = !raw && (P.deload || !!(wk && wk.deload)), ai = adaptInfo(), ad = !raw && ai.on && (dl ? ai.shoulder || ai.sick : ai.level !== "ok" || ai.shoulder) ? ai : null;
     return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, bloc: blocLabel(wk), blocTxt: wk && !wk.over ? wk.s : "", ex: blocEx(key, isoDay(Date.now())).map(function (e) { var x = blocTune(planOver(e, o[e.id]), wk); x.load = liveLoad(key, e, x, o[e.id]); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
-      if (dl) Object.assign(x, deloadOf(x)); else if (ad) x = adaptEx(x, ad); return x; }).filter(function (x) { return !x.skip; }) };
+      if (dl) { Object.assign(x, deloadOf(x)); if (ad && ad.shoulder) x = shoulderEx(x, true); } else if (ad) x = adaptEx(x, ad); return x; }).filter(function (x) { return !x.skip; }) };
   }
   // Forme du jour : récupération publiée par le Suivi (perflab-ready) et ressenti saisi aujourd'hui (perflab-feel)
   function adaptInfo() {
@@ -9331,7 +9360,7 @@ function bilanShare() {
   }
   function publishDay(sd) { var ai = sd.adaptInfo; dayPublish({ key: sd.key, lvl: ai.level, sick: ai.sick ? 1 : 0, sh: ai.pain ? 2 : ai.shoulder ? 1 : 0, known: ai.known || ai.asked ? 1 : 0, why: ai.why.slice(0, 2), off: ai.on ? 0 : 1, dl: P.deload ? 1 : sd.deload ? 2 : 0, adj: sd.deload || sd.adapt ? 1 : 0, ex: sd.ex.filter(function (x) { return !x.noLoad && x.load > 0; }).slice(0, 3).map(function (x) { return { n: x.name, l: x.load, s: x.sets }; }) }); }
   function adaptText(sd) {
-    var ai = sd.adaptInfo; if (ai.sick) return "malade. " + SICK_TXT.replace(/\.$/, ""); if (ai.pain) return "épaule douloureuse. " + PAIN_TXT.replace(/\.$/, ""); var t = ai.level === "low" ? "séance courte (−1 série, charges −10 %, RIR 3–4)" : ai.level === "mid" ? "séance allégée (charges −5 %, une répétition de plus en réserve)" : "séance telle que prévue";
+    var ai = sd.adaptInfo; if (ai.sick) return "malade. " + SICK_TXT.replace(/\.$/, ""); if (ai.pain) return "épaule douloureuse. " + PAIN_TXT.replace(/\.$/, ""); var t = sd.deload ? "semaine allégée (−1 série, charges −10 %, RIR 3–4)" : ai.level === "low" ? "séance courte (−1 série, charges −10 %, RIR 3–4)" : ai.level === "mid" ? "séance allégée (charges −5 %, une répétition de plus en réserve)" : "séance telle que prévue";
     if (ai.shoulder) t += ". Épaule sensible : " + SHOULDER_TXT;
     return t;
   }
@@ -9396,6 +9425,7 @@ function bilanShare() {
     liftCfg.auto = true;
     if (withRec && polarOn() && !rec) { try { await recStart("muscu"); } catch (e) { showError("Enregistrement Polar impossible : " + e.message); } }
     if (rec) { g.polar = { recorded: true, id: rec.meta.id, device: rec.meta.device }; rec.meta.name = g.name + " guidée du " + dayFr(g.date) + " à " + pad(new Date(now).getHours()) + ":" + pad(new Date(now).getMinutes()); }
+    if (adaptNow(feelToday()).shoulder) absShoulder();
     if (!solo) { if (!needWarm(curItem())) g.phase = "set"; newCur(); } setCurrent(); wake(); persist();
     clearInterval(tickT); tickT = setInterval(tick, 250); render();
   }
@@ -9467,37 +9497,56 @@ function bilanShare() {
     gView = { R: R, adv: adv }; render();
   }
 
-  // ---- Douleur pendant la séance : un bouton, trois appuis au plus, et Suivi le sait ----
-  function painHtml() {
-    if (!g || !g.painAsk) return ""; var it = curItem(), e = it && it.def, b = function (a, t, main) { return '<button type="button" class="' + (main ? "btn-main" : "btn-outline") + '" data-g="' + a + '">' + t + "</button>"; };
-    if (g.painAsk === 1) return '<div class="card g-pain" role="group" aria-label="Douleur"><h2>Où as-tu mal ?</h2><div class="g-pain-b">' + b("pain|ep", "À l’épaule", true) + b("pain|ot", "Ailleurs") + b("pain|no", "Fausse alerte") + '</div><p class="muted">Douleur dans la poitrine, malaise ou essoufflement anormal : arrête tout et appelle le 15 ou le 112.</p></div>';
-    return '<div class="card g-pain" role="group" aria-label="Douleur"><h2>' + (g.painAsk === 2 ? "Épaule : que veux-tu faire ?" : "Que veux-tu faire ?") + '</h2><div class="g-pain-b">' + b("pain|skip", "Passer " + esc(e ? e.name.toLowerCase() : "cet exercice"), true) + b("pain|light", "Continuer, plus léger") + b("pain|stop", "Arrêter la séance") + '</div><p class="muted">' + (g.painAsk === 2 ? "Dans tous les cas, la suite passe en mode épaule sensible : " + SHOULDER_TXT + "." : "Plus léger : environ 20 % de moins et 3 répétitions en réserve. Si la douleur revient à la série suivante, passe l’exercice.") + "</p></div>";
+  // ---- Avant de démarrer : l'état de l'épaule se dit à chaque séance (une seule question, un seul appui) ----
+  var ask = null;
+  function launch(key, withRec) { // utilisé par les boutons ; start() reste l'appel direct
+    var f = feelToday(); if (/^abs/.test(key) || (f && f.e !== null)) return start(key, withRec); ask = { key: key, rec: withRec }; render(); var b = document.querySelector(".g-ask"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "center" });
   }
+  function askHtml() {
+    var ps = painSince(), b = function (v, t, main) { return '<button type="button" class="' + (main ? "btn-main" : "btn-outline") + '" data-g="ask|' + v + '">' + t + "</button>"; };
+    return '<div class="card g-pain g-ask" role="group" aria-label="Avant de démarrer"><h2>' + esc(DEF[ask.key].name) + " : comment va ton épaule ?</h2>" + (ps ? '<p class="muted">Tu l’avais notée gênée le ' + dayFr(ps) + ".</p>" : "") + '<div class="g-pain-b">' + b(0, "Rien à signaler", true) + b(1, "Sensible") + b(2, "Douloureuse") + b("mal", "Je suis malade") + '</div><button type="button" class="btn-sm btn-outline" data-g="ask|no">Retour</button></div>';
+  }
+  function askClick(v) {
+    var a = ask; ask = null; if (v === "no" || !a) return render(); if (v === "mal") { sickSet(true); render(); return toastMsg(SICK_TXT); }
+    if ((feelToday() || {}).e !== +v) feelSet("e", +v); if (+v === 2) { render(); return toastMsg(PAIN_TXT); } return start(a.key, a.rec);
+  }
+
+  // ---- Douleur pendant la séance : un bouton, trois appuis au plus, et Suivi le sait ----
+  function painView() { // { t, b: [[action, texte, principal]], p }
+    if (!g || !g.painAsk) return null; if (g.painAsk === 1) return { t: "Où as-tu mal ?", b: [["pain|ep", "À l’épaule", 1], ["pain|ot", "Ailleurs"], ["pain|no", "Fausse alerte"]], p: "Douleur dans la poitrine, malaise ou essoufflement anormal : arrête tout et appelle le 15 ou le 112." };
+    var ab = g.phase === "abs", it = curItem(), n = ab ? absDef(g.abs)[abState().k].n : it ? it.def.name : "cet exercice", B = [["pain|skip", "Passer " + n.toLowerCase(), 1]]; if (!ab) B.push(["pain|light", "Continuer, plus léger"]); B.push(["pain|stop", "Arrêter la séance"]);
+    return { t: g.painAsk === 2 ? "Épaule : que veux-tu faire ?" : "Que veux-tu faire ?", b: B, p: g.painAsk === 2 ? "La suite passe en mode épaule sensible : " + SHOULDER_TXT + ", abdos sans appui sur les bras." : ab ? "Si la douleur revient, arrête la séance." : "Plus léger : environ 20 % de moins et 3 répétitions en réserve. Si la douleur revient à la série suivante, passe l’exercice." };
+  }
+  function painHtml() { var v = painView(); return v ? '<div class="card g-pain" role="group" aria-label="Douleur"><h2>' + esc(v.t) + '</h2><div class="g-pain-b">' + v.b.map(function (x) { return '<button type="button" class="' + (x[2] ? "btn-main" : "btn-outline") + '" data-g="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") + '</div><p class="muted">' + esc(v.p) + "</p></div>" : ""; }
   function dropped(it) { return !!(it && it.drop); }
   // Épaule : les exercices pas encore commencés sont allégés ou retirés, comme un jour « épaule sensible »
   function painShoulder() {
     if (!((feelToday() || {}).e >= 1)) feelSet("e", 1); // une douleur déjà notée le matin n'est pas effacée
     g.items.forEach(function (it, i) { if (i <= g.i || it.sets.length || it.drop) return; var x = shoulderEx(Object.assign({}, it.def), false); if (x.skip) it.drop = "épaule"; else it.def = x; });
-    g.adapt = Object.assign({ level: "ok", why: [] }, g.adapt, { shoulder: true }); // pas de montée de charge après une séance gênée
+    absShoulder(); g.adapt = Object.assign({ level: "ok", why: [] }, g.adapt, { shoulder: true }); // pas de montée de charge après une séance gênée
   }
+  // Appui sur les bras : planche et gainage latéral retirés ; dead bug avec les jambes seules
+  function absShoulder() { g.absSkip = g.absSkip || {}; absDef(g.abs).forEach(function (a) { if (/^(planche|lateral)$/.test(a.h) && !g.absDone[a.n]) g.absSkip[a.n] = 1; }); g.absArms = 1; if (g.ab && g.phase === "abs") abFix(); }
+  function abFix() { var k = abNext(abState().k); if (k < 0) abSet("end"); else { g.ab.k = k; abSet("ready"); } }
   function painClick(w) {
-    var it = curItem(), e = it && it.def; if (w === "ask") { g.painAsk = 1; render(); var bx = document.querySelector(".g-pain"); if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: "center" }); return; } if (w === "no") { g.painAsk = 0; return render(); }
-    if (w === "ep" || w === "ot") { g.painAsk = w === "ep" ? 2 : 3; if (w === "ep") painShoulder(); else g.adapt = Object.assign({ level: "ok", shoulder: false, why: [] }, g.adapt); g.pain = (g.pain || []).concat([{ where: w === "ep" ? "épaule" : "autre", ex: e ? e.name : "", serie: it ? it.sets.length + 1 : 0, at: Date.now() }]); persist(); return render(); }
+    var it = curItem(), e = it && it.def, ab = g.phase === "abs", an = ab ? absDef(g.abs)[abState().k] : null; if (ab) e = { name: an.n, load: 0 }; if (w === "ask") { g.painAsk = 1; render(); var bx = document.querySelector(".g-pain"); if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: "center" }); return; } if (w === "no") { g.painAsk = 0; return render(); }
+    if (w === "ep" || w === "ot") { g.painAsk = w === "ep" ? 2 : 3; if (w === "ep") painShoulder(); else g.adapt = Object.assign({ level: "ok", shoulder: false, why: [] }, g.adapt); g.pain = (g.pain || []).concat([{ where: w === "ep" ? "épaule" : "autre", ex: e ? e.name : "", serie: ab ? abDone(an) + 1 : it ? it.sets.length + 1 : 0, at: Date.now() }]); persist(); return render(); }
     var last = g.pain && g.pain[g.pain.length - 1], sh = g.painAsk === 2; if (last) last.act = w === "skip" ? "exercice passé" : w === "light" ? "allégé" : "séance arrêtée"; g.painAsk = 0;
-    if (w === "skip") return skipExercise();
+    if (w === "skip" && ab) { var nm = last ? last.ex : an.n; absDef(g.abs).forEach(function (a) { if (a.n === nm && abDone(a) < a.s * (a.side ? 2 : 1)) { g.absSkip = g.absSkip || {}; g.absSkip[a.n] = 1; } }); abFix(); persist(); return render(); }
+    if (w === "skip") { it.hurt = 1; return skipExercise(); } // pas reproposé en fin de séance
     if (w === "light") { var x = Object.assign({}, e), cl = g.cur ? g.cur.load : e.load; if (sh && shoulderEx(Object.assign({}, e), true).skip) return skipExercise(); x.load = e.pull || e.id === "pompes_lest" ? 0 : gridLoad(cl, 0.8, e.step || 0); x.rir = "3"; x.rirMin = 3; it.def = x; if (g.cur) g.cur.load = x.load; setCurrent(); persist(); return render(); }
     if (w === "stop") return finish(true);
   }
   function painText(R) { return (R.pain || []).map(function (p) { return (p.where === "épaule" ? "épaule" : "gêne") + " pendant " + String(p.ex).toLowerCase() + (p.serie ? " (série " + p.serie + ")" : "") + (p.act ? " : " + p.act : ""); }).join(" ; "); }
   // Exercice passé : on peut y revenir, il est replacé à la fin de la séance
-  function skippedItems() { return g.items.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return x.i < g.i && !x.it.sets.length && !x.it.drop; }); }
+  function skippedItems() { return g.items.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return x.i < g.i && !x.it.sets.length && !x.it.drop && !x.it.hurt; }); }
   function redoItem(i) { var it = g.items[i]; if (!it || it.sets.length || it.drop) return; it.drop = "déplacé"; g.items.push({ def: it.def, sets: [], extra: it.extra || 0 }); if (g.phase === "abs") { g.i = g.items.length - 1; g.phase = needWarm(curItem()) ? "warm" : "set"; newCur(); setCurrent(); } persist(); render(); }
   function redoHtml() { var L = skippedItems(); return L.length ? '<div class="card"><p class="muted">Exercice passé. Y revenir plus tard dans la séance ?</p><div class="actions">' + L.map(function (x) { return '<button type="button" class="btn-sm btn-outline" data-g="redo|' + x.i + '">Refaire ' + esc(x.it.def.name.toLowerCase()) + "</button>"; }).join("") + "</div></div>" : ""; }
 
   // ---- Abdos guidés : exercice en cours, compte à rebours avant les exercices tenus, chrono, repos ----
   // g.ab = { k : exercice, m : "ready" | "lead" | "hold" | "rest" | "end", until, total } ; les séries faites restent dans g.absDone
   var AB_LEAD = 10, AB_RESTS = [20, 30, 45, 60, 75, 90];
-  function abTotal(a) { return a.s * (a.side ? 2 : 1); }
+  function abTotal(a) { return g.absSkip && g.absSkip[a.n] ? Math.min(abDone(a), a.s * (a.side ? 2 : 1)) : a.s * (a.side ? 2 : 1); }
   function abDone(a) { return g.absDone[a.n] || 0; }
   function abNext(from) { var L = absDef(g.abs), i, k; for (i = 0; i < L.length; i++) { k = (from + i) % L.length; if (abDone(L[k]) < abTotal(L[k])) return k; } return -1; }
   function abState() { if (!g.ab) { var k = abNext(0); g.ab = { k: Math.max(0, k), m: k < 0 ? "end" : "ready", until: 0, total: 0 }; } return g.ab; }
@@ -9539,7 +9588,7 @@ function bilanShare() {
   /* Ce qu'il faut afficher maintenant : même contenu sur la page et en mode salle */
   function abView() {
     var L = absDef(g.abs), s = abState(), a = L[s.k], per = a.hold ? a.hold + " s" : a.r + " rép.", left = s.until ? clock(Math.max(0, Math.ceil((s.until - Date.now()) / 1000))) : "";
-    var v = { m: s.m, step: "Exercice " + (s.k + 1) + "/" + L.length, name: a.n, label: abLabel(a), help: PROGRAMME.HELP[a.h] || null, note: s.note || "", clock: left || per, state: "", btns: [] };
+    var v = { m: s.m, step: "Exercice " + (s.k + 1) + "/" + L.length, name: a.n, label: abLabel(a), help: g.absArms && a.h === "deadbug" ? { pos: "sur le dos, genoux au-dessus des hanches, bras posés le long du corps.", cue: "souffle, colle le bas du dos au sol, allonge une jambe puis reviens lentement.", no: "bouger les bras tant que l’épaule est gênée." } : PROGRAMME.HELP[a.h] || null, note: s.note || "", clock: left || per, state: "", btns: [] };
     if (s.m === "end") { v.step = "Abdos " + g.abs; v.name = "Toutes les séries sont faites"; v.label = ""; v.help = null; v.clock = "✓"; v.btns = [["finish", "Terminer la séance", 1]]; }
     else if (s.m === "rest") { if (s.last != null) v.undo = "absm|" + s.last; v.state = "Repos"; v.name = "Ensuite : " + a.n + " · " + per; v.btns = [["ab30", "+30 s"], ["abskip", a.hold ? "Passer le repos" : "Repartir", 1]]; }
     else if (s.m === "lead") { v.state = "En position, départ dans"; v.btns = [["abstop", "Annuler"], ["abnow", "Partir", 1]]; }
@@ -9551,7 +9600,7 @@ function bilanShare() {
   function helpHtml(h) { return h ? '<div class="g-help"><p><b>Position :</b> ' + esc(h.pos) + "</p><p><b>Mouvement :</b> " + esc(h.cue) + "</p><p><b>À éviter :</b> " + esc(h.no) + "</p></div>" : ""; }
   function absHtml() {
     var v = abView(), s = abState(), h = '<div class="card g-rest g-abnow"><div class="g-banner">' + esc(v.step + (v.label ? " · " + v.label : "")) + '</div><div class="g-title">' + esc(v.name) + '</div><div class="muted">' + esc(v.state) + '</div><div class="g-clock" id="gAbClock">' + esc(v.clock) + "</div>" + (v.note ? '<p class="muted" role="status">' + esc(v.note) + "</p>" : "") +
-      '<div class="actions" style="justify-content:center;margin:12px 0">' + v.btns.map(function (b) { return '<button class="' + (b[2] ? "btn-main g-big" : "btn-outline") + '" data-g="' + b[0] + '">' + esc(b[1]) + "</button>"; }).join("") + "</div>" + helpHtml(v.help) + "</div>";
+      '<div class="actions" style="justify-content:center;margin:12px 0">' + v.btns.map(function (b) { return '<button class="' + (b[2] ? "btn-main g-big" : "btn-outline") + '" data-g="' + b[0] + '">' + esc(b[1]) + "</button>"; }).join("") + "</div>" + helpHtml(v.help) + (s.m === "end" ? "" : '<div class="actions" style="justify-content:center;margin-top:10px"><button class="btn-sm btn-outline g-aie" data-g="pain|ask">Douleur</button></div>') + "</div>";
     h += '<div class="card"><div class="section-head"><h2>Abdos ' + g.abs + '</h2></div><div class="opts"><label>Repos entre les séries<select id="gAbsRest">' + AB_RESTS.map(function (r) { return '<option value="' + r + '"' + (r === P.absRest ? " selected" : "") + ">" + r + " s</option>"; }).join("") + "</select></label></div>";
     absDef(g.abs).forEach(function (a, k) {
       h += '<div class="g-abs"><div><b>' + (k === s.k && s.m !== "end" ? "▸ " : "") + esc(a.n) + "</b><div class=\"muted\">" + a.s + " × " + (a.hold ? a.hold + " s" : a.r + " rép.") + (a.side ? " par côté" : "") + " · " + abDone(a) + "/" + abTotal(a) + ' faites</div></div><div class="actions">' +
@@ -9573,10 +9622,12 @@ function bilanShare() {
     if (half && made === 0 && stopped !== true && !confirm("Aucune série notée. Terminer quand même ?")) return;
     clearInterval(tickT); unwake(); var G = g, end = Date.now(), recId = G.polar.id;
     var sets = []; G.items.forEach(function (it) { it.sets.forEach(function (s) { sets.push(s); }); });
-    var abs = G.noAbs && !Object.keys(G.absDone).length ? [] : absDef(G.abs).map(function (a) { var d = G.absDone[a.n] || 0; return { name: a.n, done: d, target: a.s * (a.side ? 2 : 1), per: a.hold ? a.hold + " s" : a.r + " rép." }; });
-    var absA = G.deload || (G.noAbs && !Object.keys(G.absDone).length) ? [] : absAdvise(G.abs, G.absDone), adv = {}; if (!G.deload && !G.adapt) G.items.forEach(function (it) { var a = advice(it.def, it.sets, prevSets(G.key, it.def.id, G.date)); if (a) adv[it.def.id] = a; });
+    var abs = G.noAbs && !Object.keys(G.absDone).length ? [] : absDef(G.abs).map(function (a) { var d = G.absDone[a.n] || 0; return { name: a.n, done: d, target: abTotal(a), per: a.hold ? a.hold + " s" : a.r + " rép." }; });
+    var absA = G.deload || G.adapt || G.absSkip || (G.noAbs && !Object.keys(G.absDone).length) ? [] : absAdvise(G.abs, G.absDone), adv = {}; if (!G.deload && !G.adapt) G.items.forEach(function (it) { var a = advice(it.def, it.sets, prevSets(G.key, it.def.id, G.date)); if (a) adv[it.def.id] = a; });
     var R = { id: String(G.startMs), date: G.date, startMs: G.startMs, endMs: end, key: G.key, name: G.name, tag: G.tag, abs: G.abs, hrMax: G.hrMax || null, capteur: G.sensor || null, deload: !!G.deload, adapt: G.adapt || null, absLater: G.noAbs && !Object.keys(G.absDone).length ? G.abs : "", absAdvice: absA, polar: G.polar, sets: sets, absDone: abs, advice: adv }; if (half) R.half = [made, plan]; if (G.pain && G.pain.length) { R.pain = G.pain; R.note = "Douleur : " + painText(R); R.note = R.note.slice(0, 200); }
-    var l = done(); l.push(R); jset(KEY_DONE, l.slice(-150));
+    var l = done(); l.push(R);
+    if (!jset(KEY_DONE, l.slice(-150)) || !done().some(function (x) { return x.id === R.id; })) { // stockage plein : la séance reste ouverte et part dans un fichier
+      tickT = setInterval(tick, 250); wake(); showError("Stockage plein : la séance n’est pas encore enregistrée. Un fichier de secours est téléchargé. Libère de la place, puis touche de nouveau « Terminer »."); download(new Blob([JSON.stringify(R)], { type: "application/json" }), fileName(R)); return; }
     // Les recommandations de montée deviennent les cibles de la prochaine séance du même type
     var o = G.solo ? {} : (P.over[G.key] = P.over[G.key] || {}); Object.keys(adv).forEach(function (id) { if (adv[id].up) { o[id] = Object.assign(o[id] || {}, { load: adv[id].load }); } });
     if (!G.solo) { P.next = ORDER[(ORDER.indexOf(G.key) + 1) % 4]; P.nextAt = G.date; } if (R.absLater) { P.absPending = R.absLater; absSel = R.absLater; } else if (G.solo && P.absPending === G.abs) P.absPending = ""; saveP(); sdel(KEY_RUN);
@@ -9706,14 +9757,13 @@ function bilanShare() {
   }
   function pickHtml(c, e) { return (g.pick ? '<div class="g-pick" role="group" aria-label="Nombre de répétitions">' + pickRange(e).map(function (n) { return '<button type="button" class="btn-outline' + (n === c.reps ? " on" : "") + '" data-g="repsset|' + n + '">' + n + "</button>"; }).join("") + "</div>" : "") + '<div class="g-why">' + (c.touched || c.polarReps !== null || !c.why ? "" : c.reps + " répétitions préremplies : " + esc(c.why) + ". Corrige si besoin.") + "</div>"; }
   function adaptHtml(sd) {
-    if (sd.deload) return "";
     var ai = sd.adaptInfo, lab = { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[ai.level];
     return '<div class="g-adapt g-adapt-' + ai.level + '" role="status"><b>Forme du jour : ' + lab + '</b>' + (ai.why.length ? " · " + esc(ai.why.join(" · ")) : " · pas de mesure récente : réponds aux 3 questions") +
       '<div>' + (ai.on ? "Aujourd’hui : " + esc(adaptText(sd)) + "." : "Adaptation désactivée pour aujourd’hui.") + '</div>' + feelHtml() + '<div class="actions" style="margin-top:6px">' +
       '<button type="button" class="btn-sm btn-outline" data-g="adapt">' + (ai.on ? "Ignorer l’adaptation" : "Réactiver l’adaptation") + "</button></div></div>";
   }
   function homeHtml() {
-    nextFix(); var h = "", run = jget(KEY_RUN, null), key = P.next, sd = sessionDef(key); publishDay(sd);
+    if (ask) return askHtml(); nextFix(); var h = "", run = jget(KEY_RUN, null), key = P.next, sd = sessionDef(key); publishDay(sd);
     if (gNote) { h += '<div class="notice info"><span>' + esc(gNote) + "</span></div>"; gNote = ""; }
     else if (unsaved() && !BK.auto) h += '<div class="notice info"><span>' + unsaved() + ' séance(s) guidée(s) pas encore sauvegardée(s) hors du navigateur.</span><span class="actions" style="flex:none"><button class="btn-sm btn-main" data-g="bknow">Sauvegarder maintenant</button></span></div>';
     if (run && run.items) h += '<div class="notice info"><span>Séance en cours non terminée : ' + esc(run.name) + " du " + dayFr(run.date) + " (" + run.items.reduce(function (a, it) { return a + it.sets.length; }, 0) + ' séries saisies).</span><span class="actions" style="flex:none"><button class="btn-sm btn-main" data-g="resume">Reprendre</button><button class="btn-sm btn-outline" data-g="drop">Abandonner</button></span></div>';
@@ -9840,7 +9890,8 @@ function bilanShare() {
     var b = ev.target.closest("[data-g]"); if (!b) return; var a = b.getAttribute("data-g"), p = a.split("|"), c = g && g.cur;
     if (a === "adapt") { P.adaptOff = P.adaptOff === isoDay(Date.now()) ? "" : isoDay(Date.now()); saveP(); return render(); }
     if (a === "deloadon") { P.deload = true; saveP(); return render(); }
-    if (a === "start") return start($g("gSel").value, true);
+    if (p[0] === "ask") return askClick(p[1]);
+    if (a === "start") return launch($g("gSel").value, true);
     if (a === "startabs") return start("abs:" + ($g("gAbsSel") ? $g("gAbsSel").value : absSel), true);
     if (a === "resume") return resumeRun(jget(KEY_RUN, null));
     if (a === "drop") { if (confirm("Abandonner la séance en cours ?")) { sdel(KEY_RUN); render(); } return; }
@@ -9907,7 +9958,7 @@ function bilanShare() {
   var _rd = restDone; restDone = function (w) { return g ? false : _rd(w); }; // le repos est géré par la séance guidée
   document.addEventListener("visibilitychange", function () { if (g && document.visibilityState === "visible") wake(); });
   var host = $g("gBody"); host.addEventListener("click", onClick); host.addEventListener("change", onChange);
-  window.guided = { pickRange: pickRange, abView: function () { return abView(); }, absTick: abTick,
+  window.guided = { launch: launch, painView: painView, warmPull: warmPull, loadTxt: loadTxt, pickRange: pickRange, abView: function () { return abView(); }, absTick: abTick,
     nextKey: nextFix, infoOf: function (e, key) { return { help: PROGRAMME.HELP[e.id] || null, rir: e.rir || "", note: e.note || "", last: e.id ? lastText(e.id, key) : "" }; }, DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* refusé : sans conséquence */ }
   render();
@@ -9919,7 +9970,7 @@ setTab("today");
 (function () {
   var m = /[#&]go=([a-z]+)/.exec(location.hash || ""); if (!m) return; var g = m[1];
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sans effet */ }
-  if (g === "start") { setTab("plan"); guided.start(guided.nextKey(), true); }
+  if (g === "start") { setTab("plan"); guided.launch(guided.nextKey(), true); }
   else if (["plan", "free", "echo", "racket", "nordic", "live", "sessions", "form", "lift", "settings", "profile", "sensor"].indexOf(g) >= 0) setTab(g);
 })();
 

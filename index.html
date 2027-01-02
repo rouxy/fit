@@ -353,7 +353,8 @@ var Scene = (function () {
     if (d && SUM.lvl && d.lvl !== SUM.lvl) { if (d.lvl === "low" && p.k === "muscu") return { d: p.d, k: "repos", t: "Séance légère ou marche" }; if (SUM.lvl === "low" && p.k === "repos") return { d: p.d, k: "repos", t: "Ton ressenti a changé : ouvre Suivi" }; } return p;
   }
   function dayText(d) {
-    if (d.dl) return d.dl === 1 ? "Allègement en cours : −1 série, charges −10 %." : ""; if (d.off) return "Adaptation du jour désactivée dans Live.";
+    var sh = d.sick ? "Tu as noté « malade » aujourd’hui : pas de séance." : d.sh === 2 ? "Épaule douloureuse : pas de musculation du haut du corps aujourd’hui." : d.sh ? " Épaule sensible : tractions et pompes sans lest, ni élévations ni swings." : ""; if (d.dl && !d.off && (d.sick || d.sh === 2)) return sh;
+    if (d.dl) return (d.dl === 1 ? "Allègement en cours : −1 série, charges −10 %." : "") + (d.off ? "" : sh); if (d.off) return "Adaptation du jour désactivée dans Live.";
     var t = d.lvl === "low" ? "Récupération incomplète : −1 série et −10 % si tu t’entraînes." : d.lvl === "mid" ? "Récupération à surveiller : charges −5 %." : "";
     if (d.sick) return "Tu as noté « malade » aujourd’hui : pas de séance."; if (d.sh === 2) return "Épaule douloureuse : pas de musculation du haut du corps aujourd’hui."; if (d.sh) t += (t ? " " : "") + "Épaule sensible : tractions et pompes sans lest, ni élévations ni swings."; return t;
   }
@@ -364,12 +365,12 @@ var Scene = (function () {
     var box = $("now"); box.textContent = "";
     var key = nextKey(), nm = NAMES[key];
     var run = RUN && typeof RUN === "object" ? RUN : null;
-    var tp = !run && planToday(), day = today(), pain = !run && day && (day.sh === 2 || day.sick) && !day.off, rest = !run && (pain || (tp && tp.k !== "muscu" && tp.k !== "done")); // le titre et le gros bouton suivent l'avis du jour
-    var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : pain ? (day.sick ? "Repos : malade" : "Repos du haut du corps") : rest ? String(tp.t) : "Prochaine : " + nm[0])); if (!rest) h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
+    var tp = !run && planToday(), day = today(), pain = !run && day && (day.sh === 2 || day.sick) && !day.off, fait = !run && !pain && (tp && tp.k === "done" || json("polar-guidees", []).some(function (r) { return r && r.date === isoToday() && r.sets && r.sets.length && NAMES[r.key]; })), rest = !run && (pain || fait || (tp && tp.k !== "muscu" && tp.k !== "done")); // le titre et le gros bouton suivent l'avis du jour
+    var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : pain ? (day.sick ? "Repos : malade" : "Repos du haut du corps") : fait ? "Séance faite" : rest ? String(tp.t) : "Prochaine : " + nm[0])); if (!rest) h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
     var sub = "";
     if (run) sub = "Une séance guidée est en cours sur cet appareil.";
     else if (SUM && SUM.last) sub = "Dernière activité : " + SUM.last.n + ", " + dayFr(SUM.last.d) + ".";
-    if (rest) sub = "C’est l’avis du jour. Prochaine : " + nm[0] + ". " + sub;
+    if (fait) sub = "Repos ou marche facile. Prochaine : " + nm[0] + "."; else if (rest) sub = "C’est l’avis du jour. Prochaine : " + nm[0] + ". " + sub;
     if (SUM && SUM.bloc) sub += " " + SUM.bloc + ".";
     box.appendChild(el("p", "sub", sub || "Ta séance du cycle t’attend."));
     if (day && (day.key === key || pain) && !run && !(tp && tp.k === "done")) {
@@ -530,6 +531,7 @@ var Scene = (function () {
   $("btnSet").addEventListener("click", function () { location.hash = "#reglages"; viaBtn = true; });
   $("btnBack").addEventListener("click", function () { if (viaBtn) { viaBtn = false; history.back(); return; } try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sans effet */ } route(); window.scrollTo && window.scrollTo(0, 0); });
   window.addEventListener("hashchange", route);
+  try { sessionStorage.setItem("perflab-page", "index.html"); window.addEventListener("pageshow", function () { sessionStorage.setItem("perflab-page", "index.html"); }); } catch (e) { /* stockage indisponible */ }
   // Retour de l'appli Android et glissement de gauche à droite : ferme les réglages ; sur l'accueil, rien à fermer
   window.perflabBack = function () { if (!document.body.classList.contains("set")) return false; $("btnBack").click(); return true; };
   (function () { var x = null, y = 0; document.addEventListener("touchstart", function (e) { var t = e.target; x = e.touches.length === 1 && !(t.closest && t.closest("input,select,textarea,#todo")) ? e.touches[0].clientX : null; y = e.touches[0].clientY; }, { passive: true });
