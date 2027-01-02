@@ -212,7 +212,9 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
   var PLAN = json("polar-plan", {}), RUN = json("polar-guidee-en-cours", null);
   // Forme et charges du jour, écrites par Suivi et Live (mêmes règles) ; rien si elles datent d'un autre jour
   function today() { var o = json("perflab-day", null); return o && o.d === isoToday() ? o : null; }
-  function nextKey() { var s = SUM && SUM.next, g = json("polar-guidees", []), at = PLAN && (PLAN.nextAt || (Array.isArray(g) && g.length && g[g.length - 1].date)) || "", a = s && s.after || ""; if (PLAN && NAMES[PLAN.next] && !(a && a > at)) return PLAN.next; return s && NAMES[s.key] ? s.key : "pushA"; }
+  // Premiers jours d'un bloc : Push A tant qu'aucune séance n'a été faite ou choisie depuis son début (même règle que Suivi et Live)
+  function newBloc(last) { var b = json("suivi-bloc", null), st = b && /^\d{4}-\d\d-\d\d$/.test(b.start) ? b.start : ""; if (!st) return false; var n = Math.round((new Date(isoToday() + "T12:00:00") - new Date(st + "T12:00:00")) / 864e5); return n >= 0 && n < 7 && !(last && last >= st); }
+  function nextKey() { var s = SUM && SUM.next, g = json("polar-guidees", []), at = PLAN && (PLAN.nextAt || (Array.isArray(g) && g.length && g[g.length - 1].date)) || "", a = s && s.after || ""; if (newBloc(a > at ? a : at)) return "pushA"; if (PLAN && NAMES[PLAN.next] && !(a && a > at)) return PLAN.next; return s && NAMES[s.key] ? s.key : "pushA"; }
   function planToday() {
     var p = SUM && Array.isArray(SUM.plan) && Date.now() - SUM.t < 2 * 864e5 && SUM.plan.filter(function (x) { return x && x.d === isoToday(); })[0]; if (!p) return null; var d = today();
     if (d && SUM.lvl && d.lvl !== SUM.lvl) { if (d.lvl === "low" && p.k === "muscu") return { d: p.d, k: "repos", t: "Séance légère ou marche" }; if (SUM.lvl === "low" && p.k === "repos") return { d: p.d, k: "repos", t: "Ton ressenti a changé : ouvre Suivi" }; } return p;
@@ -220,7 +222,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
   function dayText(d) {
     if (d.dl) return d.dl === 1 ? "Allègement en cours : −1 série, charges −10 %." : ""; if (d.off) return "Adaptation du jour désactivée dans Live.";
     var t = d.lvl === "low" ? "Récupération incomplète : −1 série et −10 % si tu t’entraînes." : d.lvl === "mid" ? "Récupération à surveiller : charges −5 %." : "";
-    if (d.sh) t += (t ? " " : "") + (/^pull/.test(d.key) ? "Épaule sensible : arrête un tirage s’il fait mal." : "Épaule sensible : −10 % de plus sur les poussées et élévations."); return t;
+    if (d.sh === 2) return "Épaule douloureuse : pas de musculation du haut du corps aujourd’hui."; if (d.sh) t += (t ? " " : "") + "Épaule sensible : tractions et pompes sans lest, ni élévations ni swings."; return t;
   }
 
   function link(cls, href, txt, sub) { var a = el("a", cls); a.href = href; if (sub) { a.appendChild(el("span", null, txt)); a.appendChild(el("small", null, sub)); } else a.textContent = txt; return a; }
@@ -229,23 +231,24 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     var box = $("now"); box.textContent = "";
     var key = nextKey(), nm = NAMES[key];
     var run = RUN && typeof RUN === "object" ? RUN : null;
-    var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : "Prochaine : " + nm[0])); h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
+    var tp = !run && planToday(), day = today(), pain = !run && day && day.sh === 2 && !day.off, rest = !run && (pain || (tp && tp.k !== "muscu" && tp.k !== "done")); // le titre et le gros bouton suivent l'avis du jour
+    var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : pain ? "Repos du haut du corps" : rest ? String(tp.t) : "Prochaine : " + nm[0])); if (!rest) h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
     var sub = "";
     if (run) sub = "Une séance guidée est en cours sur cet appareil.";
     else if (SUM && SUM.last) sub = "Dernière activité : " + SUM.last.n + ", " + dayFr(SUM.last.d) + ".";
-    var tp = !run && planToday(), day = today(); if (tp && tp.k !== "muscu" && tp.k !== "done") sub = "Aujourd’hui : " + String(tp.t).toLowerCase() + ". " + sub;
+    if (rest) sub = "C’est l’avis du jour. Prochaine : " + nm[0] + ". " + sub;
     if (SUM && SUM.bloc) sub += " " + SUM.bloc + ".";
     box.appendChild(el("p", "sub", sub || "Ta séance du cycle t’attend."));
-    if (day && day.key === key && !run && !(tp && tp.k === "done")) {
+    if (day && (day.key === key || pain) && !run && !(tp && tp.k === "done")) {
       var dt = dayText(day); if (dt) box.appendChild(el("p", "sub adj", dt));
-      if (Array.isArray(day.ex) && day.ex.length) box.appendChild(el("p", "sub", day.ex.map(function (x) { return String(x.n) + " " + fr(+x.l, +x.l % 1 ? 1 : 0) + " kg × " + x.s + " séries"; }).join(" · ")));
+      if (!pain && Array.isArray(day.ex) && day.ex.length) box.appendChild(el("p", "sub", day.ex.map(function (x) { return String(x.n) + " " + fr(+x.l, +x.l % 1 ? 1 : 0) + " kg × " + x.s + " séries"; }).join(" · ")));
     }
     var r = el("div", "row");
-    r.appendChild(link("btn main", "polar.html#go=" + (run ? "plan" : "start"), run ? "▶ Reprendre" : "▶ Démarrer"));
-    r.appendChild(link("btn", "polar.html#go=plan", "Voir la séance"));
+    if (rest) { var ec = tp && tp.k === "echo" && !pain; r.appendChild(link("btn main", ec ? "polar.html#go=echo" : "polar.html#go=free", ec ? "▶ Echo Bike" : "▶ Marcher")); r.appendChild(link("btn", "polar.html#go=plan", "Voir " + nm[0])); }
+    else { r.appendChild(link("btn main", "polar.html#go=" + (run ? "plan" : "start"), run ? "▶ Reprendre" : "▶ Démarrer")); r.appendChild(link("btn", "polar.html#go=plan", "Voir la séance")); }
     box.appendChild(r);
     var t = $("tiles"); t.textContent = "";
-    [["▶", "Libre", "polar.html#go=free"], ["⌁", "Echo Bike", "polar.html#go=echo"], ["◈", "Raquette", "polar.html#go=racket"], ["∿", "Nordique", "polar.html#go=nordic"], ["◉", "Peser", "suivi.html#weight"], ["◔", "Repas", "suivi.html#nutrition"], ["▦", "Historique", "suivi.html#calendar"], ["⌖", "Cartes", "suivi.html#activities"]].forEach(function (x) {
+    [["▶", "Libre", "polar.html#go=free"], ["⌁", "Echo Bike", "polar.html#go=echo"], ["◈", "Squash", "polar.html#go=racket"], ["∿", "Nordique", "polar.html#go=nordic"], ["◉", "Peser", "suivi.html#weight"], ["◔", "Repas", "suivi.html#nutrition"], ["▦", "Historique", "suivi.html#calendar"], ["⌖", "Cartes", "suivi.html#activities"]].forEach(function (x) {
       var a = el("a", "tile"); a.href = x[2]; var i = el("i", null, x[0]); if (x[1] === "Repas") i.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 4-4 8h4"/></svg>'; i.setAttribute("aria-hidden", "true"); a.appendChild(i); a.appendChild(el("span", null, x[1])); a.setAttribute("title", x[1]); if (x[1] === "Peser") { a.setAttribute("role", "button"); a.onclick = function (e) { e.preventDefault(); weighOpen(); }; }
       t.appendChild(a);
     });

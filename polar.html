@@ -1375,7 +1375,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       <div class="actions echo-cfg"><label class="field">Programme <select id="echoProg"></select></label><label class="field">Puissance de référence (W) <input id="echoRef" type="number" min="40" max="600" step="5" inputmode="numeric"></label></div>
       <p class="echo-cfg" id="echoReco"></p><div class="actions echo-cfg"><button class="btn-sm btn-outline" id="echoPickInt">Prendre la séance conseillée</button><button class="btn-sm btn-outline" id="echoPickEnd">Endurance 45 min (à la place de la marche)</button><label class="field">Étape du bloc <select id="echoWeek"><option value="1">1 · 6 × 1 min</option><option value="2">2 · 5 × 2 min</option><option value="3">3 · 4 × 3 min</option><option value="4">4 · REHIT</option></select></label></div>
       <div class="actions echo-cfg" id="echoPersoBox" hidden><label class="field">Efforts <input id="echoPn" type="number" min="1" max="30" inputmode="numeric"></label><label class="field">Effort (s) <input id="echoPw" type="number" min="10" max="900" step="5" inputmode="numeric"></label><label class="field">Récupération (s) <input id="echoPr" type="number" min="5" max="600" step="5" inputmode="numeric"></label><label class="field">Intensité (% de la référence) <input id="echoPp" type="number" min="50" max="250" step="5" inputmode="numeric"></label></div>
-      <label class="field echo-cfg" id="echoKbBox" hidden>Exercices, un par ligne (sans rien au-dessus de la tête)<textarea id="echoKb" rows="6" style="width:100%" spellcheck="false"></textarea></label>
+      <label class="field echo-cfg" id="echoKbBox" hidden>Exercices, un par ligne (sans rien au-dessus de la tête)<textarea id="echoKb" rows="6" style="width:100%" spellcheck="false"></textarea><small id="echoKbMsg" role="status"></small></label>
       <div id="echoProf" class="echo-cfg"></div>
       <p id="echoDesc" class="echo-cfg"></p><p class="muted echo-cfg" id="echoPlan"></p>
       <p class="muted echo-cfg">Référence = la puissance moyenne que tu tiendrais environ 20 min, la même que dans Suivi. Les cibles d’effort partent de ta dernière séance du même type, sinon d’un pourcentage de cette référence. Garde les mains sous la hauteur des épaules.</p>
@@ -1436,7 +1436,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
       </div>
       <label class="check" id="nqRow"><input type="checkbox" id="sNqGyro"> Gyroscope du bras (cadence, amplitude, poussée) · à mettre sur l’avant-bras · analyse du geste après la sortie</label>
       <details id="flowBox"><summary>Enchaînement minuté</summary>
-        <div class="stack" style="margin-top:10px"><label>Un exercice par ligne, avec sa durée<textarea id="flowText" rows="6" style="width:100%" spellcheck="false"></textarea></label>
+        <div class="stack" style="margin-top:10px"><label>Un exercice par ligne, avec sa durée<textarea id="flowText" rows="6" style="width:100%" spellcheck="false"></textarea><small id="echoKbMsg" role="status"></small></label>
           <div class="opts"><button class="btn-sm btn-main" id="flowStart">▶ Lancer l’enchaînement</button><b id="flowState" role="status"></b></div>
           <p class="muted">Exemples de durée : « 45 », « 45 s », « 1:30 », « 2 min ». « ×3 » sur la dernière ligne répète la liste. L’enregistrement démarre tout seul ; chaque exercice est annoncé et marqué dans la séance.</p></div></details>
       <details id="ivBox"><summary>Fractionné</summary>
@@ -1607,7 +1607,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
     <div class="card"><div class="section-head"><h2>Réglages de la muscu libre</h2><button class="btn-sm btn-outline" id="mSample">Créer un exemple</button></div>
       <label class="field"><span>Poids du corps (kg)</span><input type="number" id="mBw" min="30" max="250" step="0.5"><span class="muted">Pour le volume des tractions, dips et pompes</span></label>
       <label class="check"><input type="checkbox" id="mVoice"> Compter les répétitions à voix haute</label><label class="check"><input type="checkbox" id="mAuto"> Détecter les séries sans toucher l’écran</label>
-      <div class="opts"><label>Nouvel exercice<input id="mNew" maxlength="60" style="width:200px"></label><label>Type<select id="mKind"><option value="2">Deux haltères</option><option value="1">Une seule charge</option><option value="corps">Poids du corps</option></select></label><button class="btn-sm btn-outline" id="mAdd">Ajouter</button></div><div id="mCustom"></div></div>
+      <div class="opts"><label>Nouvel exercice<input id="mNew" maxlength="60" style="width:200px"></label><label>Type<select id="mKind"><option value="2">Deux haltères</option><option value="1">Une seule charge</option><option value="corps">Poids du corps</option></select></label><button class="btn-sm btn-outline" id="mAdd">Ajouter</button></div><p class="muted" id="mNewMsg" role="status"></p><div id="mCustom"></div></div>
   </section>
 
   <section class="page" id="page-profile" hidden>
@@ -1649,7 +1649,7 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.28";
+var APP_VERSION = "6.29";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1678,7 +1678,7 @@ function localDate() { return isoOf(new Date()); }
 function weekStartIso(iso) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return isoOf(d); } // lundi de la semaine, AAAA-MM-JJ
 function weekStartMs(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); } // lundi 00:00, en ms
 function clock(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600); return (h ? h + ":" + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + pad(s % 60); }
-function fr(v, d) { return v.toLocaleString("fr-FR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+function fr(v, d) { v = typeof v === "number" ? v : v === null || v === undefined || v === "" ? NaN : Number(v); return v !== v ? "--" : v.toLocaleString("fr-FR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
 function f1(n) { return Number(n).toFixed(1).replace(".", ","); }
 function norm0(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 
@@ -2301,7 +2301,7 @@ var Viz = (function () {
    perflab-feel : { d, f: fatigue 1–3, c: courbatures 1–3, e: épaule 0/1 } ; perflab-feels : historique de 60 jours { date: {f,c,e} }. Jamais synchronisé. */
 function feelNorm(v) { // accepte aussi l'ancien format à un seul mot
   if (typeof v === "string") v = { bien: { f: 1, c: 1 }, normal: { f: 2, c: 1 }, fatigue: { f: 3, c: 2 }, epaule: { f: 2, c: 1, e: 1 } }[v];
-  if (!v || typeof v !== "object") return null; var n = function (x) { x = Number(x); return x >= 1 && x <= 3 ? x : 0; }, o = { f: n(v.f), c: n(v.c), e: v.e === 1 || v.e === 0 ? v.e : null };
+  if (!v || typeof v !== "object") return null; var n = function (x) { x = Number(x); return x >= 1 && x <= 3 ? x : 0; }, o = { f: n(v.f), c: n(v.c), e: v.e === 1 || v.e === 0 || v.e === 2 ? v.e : null };
   return o.f || o.c || o.e !== null ? o : null;
 }
 function feelToday() { var o = jget("perflab-feel", null); return o && o.d === isoDay(Date.now()) ? feelNorm(o.v || o) : null; }
@@ -2316,7 +2316,7 @@ function feelWeek() {
   Object.keys(h).forEach(function (d) { var a = (now - Date.parse(d + "T12:00:00")) / 864e5, x = h[d]; if (!(a >= 0 && a < 7) || !x || !(x.f || x.c)) return; n++; if (x.f === 3 || x.c === 3) hi++; }); return { n: n, hi: hi };
 }
 function feelHtml() {
-  var o = feelToday() || { f: 0, c: 0, e: null }, Q = [["f", "Fatigue", [[1, "Faible"], [2, "Normale"], [3, "Forte"]]], ["c", "Courbatures", [[1, "Aucune"], [2, "Légères"], [3, "Fortes"]]], ["e", "Épaule", [[0, "Rien à signaler"], [1, "Sensible"]]]];
+  var o = feelToday() || { f: 0, c: 0, e: null }, Q = [["f", "Fatigue", [[1, "Faible"], [2, "Normale"], [3, "Forte"]]], ["c", "Courbatures", [[1, "Aucune"], [2, "Légères"], [3, "Fortes"]]], ["e", "Épaule", [[0, "Rien à signaler"], [1, "Sensible"], [2, "Douloureuse"]]]];
   return '<div class="feel">' + Q.map(function (q) { return '<div class="feel-q" role="group" aria-label="' + q[1] + '"><span>' + q[1] + "</span>" + q[2].map(function (a) { return '<button type="button" data-feel="' + q[0] + "|" + a[0] + '" aria-pressed="' + (o[q[0]] === a[0]) + '">' + a[1] + "</button>"; }).join("") + "</div>"; }).join("") + "</div>";
 }
 document.addEventListener("click", function (e) {
@@ -2346,7 +2346,7 @@ var PROGRAMME = (function () {
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
     pullA: { name: "Pull A", tag: "force", abs: "B", ex: [
-      { id: "tractions_sup", name: "Tractions supination", pull: "s", sets: 4, lo: 7, hi: 8, load: 5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon" },
+      { id: "tractions_sup", name: "Tractions supination", pull: "s", sets: 4, lo: 7, hi: 8, load: 5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
       { id: "rowing_barre", name: "Rowing barre", re: "^rowing", sets: 3, lo: 8, hi: 10, load: 50, step: 2, rest: 120, rir: "2", rirMin: 2, polar: "bon", warm: 1 },
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 8, hi: 10, load: 60, step: 2, rest: 120, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
       { id: "curl_ez", name: "Curl barre EZ", re: "^curl barre", sets: 3, lo: 8, hi: 10, load: 31, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
@@ -2358,7 +2358,7 @@ var PROGRAMME = (function () {
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
     pullB: { name: "Pull B", tag: "hypertrophie", abs: "D", ex: [
-      { id: "tractions_pro", name: "Tractions pronation", pull: "p", sets: 4, lo: 6, hi: 8, load: 2.5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon" },
+      { id: "tractions_pro", name: "Tractions pronation", pull: "p", sets: 4, lo: 6, hi: 8, load: 2.5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
       { id: "rowing_barre", name: "Rowing barre", re: "^rowing", sets: 3, lo: 10, hi: 12, load: 48, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "bon", warm: 1 },
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 10, hi: 12, load: 56, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
       { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
@@ -2443,6 +2443,11 @@ function deloadOf(ex) {
 function shoulderRisk(name) {
   var t = String(name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   if (/nuque|behind (the )?neck/.test(t)) return { level: "stop", msg: "mouvement derrière la nuque : écarté par le garde-fou épaules" };
+  if (/swings? (americain|american|overhead|complet)|(americain|american) swing/.test(t)) return { level: "stop", msg: "la kettlebell finit au-dessus de la tête : fais un swing à hauteur de poitrine" };
+  if (/rotations? externes?|external rotation|cuban/.test(t)) return { level: "stop", msg: "rotation externe : à ne faire qu’avec ton kiné" };
+  if (/\bcleans?\b|epaules?(?= (a la )?kettlebell)|high pull|tirage haut|turkish|get ?up|releve turc|windmill|moulin|\bhalos?\b|muscle ?up|bottoms? up|kipping|butterfly (pull|traction)|waiter/.test(t)) return { level: "stop", msg: "mouvement au-dessus de la tête ou en rotation forcée : écarté par le garde-fou épaules" };
+  if (/(tractions?|pull ?ups?|tirages?) .*(large|wide)/.test(t)) return { level: "limit", msg: "prise large : écarte peu les mains, à la largeur des épaules" };
+  if (/\becartes?\b|\bfl(y|ies|yes)\b|butterfly/.test(t)) return { level: "limit", msg: "ouvre peu les bras, coudes fléchis, sans descendre derrière le buste" };
   if (/triceps/.test(t) && !/tete|overhead|nuque/.test(t)) return null;
   if (/militaire|military|overhead|au dessus de la tete|shoulder press|presse?s? (a |aux? |d |des )?epaules?|developpes? .*(epaules?|assis|arnold|debout|vertical)|arnold|push press|jerk|snatch|arraches?|thrusters?|epaule jete|clean and press|poirier|handstand|pike push|(tirage|rowing) (au |du )?menton|upright row|(kettlebell|kb) press|pull ?overs?|landmine press debout/.test(t)) return { level: "stop", msg: "mouvement au-dessus de la tête : écarté par le garde-fou épaules" };
   if (/elevations? (laterales?|frontales?)|(lateral|front|side) raises?|oiseau|reverse fly/.test(t)) return { level: "limit", msg: "monte seulement jusqu’à hauteur d’épaule" };
@@ -2452,7 +2457,7 @@ function shoulderRisk(name) {
 
 /* ---- Plan adaptatif : la séance du jour s'ajuste à la récupération mesurée (Suivi) et au ressenti ----
    Niveaux : « ok » séance telle que prévue · « mid » allégée (charges −5 %, 1 répétition de plus en réserve) · « low » courte (comme une semaine d'allègement : −1 série, −10 %, RIR 3–4).
-   Épaule sensible : charges −10 % sur les poussées et élévations, sans toucher au reste. Aucune progression de charge n'est enregistrée pendant une séance adaptée. */
+   Épaule sensible : tractions et pompes sans lest, couché −10 %, pas d’élévations ni de swings, RIR 3. Épaule douloureuse : pas de musculation du haut du corps. Aucune progression de charge n'est enregistrée pendant une séance adaptée. */
 function adaptDays(a, b) { var x = Date.parse(a), y = Date.parse(b); return isNaN(x) || isNaN(y) ? 99 : Math.round((y - x) / 864e5); }
 /* Le ressenti passe avant les mesures : il suit mieux la charge d'entraînement (Saw et coll., 2016). Mesures : 0, 1 ou 2 signaux. */
 function adaptLevel(c) {
@@ -2467,8 +2472,8 @@ function adaptLevel(c) {
     if (hard === 2) { lv = 2; t = "tu te sens fatigué, fortes courbatures"; } else if (hard) lv = Math.min(2, lv + 1); else lv = Math.max(0, lv - 1);
     why.unshift(t);
   }
-  var sh = !!(f && f.e === 1); if (sh) why.unshift("épaule sensible");
-  return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
+  var sh = !!(f && f.e >= 1), pain = !!(f && f.e === 2); if (sh) why.unshift(pain ? "épaule douloureuse" : "épaule sensible"); if (pain) lv = 2;
+  return { level: ["ok", "mid", "low"][lv], shoulder: sh, pain: pain, why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
 }
 /* Reprise après plus de 4 semaines sans l'exercice : environ 10 % de moins ; un palier de moins si la charge s'ajoute au poids du corps */
 function comebackLoad(def, load) { if (!(load > 0) || !(def.step > 0)) return load; return def.pull || def.id === "pompes_lest" ? Math.max(0, Math.round((load - def.step) * 100) / 100) : gridLoad(load, 0.9, def.step); }
@@ -2483,12 +2488,22 @@ function deloadDecide(c) {
   if (c.drops >= 2 || c.hi >= 3 || (c.streak >= 8 && !c.bloc)) return "À envisager";
   return "Pas nécessaire";
 }
+/* Épaule sensible : chaque exercice du haut du corps est allégé ou retiré (skip), tirages compris */
+function shoulderEx(o, low) {
+  var n = String(o.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), r3 = function () { if (!(o.rirMin >= 3)) { o.rir = "3"; o.rirMin = 3; } }, say = function (t) { o.note = (o.note ? o.note + ". " : "") + t; };
+  if (/elevation|swing|oiseau|dips|ecarte/.test(n)) { o.skip = 1; return o; }
+  if (o.pull || /^tractions?/.test(n)) { o.load = 0; if (!low) o.sets = Math.max(1, o.sets - 1); r3(); say("Épaule sensible : sans lest, arrête au moindre pincement (rowing léger à la place)"); return o; }
+  if (/^pompes/.test(n)) { o.load = 0; r3(); say("Épaule sensible : sans lest, coudes près du corps"); return o; }
+  if (/developpe/.test(n)) { if (o.load > 0) o.load = gridLoad(o.load, 0.9, o.step); r3(); return o; }
+  if (/rowing|curl|tirage|triceps/.test(n)) r3(); return o;
+}
+var SHOULDER_TXT = "tractions et pompes sans lest, couché −10 %, ni élévations ni swings, RIR 3";
+var PAIN_TXT = "Pas de musculation du haut du corps aujourd’hui : marche, ou vélo avec les jambes seules. Si la douleur dure, revient la nuit ou limite tes gestes, vois ton médecin ou ton kiné.";
 function adaptEx(x, ad) {
   var o = Object.assign({}, x);
   if (ad.level === "low") Object.assign(o, deloadOf(o));
   else if (ad.level === "mid") { if (o.load > 0 && o.step > 0) o.load = gridLoad(o.load, 0.95, o.step); o.rirMin = Math.max(o.rirMin || 1, 2); o.rir = "2–3"; }
-  if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = gridLoad(o.load, 0.9, o.step);
-  return o;
+  return ad.shoulder ? shoulderEx(o, ad.level === "low") : o;
 }
 
 /* ---- Une seule source pour les cibles : Suivi les calcule et les publie (perflab-targets), Live les reprend ----
@@ -2538,6 +2553,8 @@ function blocWeek(iso, st) {
   var i = Math.floor(blocDiff(st.start, iso) / 7); if (i >= BLOC_WEEKS) return { over: true };
   return Object.assign({ i: i + 1, n: st.n }, BLOC_PHASES[i]);
 }
+/* Un nouveau bloc commence par Push A : vrai tant qu'aucune séance n'a été faite, ni choisie, depuis son premier jour (last : date de la dernière) */
+function blocFresh(last, iso) { var st = blocState(), w = blocWeek(iso || isoDay(Date.now()), st); return !!(w && w.i === 1 && !(last && last >= st.start)); }
 /* Dates (7 jours) des semaines allégées passées, en cours ou prévues : { "2027-02-08": 1, … } */
 function blocDeloadDates(st) {
   st = st || blocState(); var m = {}, add = function (start, end) { for (var i = 35; i < 42; i++) { var d = blocAdd(start, i); if (!end || d < end) m[d] = 1; } };
@@ -2669,7 +2686,8 @@ var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit",
 function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
 /* Exercices des séances mixtes : choisis par toi, sinon quatre gestes sans rien au-dessus de la tête */
 var ECHO_KB = ["Swing à deux mains", "Goblet squat", "Rowing kettlebell, change de bras à mi-temps", "Soulevé de terre"];
-function echoKb(txt) { var c = txt === undefined ? echoCfgGet().kb : txt, a = (Array.isArray(c) ? c : String(c || "").split(/[;\n]/)).map(function (x) { return String(x).trim().slice(0, 50); }).filter(Boolean).slice(0, 8); return a.length ? a : ECHO_KB.slice(); }
+function echoKbBad(x) { var r = typeof shoulderRisk === "function" ? shoulderRisk(x) : null; return r && r.level === "stop" ? r.msg : ""; } // garde-fou épaules : jamais dans une séance
+function echoKb(txt) { var c = txt === undefined ? echoCfgGet().kb : txt, a = (Array.isArray(c) ? c : String(c || "").split(/[;\n]/)).map(function (x) { return String(x).trim().slice(0, 50); }).filter(function (x) { return x && !echoKbBad(x); }).slice(0, 8); return a.length ? a : ECHO_KB.slice(); }
 function echoMix(P, n, bike, lo, hi, kb, tr) { var E = echoKb(); for (var i = 1; i <= n; i++) { var ex = E[(i - 1) % E.length]; P.push({ kind: "work", d: bike, lo: lo, hi: hi, rep: i, n: n }); P.push({ kind: "trans", d: tr, lo: 0, hi: null, free: true, rep: 0, n: 0, ex: "Descends : " + ex }); P.push({ kind: "kb", d: kb, lo: 0, hi: null, free: true, rep: i, n: n, ex: ex }); P.push({ kind: "trans", d: tr, lo: 0, hi: null, free: true, rep: 0, n: 0, ex: "Remonte sur le vélo" }); } }
 function echoBuild(id, ref) {
   var P = [], add = function (kind, d, lo, hi, rep, n) { P.push({ kind: kind, d: d, lo: lo, hi: hi, rep: rep || 0, n: n || 0 }); }, rep = function (n, wd, wlo, whi, rd, rlo, rhi) { for (var i = 1; i <= n; i++) { add("work", wd, wlo, whi, i, n); if (i < n || rd <= 60) add("rest", rd, rlo, rhi, i, n); } };
@@ -3576,14 +3594,14 @@ function hrDialOpts(hr, z) {
 // ================= ACTIVITÉS : une seule table, d'où viennent les noms, les réglages affichés et les mesures utiles =================
 // g : groupe · gps : sortie suivie au GPS · pas : compteur de pas et allure à pied · kmh : vitesse plutôt qu'allure · iv : fractionné · flow : enchaînement minuté · page : a son propre écran
 var SPORTS = {
-  marche: { n: "Marche", g: "pied", gps: 1, pas: 1 }, rando: { n: "Randonnée", g: "pied", gps: 1, pas: 1 },
+  marche: { n: "Marche", g: "pied", gps: 1, pas: 1 }, rando: { n: "Randonnée", g: "pied", gps: 1, pas: 1 }, neige: { n: "Raquettes à neige", g: "pied", gps: 1, pas: 1 },
   nordique: { n: "Marche nordique", g: "pied", gps: 1, pas: 1, iv: 1 }, course: { n: "Course", g: "pied", gps: 1, pas: 1, iv: 1 },
-  velo: { n: "Vélo", g: "glisse", gps: 1, kmh: 1, iv: 1 }, ski: { n: "Ski de fond", g: "glisse", gps: 1, kmh: 1, iv: 1 },
+  velo: { n: "Vélo", g: "glisse", gps: 1, kmh: 1, iv: 1 }, ski: { n: "Ski de fond", g: "glisse", gps: 1, kmh: 1, iv: 1 }, skirando: { n: "Ski de randonnée", g: "glisse", gps: 1, kmh: 1 },
   echo: { n: "Echo Bike", g: "cardio", page: "echo", mod: "velo" }, rameur: { n: "Rameur", g: "cardio", iv: 1 }, corde: { n: "Corde à sauter", g: "cardio", iv: 1, flow: 1 }, tapis: { n: "Tapis de course", g: "cardio", pas: 1, iv: 1 }, circuit: { n: "Circuit, HIIT", g: "cardio", iv: 1, flow: 1 },
   muscu: { n: "Musculation", g: "force", mod: "muscu" }, pilates: { n: "Pilates", g: "force", flow: 1 }, yoga: { n: "Yoga", g: "force", flow: 1 }, mobilite: { n: "Mobilité", g: "force", flow: 1 },
-  raquette: { n: "Raquette", g: "autre", page: "racket", mod: "raquette" }, autre: { n: "Autre sport", g: "autre", gps: 1, pas: 1, iv: 1, flow: 1 }, interieur: { n: "Autre, en intérieur", g: "autre", iv: 1, flow: 1 }, jour: { n: "Quotidien", g: "autre", pas: 1 }
+  raquette: { n: "Squash, padel, tennis", g: "autre", page: "racket", mod: "raquette" }, autre: { n: "Autre sport", g: "autre", gps: 1, pas: 1, iv: 1, flow: 1 }, interieur: { n: "Autre, en intérieur", g: "autre", iv: 1, flow: 1 }, jour: { n: "Quotidien", g: "autre", pas: 1 }
 };
-var SPORT_GROUPS = [["pied", "Dehors, à pied"], ["glisse", "Dehors, glisse et roues"], ["cardio", "Dedans, cardio"], ["force", "Dedans, force et mobilité"], ["autre", "Raquette et autres"]];
+var SPORT_GROUPS = [["pied", "Dehors, à pied"], ["glisse", "Dehors, glisse et roues"], ["cardio", "Dedans, cardio"], ["force", "Dedans, force et mobilité"], ["autre", "Squash et autres"]];
 function sportOf(id) { return Object.prototype.hasOwnProperty.call(SPORTS, id) ? SPORTS[id] : SPORTS.autre; }
 // Réglages gardés pour chaque activité ; une activité jamais utilisée part sans zone ni plafond, avec les sons habituels
 var SPORT_KEYS = ["zone", "cap", "alert", "extras", "nqGyro", "warm", "work", "rest", "reps", "cool", "flow"];
@@ -4517,7 +4535,8 @@ function rnText(h) { if (!h) return ""; try { return new DOMParser().parseFromSt
 function rnGeoList(g, j) {
   return ((j && j.results) || []).map(function (x) {
     var d = x.departure_geom; if (!Array.isArray(d) || !isFinite(d[0]) || !isFinite(d[1]) || !(x.length_2d > 0)) return null;
-    return { k: "g" + g.h + x.id, src: "geo", g: g, id: x.id, name: rnText(x.name).slice(0, 90) || "Sans nom", lat: d[1], lon: d[0], m: x.length_2d, up: isFinite(x.ascent) && x.ascent !== null ? Math.round(x.ascent) : null, max: x.max_elevation || null, hrs: x.duration > 0 ? x.duration : null, lv: x.difficulty > 0 ? Math.min(4, x.difficulty - g.d) : null, kind: g.l.indexOf(x.route) >= 0 ? "boucle" : g.a.indexOf(x.route) >= 0 ? "aller-retour" : "", teaser: rnText(x.description_teaser).slice(0, 220) };
+    var N = function (v) { v = v === null || v === undefined || v === "" ? NaN : Number(v); return isFinite(v) ? v : null; }, up = N(x.ascent), mx = N(x.max_elevation), hr = N(x.duration), lv = N(x.difficulty), id = String(x.id).replace(/[^\w-]/g, ""); // rien que des nombres : ces réponses viennent d'ailleurs
+    return { k: "g" + g.h + id, src: "geo", g: g, id: id, name: rnText(x.name).slice(0, 90) || "Sans nom", lat: +d[1], lon: +d[0], m: +x.length_2d, up: up === null ? null : Math.round(up), max: mx ? Math.round(mx) : null, hrs: hr > 0 ? hr : null, lv: lv > 0 ? Math.min(4, lv - g.d) : null, kind: g.l.indexOf(x.route) >= 0 ? "boucle" : g.a.indexOf(x.route) >= 0 ? "aller-retour" : "", teaser: rnText(x.description_teaser).slice(0, 220) };
   }).filter(Boolean);
 }
 // OpenStreetMap : d'abord la liste des itinéraires et leur longueur, puis le tracé des seuls retenus. Les grandes traversées (GR, sentiers européens) sont laissées de côté.
@@ -4528,7 +4547,7 @@ function rnOsmPick(j, p, km0, km1, max) {
   ((j && j.elements) || []).forEach(function (e) {
     if (e.type !== "relation" || !e.tags || !e.bounds) return; var T = e.tags, L = len[e.id]; if (!(L >= Math.max(1000, km0 * 450)) || L > km1 * 1150) return; // un aller-retour peut n'être tracé qu'à l'aller
     if (L < 4000 && / [-–] /.test(T.name) && !T.operator && !T.website && !T.ref) return; // simple liaison entre deux poteaux
-    var b = e.bounds; out.push({ id: e.id, far: haversine(p.lat, p.lon, Math.max(b.minlat, Math.min(b.maxlat, p.lat)), Math.max(b.minlon, Math.min(b.maxlon, p.lon))) });
+    var b = e.bounds; out.push({ id: +e.id, far: haversine(p.lat, p.lon, Math.max(b.minlat, Math.min(b.maxlat, p.lat)), Math.max(b.minlon, Math.min(b.maxlon, p.lon))) });
   });
   return out.sort(function (a, b) { return a.far - b.far; }).slice(0, max).map(function (x) { return x.id; });
 }
@@ -4567,7 +4586,7 @@ function rnFilter(L, p, f) {
   L = L.filter(function (x) { return x.src === "geo" || !L.some(function (g) { return g.src === "geo" && haversine(g.lat, g.lon, x.lat, x.lon) < 400 && Math.abs(g.m - x.m) < 0.12 * g.m; }); });
   return L.filter(function (x) { return x.far <= f.km * 1000 * 1.05 && x.m >= f.lo * 1000 && x.m <= f.hi * 1000 && (!f.loop || x.kind === "boucle") && (x.up === null || x.up <= f.up); }).sort(function (a, b) { return a.far - b.far; });
 }
-function rnGeoPts(G) { var q = function (c) { return { lat: c[1], lon: c[0], alt: isFinite(c[2]) ? c[2] : null }; }; if (!G || !Array.isArray(G.coordinates)) return []; return G.type === "MultiLineString" ? rnStitch(G.coordinates.map(function (l) { return l.map(q); })).pts : G.type === "LineString" ? G.coordinates.map(q) : []; }
+function rnGeoPts(G) { var q = function (c) { return { lat: +c[1], lon: +c[0], alt: c[2] !== null && c[2] !== undefined && isFinite(c[2]) ? +c[2] : null }; }; if (!G || !Array.isArray(G.coordinates)) return []; return G.type === "MultiLineString" ? rnStitch(G.coordinates.map(function (l) { return l.map(q); })).pts : G.type === "LineString" ? G.coordinates.map(q) : []; }
 function rnGpx(name, P) { return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Performance Lab" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>' + xml(name) + "</name><trkseg>\n" + P.map(function (q) { return '<trkpt lat="' + q.lat.toFixed(6) + '" lon="' + q.lon.toFixed(6) + '">' + (typeof q.alt === "number" ? "<ele>" + q.alt.toFixed(1) + "</ele>" : "") + "</trkpt>"; }).join("\n") + "\n</trkseg></trk>\n</gpx>\n"; }
 function rnSketch(P) { // tracé seul, sans fond de carte
   var W = 320, H = 150, la = P.map(function (q) { return q.lat; }), lo = P.map(function (q) { return q.lon; }), a0 = Math.min.apply(null, la), a1 = Math.max.apply(null, la), o0 = Math.min.apply(null, lo), o1 = Math.max.apply(null, lo), c = Math.cos((a0 + a1) / 2 * Math.PI / 180), k = Math.min((W - 24) / Math.max(1e-6, (o1 - o0) * c), (H - 24) / Math.max(1e-6, a1 - a0)), X = function (q) { return (W / 2 + (q.lon - (o0 + o1) / 2) * c * k).toFixed(1); }, Y = function (q) { return (H / 2 - (q.lat - (a0 + a1) / 2) * k).toFixed(1); }, s = Math.max(1, Math.ceil(P.length / 400)), z = P[P.length - 1];
@@ -5811,7 +5830,7 @@ function initEcho() {
   $("echoMusTest").onclick = function () { if (mus.live) { musStop(); return; } var was = mus.on; mus.on = true; unlockAudio(); musStart(); musPhase({ kind: "work", lo: 1.3 }); setTimeout(function () { musPhase({ kind: "rest" }); }, 7000); setTimeout(function () { if (!echo.run) musStop(); mus.on = was; }, 14000); };
   $("echoWeek").onchange = function () { echoSave({ step: { i: +$("echoWeek").value - 1, s: Date.now() } }); echoPlanText(); };
   var pf = { echoPn: "n", echoPw: "work", echoPr: "rest", echoPp: "pct" }, pv = echoPerso(); Object.keys(pf).forEach(function (id) { $(id).value = pv[pf[id]]; $(id).onchange = function () { var c = echoPerso(); c[pf[id]] = +$(id).value; c = echoPerso(c); $(id).value = c[pf[id]]; echoSave({ perso: c }); echoPlanText(); }; });
-  $("echoKb").value = echoKb().join("\n"); $("echoKb").onchange = function () { var a = echoKb($("echoKb").value); $("echoKb").value = a.join("\n"); echoSave({ kb: a }); $("echoTimeline").dataset.sig = ""; echoPlanText(); };
+  $("echoKb").value = echoKb().join("\n"); $("echoKb").onchange = function () { var bad = String($("echoKb").value).split(/[;\n]/).map(function (x) { return x.trim(); }).filter(function (x) { return x && echoKbBad(x); }); $("echoKbMsg").textContent = bad.length ? "Retiré : " + bad.map(function (x) { return x + " (" + echoKbBad(x) + ")"; }).join(" ; ") + "." : ""; var a = echoKb($("echoKb").value); $("echoKb").value = a.join("\n"); echoSave({ kb: a }); $("echoTimeline").dataset.sig = ""; echoPlanText(); };
   $("echoPickInt").onclick = function () { echo.prog = echoReco().id; $("echoProg").value = echo.prog; echoSave(); echoPlanText(); $("echoTimeline").dataset.sig = ""; };
   $("echoPickEnd").onclick = function () { echo.prog = "z2l"; $("echoProg").value = echo.prog; echoSave(); echoPlanText(); $("echoTimeline").dataset.sig = ""; };
   $("echoGo").onclick = function () { return echoStart(); }; $("echoLap").onclick = echoLap; $("echoPause").onclick = echoPause;
@@ -8002,7 +8021,7 @@ async function renderLiftTab() {
   $("mCustom").innerHTML = liftCfg.custom.map(function (c) { return '<span class="chip">' + esc(c.name) + ' <button class="btn-sm btn-ghost" data-id="' + esc(c.id) + '" aria-label="Retirer">✕</button></span>'; }).join("");
   $("mCustom").querySelectorAll("button").forEach(function (b) { b.onclick = function () { liftCfg.custom = liftCfg.custom.filter(function (c) { return c.id !== b.dataset.id; }); if (!exercises().some(function (x) { return x.id === liftCfg.ex; })) liftCfg.ex = "dc_halt"; liftView = null; saveLift(); liftFields(); renderLiftTab(); }; });
 }
-function addExercise() { var n = $("mNew").value.trim().slice(0, 60); if (!n) return; var k = $("mKind").value, id = "c_" + Date.now().toString(36); liftCfg.custom.push(Object.assign({ id: id, name: n }, k === "corps" ? { kind: "corps", k: 1 } : { kind: "halteres", n: +k })); $("mNew").value = ""; liftView = id; saveLift(); liftFields(); renderLiftTab(); }
+function addExercise() { var n = $("mNew").value.trim().slice(0, 60); if (!n) return; var rk = shoulderRisk(n); $("mNewMsg").textContent = rk ? (rk.level === "stop" ? "Non ajouté : " : "Ajouté. Attention : ") + rk.msg + "." : ""; if (rk && rk.level === "stop") return; var k = $("mKind").value, id = "c_" + Date.now().toString(36); liftCfg.custom.push(Object.assign({ id: id, name: n }, k === "corps" ? { kind: "corps", k: 1 } : { kind: "halteres", n: +k })); $("mNew").value = ""; liftView = id; saveLift(); liftFields(); renderLiftTab(); }
 
 // ---- Simulation (démo et séance d'exemple) ----
 function armAcc(a, ns) { var s = Math.sin(a), c = Math.cos(a); return [Math.round(1000 * (0.7 * s + 0.714 * c) + noise(ns)), Math.round(noise(ns)), Math.round(1000 * (0.7 * c - 0.714 * s) + noise(ns))]; }
@@ -8292,7 +8311,7 @@ function renderToday() {
   var connected = state === "connected" || state === "demo";
   if (run) {
     h += '<div class="card today-hero"><p class="eyebrow-s">En cours</p><h2>' + esc(run.name) + '</h2><p class="muted">Séance guidée démarrée à ' + new Date(run.startMs).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + '.</p><div class="actions"><button class="btn-main g-big" data-today="plan">▶ Reprendre la séance</button></div></div>';
-  } else if (P && G.DEF[P.next]) {
+  } else if (P && G.DEF[G.nextKey()]) {
     var d = G.DEF[P.next], sd = G.sessionDef(P.next);
     h += '<div class="card today-hero"><p class="eyebrow-s">Prochaine séance du cycle</p><h2>' + esc(d.name) + ' <span class="badge">' + esc(d.tag) + '</span></h2>' +
       '<p class="muted">' + sd.ex.length + ' exercices : ' + sd.ex.slice(0, 3).map(function (e) { return esc(e.name); }).join(", ") + (sd.ex.length > 3 ? "…" : "") + (sd.deload ? " · semaine d’allègement" : "") + '</p>' +
@@ -8314,7 +8333,7 @@ function renderToday() {
   host.addEventListener("click", function (e) {
     var b = e.target.closest("[data-today]"); if (!b) return; var a = b.dataset.today;
     if (a === "connect") { connect(); return; }
-    if (a === "start") { setTab("plan"); guided.start(guided.state().P.next, true); return; }
+    if (a === "start") { setTab("plan"); guided.start(guided.nextKey(), true); return; }
     setTab(a);
   });
   var _rh = renderHeader; renderHeader = function () { _rh(); if (tab === "today") renderToday(); };
@@ -9000,19 +9019,23 @@ function bilanShare() {
   function sessionDef(key, raw) {
     var d = DEF[key], o = P.over[key] || {}, wk = raw ? null : blocWeek(isoDay(Date.now())), dl = !raw && (P.deload || !!(wk && wk.deload)), ai = adaptInfo(), ad = !raw && !dl && ai.on && (ai.level !== "ok" || ai.shoulder) ? ai : null;
     return { key: key, name: d.name, tag: d.tag, abs: d.abs, deload: dl, adapt: ad, adaptInfo: ai, bloc: blocLabel(wk), blocTxt: wk && !wk.over ? wk.s : "", ex: blocEx(key, isoDay(Date.now())).map(function (e) { var x = blocTune(planOver(e, o[e.id]), wk); x.load = liveLoad(key, e, x, o[e.id]); x.sets = Math.max(1, Math.round(+x.sets) || e.sets);
-      if (dl) Object.assign(x, deloadOf(x)); else if (ad) x = adaptEx(x, ad); return x; }) };
+      if (dl) Object.assign(x, deloadOf(x)); else if (ad) x = adaptEx(x, ad); return x; }).filter(function (x) { return !x.skip; }) };
   }
   // Forme du jour : récupération publiée par le Suivi (perflab-ready) et ressenti saisi aujourd'hui (perflab-feel)
   function adaptInfo() {
     var today = isoDay(Date.now()), fe = feelToday(), ad = adaptLevel({ ready: jget("perflab-ready", null), feel: fe, today: today });
     ad.on = P.adaptOff !== today; return ad;
   }
-  function publishDay(sd) { var ai = sd.adaptInfo; dayPublish({ key: sd.key, lvl: ai.level, sh: ai.shoulder ? 1 : 0, known: ai.known || ai.asked ? 1 : 0, why: ai.why.slice(0, 2), off: ai.on ? 0 : 1, dl: P.deload ? 1 : sd.deload ? 2 : 0, adj: sd.deload || sd.adapt ? 1 : 0, ex: sd.ex.filter(function (x) { return !x.noLoad && x.load > 0; }).slice(0, 3).map(function (x) { return { n: x.name, l: x.load, s: x.sets }; }) }); }
+  function publishDay(sd) { var ai = sd.adaptInfo; dayPublish({ key: sd.key, lvl: ai.level, sh: ai.pain ? 2 : ai.shoulder ? 1 : 0, known: ai.known || ai.asked ? 1 : 0, why: ai.why.slice(0, 2), off: ai.on ? 0 : 1, dl: P.deload ? 1 : sd.deload ? 2 : 0, adj: sd.deload || sd.adapt ? 1 : 0, ex: sd.ex.filter(function (x) { return !x.noLoad && x.load > 0; }).slice(0, 3).map(function (x) { return { n: x.name, l: x.load, s: x.sets }; }) }); }
   function adaptText(sd) {
-    var ai = sd.adaptInfo, t = ai.level === "low" ? "séance courte (−1 série, charges −10 %, RIR 3–4)" : ai.level === "mid" ? "séance allégée (charges −5 %, une répétition de plus en réserve)" : "séance telle que prévue";
-    if (ai.shoulder) t += (ai.level === "ok" ? "" : ", ") + (ai.level === "ok" ? "" : "et ") + "charges −10 % sur les poussées et élévations";
+    var ai = sd.adaptInfo; if (ai.pain) return "épaule douloureuse. " + PAIN_TXT.replace(/\.$/, ""); var t = ai.level === "low" ? "séance courte (−1 série, charges −10 %, RIR 3–4)" : ai.level === "mid" ? "séance allégée (charges −5 %, une répétition de plus en réserve)" : "séance telle que prévue";
+    if (ai.shoulder) t += ". Épaule sensible : " + SHOULDER_TXT;
     return t;
   }
+  // Tractions : on prépare l'épaule et le dos, puis on arrive au poids du corps avant le lest
+  function warmPull(load) { return ["Tirage élastique à hauteur de poitrine × 12", "Omoplates serrées vers le bas, pieds au sol × 8", "Tractions aidées (pieds au sol ou élastique) × 5"].concat(load > 0 ? ["Tractions sans lest × 3"] : []); }
+  function loadTxt(e, v) { return v > 0 ? nf(v) + " kg" : e.pull || e.id === "pompes_lest" ? "poids du corps" : "élastique"; }
+  function nextFix() { var last = P.nextAt || ""; done().forEach(function (r) { if (r.date > last) last = r.date; }); if (P.next !== "pushA" && blocFresh(last)) P.next = "pushA"; return P.next; } // premier jour d'un bloc : Push A
   function warmups(load) { var r = function (v) { return Math.max(0, Math.round(v / 2.5) * 2.5); }; return [[r(load * 0.5), 5], [r(load * 0.7), 3], [r(load * 0.85), 2]].filter(function (w, i, a) { return w[0] > 0 && (!i || w[0] > a[i - 1][0]); }); }
   // Séries du même exercice à la séance d'avant du même type (hors séances allégées ou adaptées)
   function prevSets(key, exId, date) { var l = done(); for (var i = l.length - 1; i >= 0; i--) { var r = l[i]; if (r.key !== key || !(r.date < date) || r.deload || r.adapt) continue; var s = (r.sets || []).filter(function (x) { return x.ex === exId; }); if (s.length) return s; } return null; }
@@ -9053,6 +9076,7 @@ function bilanShare() {
   // ---- Démarrage ----
   async function start(key, withRec) {
     if (g) return; var solo = /^abs:[A-D]$/.test(key), sd = solo ? { name: "Abdos " + key[4], tag: "abdos", abs: key[4], ex: [] } : sessionDef(key), now = Date.now();
+    if (!solo && sd.adapt && sd.adapt.pain && !confirm("Épaule douloureuse. " + PAIN_TXT + "\n\nDémarrer quand même ?")) return;
     if (solo) key = "abs" + key[4];
     g = { key: key, name: sd.name, tag: sd.tag, abs: sd.abs, startMs: now, date: isoDay(now), items: sd.ex.map(function (e) { return { def: e, sets: [], extra: 0 }; }), i: 0, phase: solo ? "abs" : "warm", solo: solo, noAbs: !solo && P.noAbs, sensor: P.sensor, deload: !!sd.deload, adapt: sd.adapt ? { level: sd.adapt.level, shoulder: !!sd.adapt.shoulder, why: sd.adapt.why } : null, log: [], absDone: {}, hrMax: 0, polar: { recorded: false, id: null, device: "" }, restUntil: 0, restTotal: 0 };
     liftCfg.auto = true;
@@ -9334,7 +9358,7 @@ function bilanShare() {
       '<button type="button" class="btn-sm btn-outline" data-g="adapt">' + (ai.on ? "Ignorer l’adaptation" : "Réactiver l’adaptation") + "</button></div></div>";
   }
   function homeHtml() {
-    var h = "", run = jget(KEY_RUN, null), key = P.next, sd = sessionDef(key); publishDay(sd);
+    nextFix(); var h = "", run = jget(KEY_RUN, null), key = P.next, sd = sessionDef(key); publishDay(sd);
     if (gNote) { h += '<div class="notice info"><span>' + esc(gNote) + "</span></div>"; gNote = ""; }
     else if (unsaved() && !BK.auto) h += '<div class="notice info"><span>' + unsaved() + ' séance(s) guidée(s) pas encore sauvegardée(s) hors du navigateur.</span><span class="actions" style="flex:none"><button class="btn-sm btn-main" data-g="bknow">Sauvegarder maintenant</button></span></div>';
     if (run && run.items) h += '<div class="notice info"><span>Séance en cours non terminée : ' + esc(run.name) + " du " + dayFr(run.date) + " (" + run.items.reduce(function (a, it) { return a + it.sets.length; }, 0) + ' séries saisies).</span><span class="actions" style="flex:none"><button class="btn-sm btn-main" data-g="resume">Reprendre</button><button class="btn-sm btn-outline" data-g="drop">Abandonner</button></span></div>';
@@ -9346,7 +9370,7 @@ function bilanShare() {
     if (breakDays() > 28) h += '<div class="notice info"><span><b>Dernière séance dans Live il y a ' + breakDays() + ' jours</b> : si tu n’as pas fait de musculation ailleurs, commence environ 10 % plus léger.</span></div>';
     h += adaptHtml(sd);
     h += '<div class="scroll"><table class="sets"><tr><th style="text-align:left">Exercice</th><th>Séries</th><th>Répét.</th><th>Charge</th></tr>' + sd.ex.map(function (e) {
-      return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">' + (relOf(e) === "non" ? "reps à saisir" : "comptage " + relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? (e.limb === "jambe" ? " × 2 jambes" : " × 2 bras") : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + (e.load ? nf(e.load) + " kg" : "élastique") + "</td></tr>"; }).join("") + "</table></div>";
+      return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">' + (relOf(e) === "non" ? "reps à saisir" : "comptage " + relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? (e.limb === "jambe" ? " × 2 jambes" : " × 2 bras") : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + loadTxt(e, e.load) + "</td></tr>"; }).join("") + "</table></div>";
     h += '<details class="g-opts"' + (P.deload ? " open" : "") + '><summary>Options de la séance · capteur : ' + esc(P.sensor || "non précisé") + (P.deload ? " · allègement" : "") + (P.noWarm ? " · sans échauffement" : "") + (P.noAbs ? " · abdos à part" : "") + (P.quiet ? " · silencieux" : "") + (P.light ? " · écran clair" : "") + '</summary>' +
       '<div class="opts" style="margin-top:10px"><label>Capteur Polar porté<select id="gSensor"><option value="">Non précisé</option>' + SENSORS.map(function (v) { return "<option" + (P.sensor === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label></div>" +
       '<label class="muted g-chk"><input type="checkbox" id="gDeload"' + (P.deload ? " checked" : "") + '> Semaine d’allègement (−1 série, 90 % des charges, RIR 3–4)</label>' +
@@ -9381,11 +9405,11 @@ function bilanShare() {
       return h;
     }
     if (g.phase === "warm") {
-      var w = warmups(e.load); h += '<div class="card"><h2>Échauffement · ' + esc(e.name) + '</h2><p class="g-line">' + w.map(function (x) { return nf(x[0]) + " kg × " + x[1]; }).join("<br>") + '</p><p class="muted">Séries légères, non comptées dans le bilan.</p><div class="actions" style="margin-top:12px"><button class="btn-main g-big" data-g="warmdone">Échauffement fait</button><button class="btn-outline" data-g="warmskip">Passer l’échauffement</button></div></div>';
+      var pl = !!e.pull, w = warmups(e.load); h += '<div class="card"><h2>Échauffement · ' + esc(e.name) + '</h2>' + (g.i === 0 ? '<p>D’abord 4 à 5 min de vélo facile ou de marche, puis épaules roulées vers l’arrière.</p>' : "") + '<p class="g-line">' + (pl ? warmPull(e.load) : w.map(function (x) { return nf(x[0]) + " kg × " + x[1]; })).join("<br>") + '</p>' + '<p class="muted">Sans forcer, non compté dans le bilan. Au moindre pincement à l’épaule, arrête et passe à l’exercice suivant.</p><div class="actions" style="margin-top:12px"><button class="btn-main g-big" data-g="warmdone">Échauffement fait</button><button class="btn-outline" data-g="warmskip">Passer l’échauffement</button></div></div>';
       return h + hrCardHtml();
     }
     var j = it.sets.length + 1, N = totalSets(it), c = g.cur, live = lift && lift.det.cur ? liftCount() : null;
-    h += '<div class="card"><div class="g-banner">' + (g.i + 1) + "/" + g.items.length + " · série " + serieTxt(it, j) + " · " + nf(e.load) + " kg × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + '</div><div class="g-title">' + esc(e.name) + "</div>" +
+    h += '<div class="card"><div class="g-banner">' + (g.i + 1) + "/" + g.items.length + " · série " + serieTxt(it, j) + " · " + loadTxt(e, e.load) + " × " + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + '</div><div class="g-title">' + esc(e.name) + "</div>" +
       (e.alt ? '<div class="muted">' + (e.limb === "jambe" ? "Jambe gauche puis jambe droite" : "Bras gauche puis bras droit") + " sans repos entre les deux. Valide chaque côté.</div>" : "") +
       '<details class="g-tips"><summary>Conseils · RIR visé ' + esc(e.rir) + "</summary>" + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, g.key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, g.key)) + "</div>" : "") + helpHtml(PROGRAMME.HELP[e.id]) + "<div>" + sensorHint(e) + "</div></details>" +
       '<div class="g-polar" id="gPolar">' + polarLine0(e, c, live) + "</div>" +
@@ -9522,7 +9546,7 @@ function bilanShare() {
   document.addEventListener("visibilitychange", function () { if (g && document.visibilityState === "visible") wake(); });
   var host = $g("gBody"); host.addEventListener("click", onClick); host.addEventListener("change", onChange);
   window.guided = { abView: function () { return abView(); }, absTick: abTick,
-    infoOf: function (e, key) { return { help: PROGRAMME.HELP[e.id] || null, rir: e.rir || "", note: e.note || "", last: e.id ? lastText(e.id, key) : "" }; }, DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
+    nextKey: nextFix, infoOf: function (e, key) { return { help: PROGRAMME.HELP[e.id] || null, rir: e.rir || "", note: e.note || "", last: e.id ? lastText(e.id, key) : "" }; }, DEF: DEF, serieTxt: serieTxt, totalSets: totalSets, ABS: ABS, advice: advice, warmups: warmups, sessionDef: sessionDef, exportData: exportData, relOf: relOf, relStats: relStats, musSet: musSet, musBtn: musBtn, backupPayload: backupPayload, backupNow: backupNow, importFile: importFile, state: function () { return { g: g, P: P, gView: gView }; }, start: start, commitSet: commitSet, finish: finish, render: render };
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* refusé : sans conséquence */ }
   render();
 })();
@@ -9533,7 +9557,7 @@ setTab("today");
 (function () {
   var m = /[#&]go=([a-z]+)/.exec(location.hash || ""); if (!m) return; var g = m[1];
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sans effet */ }
-  if (g === "start") { setTab("plan"); guided.start(guided.state().P.next, true); }
+  if (g === "start") { setTab("plan"); guided.start(guided.nextKey(), true); }
   else if (["plan", "free", "echo", "racket", "nordic", "live", "sessions", "form", "lift", "settings", "profile", "sensor"].indexOf(g) >= 0) setTab(g);
 })();
 

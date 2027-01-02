@@ -1254,7 +1254,7 @@ header .toolbar .more .menu{left:auto;right:0}
 <h3 id="carteTitre">Carte d’une activité</h3>
 <div class="panel" id="cartePanel"></div>
 <details class="fold"><summary>Historique détaillé et filtres d’activités</summary><div class="fold-body">
-<div class="activity-filter"><select id="activityFilter" aria-label="Filtrer les activités"><option value="all">Toutes les activités</option><option value="marche">Marche / randonnée</option><option value="musculation">Musculation</option><option value="assault_bike">Echo Bike</option><option value="corde_sauter">Corde à sauter</option><option value="rameur">Rameur</option><option value="raquette">Raquette (squash, padel, tennis)</option><option value="cardio">Autres activités cardio</option><option value="autre">Autres / non classées</option></select><select id="activityPeriod" aria-label="Période des activités"><option value="30">30 derniers jours</option><option value="90">90 derniers jours</option><option value="365" selected>12 derniers mois</option><option value="all">Toute la période</option></select><span class="note" id="activityCount"></span></div>
+<div class="activity-filter"><select id="activityFilter" aria-label="Filtrer les activités"><option value="all">Toutes les activités</option><option value="marche">Marche / randonnée</option><option value="neige">Raquettes à neige, ski</option><option value="musculation">Musculation</option><option value="assault_bike">Echo Bike</option><option value="corde_sauter">Corde à sauter</option><option value="rameur">Rameur</option><option value="raquette">Raquette (squash, padel, tennis)</option><option value="cardio">Autres activités cardio</option><option value="autre">Autres / non classées</option></select><select id="activityPeriod" aria-label="Période des activités"><option value="30">30 derniers jours</option><option value="90">90 derniers jours</option><option value="365" selected>12 derniers mois</option><option value="all">Toute la période</option></select><span class="note" id="activityCount"></span></div>
 <div class="panel wrap" id="activityTable"></div>
 <div class="panel wrap" id="activityWeeks" style="margin-top:12px"></div>
 </div></details>
@@ -1383,7 +1383,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.28";
+var APP_VERSION = "6.29";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -1412,7 +1412,7 @@ function localDate() { return isoOf(new Date()); }
 function weekStartIso(iso) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return isoOf(d); } // lundi de la semaine, AAAA-MM-JJ
 function weekStartMs(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); } // lundi 00:00, en ms
 function clock(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600); return (h ? h + ":" + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + pad(s % 60); }
-function fr(v, d) { return v.toLocaleString("fr-FR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+function fr(v, d) { v = typeof v === "number" ? v : v === null || v === undefined || v === "" ? NaN : Number(v); return v !== v ? "--" : v.toLocaleString("fr-FR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
 function f1(n) { return Number(n).toFixed(1).replace(".", ","); }
 function norm0(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 
@@ -2035,7 +2035,7 @@ var Viz = (function () {
    perflab-feel : { d, f: fatigue 1–3, c: courbatures 1–3, e: épaule 0/1 } ; perflab-feels : historique de 60 jours { date: {f,c,e} }. Jamais synchronisé. */
 function feelNorm(v) { // accepte aussi l'ancien format à un seul mot
   if (typeof v === "string") v = { bien: { f: 1, c: 1 }, normal: { f: 2, c: 1 }, fatigue: { f: 3, c: 2 }, epaule: { f: 2, c: 1, e: 1 } }[v];
-  if (!v || typeof v !== "object") return null; var n = function (x) { x = Number(x); return x >= 1 && x <= 3 ? x : 0; }, o = { f: n(v.f), c: n(v.c), e: v.e === 1 || v.e === 0 ? v.e : null };
+  if (!v || typeof v !== "object") return null; var n = function (x) { x = Number(x); return x >= 1 && x <= 3 ? x : 0; }, o = { f: n(v.f), c: n(v.c), e: v.e === 1 || v.e === 0 || v.e === 2 ? v.e : null };
   return o.f || o.c || o.e !== null ? o : null;
 }
 function feelToday() { var o = jget("perflab-feel", null); return o && o.d === isoDay(Date.now()) ? feelNorm(o.v || o) : null; }
@@ -2050,7 +2050,7 @@ function feelWeek() {
   Object.keys(h).forEach(function (d) { var a = (now - Date.parse(d + "T12:00:00")) / 864e5, x = h[d]; if (!(a >= 0 && a < 7) || !x || !(x.f || x.c)) return; n++; if (x.f === 3 || x.c === 3) hi++; }); return { n: n, hi: hi };
 }
 function feelHtml() {
-  var o = feelToday() || { f: 0, c: 0, e: null }, Q = [["f", "Fatigue", [[1, "Faible"], [2, "Normale"], [3, "Forte"]]], ["c", "Courbatures", [[1, "Aucune"], [2, "Légères"], [3, "Fortes"]]], ["e", "Épaule", [[0, "Rien à signaler"], [1, "Sensible"]]]];
+  var o = feelToday() || { f: 0, c: 0, e: null }, Q = [["f", "Fatigue", [[1, "Faible"], [2, "Normale"], [3, "Forte"]]], ["c", "Courbatures", [[1, "Aucune"], [2, "Légères"], [3, "Fortes"]]], ["e", "Épaule", [[0, "Rien à signaler"], [1, "Sensible"], [2, "Douloureuse"]]]];
   return '<div class="feel">' + Q.map(function (q) { return '<div class="feel-q" role="group" aria-label="' + q[1] + '"><span>' + q[1] + "</span>" + q[2].map(function (a) { return '<button type="button" data-feel="' + q[0] + "|" + a[0] + '" aria-pressed="' + (o[q[0]] === a[0]) + '">' + a[1] + "</button>"; }).join("") + "</div>"; }).join("") + "</div>";
 }
 document.addEventListener("click", function (e) {
@@ -2080,7 +2080,7 @@ var PROGRAMME = (function () {
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
     pullA: { name: "Pull A", tag: "force", abs: "B", ex: [
-      { id: "tractions_sup", name: "Tractions supination", pull: "s", sets: 4, lo: 7, hi: 8, load: 5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon" },
+      { id: "tractions_sup", name: "Tractions supination", pull: "s", sets: 4, lo: 7, hi: 8, load: 5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
       { id: "rowing_barre", name: "Rowing barre", re: "^rowing", sets: 3, lo: 8, hi: 10, load: 50, step: 2, rest: 120, rir: "2", rirMin: 2, polar: "bon", warm: 1 },
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 8, hi: 10, load: 60, step: 2, rest: 120, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
       { id: "curl_ez", name: "Curl barre EZ", re: "^curl barre", sets: 3, lo: 8, hi: 10, load: 31, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon" },
@@ -2092,7 +2092,7 @@ var PROGRAMME = (function () {
       { id: "lat_elast", name: "Élévations latérales élastique", sets: 3, lo: 15, hi: 20, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon", note: "Jusqu’à la hauteur des épaules, pas plus" },
       { id: "tri_elast", name: "Extension triceps élastique", sets: 3, lo: 12, hi: 15, load: 0, step: 0, noLoad: 1, rest: 60, rir: "1–2", rirMin: 1, polar: "bon" }] },
     pullB: { name: "Pull B", tag: "hypertrophie", abs: "D", ex: [
-      { id: "tractions_pro", name: "Tractions pronation", pull: "p", sets: 4, lo: 6, hi: 8, load: 2.5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon" },
+      { id: "tractions_pro", name: "Tractions pronation", pull: "p", sets: 4, lo: 6, hi: 8, load: 2.5, step: 2.5, rest: 150, rir: "1–2", rirMin: 1, polar: "bon", warm: 1 },
       { id: "rowing_barre", name: "Rowing barre", re: "^rowing", sets: 3, lo: 10, hi: 12, load: 48, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "bon", warm: 1 },
       { id: "rdl", name: "RDL", re: "^rdl", sets: 3, lo: 10, hi: 12, load: 56, step: 2, rest: 105, rir: "2", rirMin: 2, polar: "non", note: "Descente en 3 s", warm: 1 },
       { id: "curl_alt", name: "Curl haltères alternés", re: "^curl halteres", alt: 1, sets: 3, lo: 8, hi: 15, load: 12, step: 2, rest: 75, rir: "1–2", rirMin: 1, polar: "bon", note: "Par bras" },
@@ -2177,6 +2177,11 @@ function deloadOf(ex) {
 function shoulderRisk(name) {
   var t = String(name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   if (/nuque|behind (the )?neck/.test(t)) return { level: "stop", msg: "mouvement derrière la nuque : écarté par le garde-fou épaules" };
+  if (/swings? (americain|american|overhead|complet)|(americain|american) swing/.test(t)) return { level: "stop", msg: "la kettlebell finit au-dessus de la tête : fais un swing à hauteur de poitrine" };
+  if (/rotations? externes?|external rotation|cuban/.test(t)) return { level: "stop", msg: "rotation externe : à ne faire qu’avec ton kiné" };
+  if (/\bcleans?\b|epaules?(?= (a la )?kettlebell)|high pull|tirage haut|turkish|get ?up|releve turc|windmill|moulin|\bhalos?\b|muscle ?up|bottoms? up|kipping|butterfly (pull|traction)|waiter/.test(t)) return { level: "stop", msg: "mouvement au-dessus de la tête ou en rotation forcée : écarté par le garde-fou épaules" };
+  if (/(tractions?|pull ?ups?|tirages?) .*(large|wide)/.test(t)) return { level: "limit", msg: "prise large : écarte peu les mains, à la largeur des épaules" };
+  if (/\becartes?\b|\bfl(y|ies|yes)\b|butterfly/.test(t)) return { level: "limit", msg: "ouvre peu les bras, coudes fléchis, sans descendre derrière le buste" };
   if (/triceps/.test(t) && !/tete|overhead|nuque/.test(t)) return null;
   if (/militaire|military|overhead|au dessus de la tete|shoulder press|presse?s? (a |aux? |d |des )?epaules?|developpes? .*(epaules?|assis|arnold|debout|vertical)|arnold|push press|jerk|snatch|arraches?|thrusters?|epaule jete|clean and press|poirier|handstand|pike push|(tirage|rowing) (au |du )?menton|upright row|(kettlebell|kb) press|pull ?overs?|landmine press debout/.test(t)) return { level: "stop", msg: "mouvement au-dessus de la tête : écarté par le garde-fou épaules" };
   if (/elevations? (laterales?|frontales?)|(lateral|front|side) raises?|oiseau|reverse fly/.test(t)) return { level: "limit", msg: "monte seulement jusqu’à hauteur d’épaule" };
@@ -2186,7 +2191,7 @@ function shoulderRisk(name) {
 
 /* ---- Plan adaptatif : la séance du jour s'ajuste à la récupération mesurée (Suivi) et au ressenti ----
    Niveaux : « ok » séance telle que prévue · « mid » allégée (charges −5 %, 1 répétition de plus en réserve) · « low » courte (comme une semaine d'allègement : −1 série, −10 %, RIR 3–4).
-   Épaule sensible : charges −10 % sur les poussées et élévations, sans toucher au reste. Aucune progression de charge n'est enregistrée pendant une séance adaptée. */
+   Épaule sensible : tractions et pompes sans lest, couché −10 %, pas d’élévations ni de swings, RIR 3. Épaule douloureuse : pas de musculation du haut du corps. Aucune progression de charge n'est enregistrée pendant une séance adaptée. */
 function adaptDays(a, b) { var x = Date.parse(a), y = Date.parse(b); return isNaN(x) || isNaN(y) ? 99 : Math.round((y - x) / 864e5); }
 /* Le ressenti passe avant les mesures : il suit mieux la charge d'entraînement (Saw et coll., 2016). Mesures : 0, 1 ou 2 signaux. */
 function adaptLevel(c) {
@@ -2201,8 +2206,8 @@ function adaptLevel(c) {
     if (hard === 2) { lv = 2; t = "tu te sens fatigué, fortes courbatures"; } else if (hard) lv = Math.min(2, lv + 1); else lv = Math.max(0, lv - 1);
     why.unshift(t);
   }
-  var sh = !!(f && f.e === 1); if (sh) why.unshift("épaule sensible");
-  return { level: ["ok", "mid", "low"][lv], shoulder: sh, why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
+  var sh = !!(f && f.e >= 1), pain = !!(f && f.e === 2); if (sh) why.unshift(pain ? "épaule douloureuse" : "épaule sensible"); if (pain) lv = 2;
+  return { level: ["ok", "mid", "low"][lv], shoulder: sh, pain: pain, why: why, asked: !!(f && (f.f || f.c)), known: obj !== null };
 }
 /* Reprise après plus de 4 semaines sans l'exercice : environ 10 % de moins ; un palier de moins si la charge s'ajoute au poids du corps */
 function comebackLoad(def, load) { if (!(load > 0) || !(def.step > 0)) return load; return def.pull || def.id === "pompes_lest" ? Math.max(0, Math.round((load - def.step) * 100) / 100) : gridLoad(load, 0.9, def.step); }
@@ -2217,12 +2222,22 @@ function deloadDecide(c) {
   if (c.drops >= 2 || c.hi >= 3 || (c.streak >= 8 && !c.bloc)) return "À envisager";
   return "Pas nécessaire";
 }
+/* Épaule sensible : chaque exercice du haut du corps est allégé ou retiré (skip), tirages compris */
+function shoulderEx(o, low) {
+  var n = String(o.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), r3 = function () { if (!(o.rirMin >= 3)) { o.rir = "3"; o.rirMin = 3; } }, say = function (t) { o.note = (o.note ? o.note + ". " : "") + t; };
+  if (/elevation|swing|oiseau|dips|ecarte/.test(n)) { o.skip = 1; return o; }
+  if (o.pull || /^tractions?/.test(n)) { o.load = 0; if (!low) o.sets = Math.max(1, o.sets - 1); r3(); say("Épaule sensible : sans lest, arrête au moindre pincement (rowing léger à la place)"); return o; }
+  if (/^pompes/.test(n)) { o.load = 0; r3(); say("Épaule sensible : sans lest, coudes près du corps"); return o; }
+  if (/developpe/.test(n)) { if (o.load > 0) o.load = gridLoad(o.load, 0.9, o.step); r3(); return o; }
+  if (/rowing|curl|tirage|triceps/.test(n)) r3(); return o;
+}
+var SHOULDER_TXT = "tractions et pompes sans lest, couché −10 %, ni élévations ni swings, RIR 3";
+var PAIN_TXT = "Pas de musculation du haut du corps aujourd’hui : marche, ou vélo avec les jambes seules. Si la douleur dure, revient la nuit ou limite tes gestes, vois ton médecin ou ton kiné.";
 function adaptEx(x, ad) {
   var o = Object.assign({}, x);
   if (ad.level === "low") Object.assign(o, deloadOf(o));
   else if (ad.level === "mid") { if (o.load > 0 && o.step > 0) o.load = gridLoad(o.load, 0.95, o.step); o.rirMin = Math.max(o.rirMin || 1, 2); o.rir = "2–3"; }
-  if (ad.shoulder && o.load > 0 && (shoulderRisk(o.name) || /developpe|pompes|dips|elevation|oiseau/.test(String(o.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))) o.load = gridLoad(o.load, 0.9, o.step);
-  return o;
+  return ad.shoulder ? shoulderEx(o, ad.level === "low") : o;
 }
 
 /* ---- Une seule source pour les cibles : Suivi les calcule et les publie (perflab-targets), Live les reprend ----
@@ -2272,6 +2287,8 @@ function blocWeek(iso, st) {
   var i = Math.floor(blocDiff(st.start, iso) / 7); if (i >= BLOC_WEEKS) return { over: true };
   return Object.assign({ i: i + 1, n: st.n }, BLOC_PHASES[i]);
 }
+/* Un nouveau bloc commence par Push A : vrai tant qu'aucune séance n'a été faite, ni choisie, depuis son premier jour (last : date de la dernière) */
+function blocFresh(last, iso) { var st = blocState(), w = blocWeek(iso || isoDay(Date.now()), st); return !!(w && w.i === 1 && !(last && last >= st.start)); }
 /* Dates (7 jours) des semaines allégées passées, en cours ou prévues : { "2027-02-08": 1, … } */
 function blocDeloadDates(st) {
   st = st || blocState(); var m = {}, add = function (start, end) { for (var i = 35; i < 42; i++) { var d = blocAdd(start, i); if (!end || d < end) m[d] = 1; } };
@@ -2403,7 +2420,8 @@ var ECHO_PROG_T = { court: "m1", m2: "m2", m3: "m3", c5x3: "m3", rehit: "rehit",
 function echoPerso(c) { c = c || echoCfgGet().perso || {}; var q = function (v, a, b, d) { v = Math.round(Number(v)); return v >= a && v <= b ? v : d; }; return { n: q(c.n, 1, 30, 8), work: q(c.work, 10, 900, 45), rest: q(c.rest, 5, 600, 60), pct: q(c.pct, 50, 250, 110) }; }
 /* Exercices des séances mixtes : choisis par toi, sinon quatre gestes sans rien au-dessus de la tête */
 var ECHO_KB = ["Swing à deux mains", "Goblet squat", "Rowing kettlebell, change de bras à mi-temps", "Soulevé de terre"];
-function echoKb(txt) { var c = txt === undefined ? echoCfgGet().kb : txt, a = (Array.isArray(c) ? c : String(c || "").split(/[;\n]/)).map(function (x) { return String(x).trim().slice(0, 50); }).filter(Boolean).slice(0, 8); return a.length ? a : ECHO_KB.slice(); }
+function echoKbBad(x) { var r = typeof shoulderRisk === "function" ? shoulderRisk(x) : null; return r && r.level === "stop" ? r.msg : ""; } // garde-fou épaules : jamais dans une séance
+function echoKb(txt) { var c = txt === undefined ? echoCfgGet().kb : txt, a = (Array.isArray(c) ? c : String(c || "").split(/[;\n]/)).map(function (x) { return String(x).trim().slice(0, 50); }).filter(function (x) { return x && !echoKbBad(x); }).slice(0, 8); return a.length ? a : ECHO_KB.slice(); }
 function echoMix(P, n, bike, lo, hi, kb, tr) { var E = echoKb(); for (var i = 1; i <= n; i++) { var ex = E[(i - 1) % E.length]; P.push({ kind: "work", d: bike, lo: lo, hi: hi, rep: i, n: n }); P.push({ kind: "trans", d: tr, lo: 0, hi: null, free: true, rep: 0, n: 0, ex: "Descends : " + ex }); P.push({ kind: "kb", d: kb, lo: 0, hi: null, free: true, rep: i, n: n, ex: ex }); P.push({ kind: "trans", d: tr, lo: 0, hi: null, free: true, rep: 0, n: 0, ex: "Remonte sur le vélo" }); } }
 function echoBuild(id, ref) {
   var P = [], add = function (kind, d, lo, hi, rep, n) { P.push({ kind: kind, d: d, lo: lo, hi: hi, rep: rep || 0, n: n || 0 }); }, rep = function (n, wd, wlo, whi, rd, rlo, rhi) { for (var i = 1; i <= n; i++) { add("work", wd, wlo, whi, i, n); if (i < n || rd <= 60) add("rest", rd, rlo, rhi, i, n); } };
@@ -2808,6 +2826,12 @@ var REFRESH_HOOKS={avant:[],apres:[]};
 function onRefresh(fn,avant){REFRESH_HOOKS[avant?"avant":"apres"].push(fn)}
 function runHooks(l){REFRESH_HOOKS[l].forEach(function(f){try{f()}catch (e) { quiet(e); }})}
 
+/* ===== Date proposée dans les formulaires : toujours celle du jour, même si la page est restée ouverte la nuit. Une date choisie à la main n'est jamais changée. ===== */
+var AUTO_DATE={};
+function autoDate(id){var e=document.getElementById(id);if(!e)return;e.value=AUTO_DATE[id]=localDate();if(!e.dataset.auto){e.dataset.auto="1";e.addEventListener("change",function(){if(e.value!==AUTO_DATE[id])AUTO_DATE[id]=""})}}
+function autoDates(){var t=localDate();Object.keys(AUTO_DATE).forEach(function(id){var e=document.getElementById(id);if(e&&AUTO_DATE[id]&&AUTO_DATE[id]!==t&&e.value===AUTO_DATE[id])e.value=AUTO_DATE[id]=t})}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)autoDates()});window.addEventListener("focus",autoDates);window.addEventListener("pageshow",autoDates);
+
 var MK={w:{n:"Poids",u:"kg",max:300},t:{n:"Tour de taille",u:"cm",max:250},cp:{n:"Poids de la pesée (balance)",u:"kg",max:300,f:"poids_comp"},cf:{n:"Graisse corporelle (balance)",u:"%",max:70,f:"graisse_pct"},ce:{n:"Eau corporelle (balance)",u:"%",max:90,f:"eau_pct"},cm:{n:"Masse musculaire / maigre (balance)",u:"kg",max:150,f:"muscle_kg"},co:{n:"Masse osseuse (balance)",u:"kg",max:10,f:"os_kg"}};
 function measureCond(k,x){return MK[k]&&MK[k].f?(x&&x.c?" · pesée standard":" · conditions variables"):""}
 /* Toutes les courbes datées passent par Viz : mêmes axes, mêmes repères de dates, redessinées à la taille de l'écran */
@@ -2843,13 +2867,13 @@ function mk(k,d,v){var o={k:k,d:d,v:v};if(MK[k]&&MK[k].f&&document.getElementByI
 function condToggle(){var b=document.getElementById("condBox"),k=document.getElementById("k");if(b&&k)b.hidden=!(MK[k.value]&&MK[k.value].f)}
 function renderMeasureHistory(){var el=document.getElementById("measureHistory");if(!extra.length){el.innerHTML='<p class="empty">Aucune mesure manuelle enregistrée.</p>';return}el.innerHTML='<table><tr><th>Date</th><th>Mesure</th><th>Valeur</th><th>Actions</th></tr>'+extra.map(function(x,i){return'<tr><td>'+ds(x.d)+'</td><td>'+esc(MK[x.k]?MK[x.k].n:x.k)+esc(measureCond(x.k,x))+'</td><td>'+esc(f1(x.v))+" "+esc(MK[x.k]?MK[x.k].u:"")+'</td><td><div class="actions"><button type="button" class="mini-button" data-edit-measure="'+i+'">Modifier</button><button type="button" class="mini-button delete" data-delete-measure="'+i+'">Supprimer</button></div></td></tr>'}).join('')+'</table>';el.querySelectorAll("[data-edit-measure]").forEach(function(b){b.addEventListener("click",function(){var x=extra[Number(this.getAttribute("data-edit-measure"))];if(!x)return;document.getElementById("k").value=x.k;document.getElementById("d").value=x.d;editingMeasureIndex=Number(this.getAttribute("data-edit-measure"));document.getElementById("v").value=x.v;condToggle();if(document.getElementById("cond"))document.getElementById("cond").checked=!!x.c;document.getElementById("measureCancel").hidden=false;document.getElementById("f").scrollIntoView({behavior:"smooth",block:"center"})})});el.querySelectorAll("[data-delete-measure]").forEach(function(b){b.addEventListener("click",function(){var i=Number(this.getAttribute("data-delete-measure"));if(!extra[i]||!confirm("Supprimer cette mesure ?"))return;extra.splice(i,1);if(save()){render();renderMeasureHistory()}})})}
 document.getElementById("weightRange").addEventListener("change",render);
-document.getElementById("d").value=localDate();
+autoDate("d");
 document.getElementById("f").addEventListener("submit",function(e){
-e.preventDefault();
+e.preventDefault();if(editingMeasureIndex==null)autoDates();
 var v=parseFloat(document.getElementById("v").value),k=document.getElementById("k").value,d=document.getElementById("d").value;
 if(!d||!isFinite(v)||v<=0||v>(MK[k]?MK[k].max:250))return;
-var ix=editingMeasureIndex!=null?editingMeasureIndex:extra.findIndex(function(x){return x.k===k&&x.d===d});if(ix>=0)extra[ix]=mk(k,d,v);else extra.push(mk(k,d,v));var ok=save();if(ok){editingMeasureIndex=null;document.getElementById("measureCancel").hidden=true;document.getElementById("v").value="";document.getElementById("msg").textContent=(ix>=0?"Corrigé : ":"Ajouté : ")+(MK[k]?MK[k].n.toLowerCase():k)+" "+f1(v)+" le "+ds(d)+".";render();renderMeasureHistory()}});
-document.getElementById("measureCancel").addEventListener("click",function(){editingMeasureIndex=null;this.hidden=true;document.getElementById("f").reset();document.getElementById("d").value=localDate()});
+var ix=editingMeasureIndex!=null?editingMeasureIndex:extra.findIndex(function(x){return x.k===k&&x.d===d});if(ix>=0&&editingMeasureIndex==null&&extra[ix].v!==v&&!confirm("Tu as déjà noté "+f1(extra[ix].v)+" "+(MK[k]?MK[k].u:"")+" le "+ds(d)+". Remplacer par "+f1(v)+" ?"))return;if(ix>=0)extra[ix]=mk(k,d,v);else extra.push(mk(k,d,v));var ok=save();if(ok){editingMeasureIndex=null;document.getElementById("measureCancel").hidden=true;document.getElementById("v").value="";document.getElementById("msg").textContent=(ix>=0?"Corrigé : ":"Ajouté : ")+(MK[k]?MK[k].n.toLowerCase():k)+" "+f1(v)+" le "+ds(d)+".";render();renderMeasureHistory()}});
+document.getElementById("measureCancel").addEventListener("click",function(){editingMeasureIndex=null;this.hidden=true;document.getElementById("f").reset();autoDate("d")});
 document.getElementById("ex").addEventListener("click",function(){
 var o=document.getElementById("out");o.hidden=false;
 o.value=extra.length?extra.map(function(x){return x.d+" "+(MK[x.k]?MK[x.k].n.toLowerCase():x.k)+" "+x.v}).join("\n"):"Aucun ajout pour l’instant.";o.focus();o.select()});
@@ -2865,7 +2889,7 @@ function parseSets(s){var matches=String(s||"").match(/\d+\s*[x×]\s*\d+/gi)||[]
 function rirValue(s){var a=String(s||"").match(/\d+(?:[.,]\d+)?/g);return a&&a.length?a.map(function(x){return parseFloat(x.replace(",","."))}).reduce(function(x,y){return x+y},0)/a.length:null}
 var MUSCLE_GROUPS=["pectoraux","dos","epaules","biceps","triceps","quadriceps","ischios","fessiers","mollets","abdominaux","avant_bras","autre"];
 var MUSCLE_LABELS={pectoraux:"Pectoraux",dos:"Dos",epaules:"Épaules",biceps:"Biceps",triceps:"Triceps",quadriceps:"Quadriceps",ischios:"Ischio-jambiers",fessiers:"Fessiers",mollets:"Mollets",abdominaux:"Abdominaux",avant_bras:"Avant-bras",autre:"Autre"};
-function autoGroups(name){var n=normAct(name);if(/developpe_couche|bench|pompe/.test(n))return["pectoraux","triceps"];if(/rowing|tirage|traction|lat_pull/.test(n))return["dos","biceps"];if(/rdl|souleve_de_terre|deadlift|leg_curl/.test(n))return["ischios","fessiers"];if(/curl/.test(n))return["biceps",""];if(/squat|presse|leg_extension|fente/.test(n))return["quadriceps","fessiers"];if(/elevation_laterale|lateral_raise/.test(n))return["epaules",""];if(/shoulder|developpe_militaire|overhead/.test(n))return["epaules","triceps"];if(/triceps|pushdown/.test(n))return["triceps",""];if(/mollet|calf/.test(n))return["mollets",""];if(/gainage|crunch|abdo|dead_bug|pallof|suitcase|planche|plank|stabilite_hanches/.test(n))return["abdominaux",""];if(/pont_fessier|pont_avec|glute_bridge|hip_thrust|swing/.test(n))return["fessiers","ischios"];return["autre",""];}
+function autoGroups(name){var n=normAct(name);if(/developpe_couche|bench|pompe/.test(n))return["pectoraux","triceps"];if(/rowing|tirage|traction|lat_pull/.test(n))return["dos","biceps"];if(/rdl|souleve_de_terre|deadlift|leg_curl/.test(n))return["ischios","fessiers"];if(/curl/.test(n))return["biceps",""];if(/squat|presse|leg_extension|fente/.test(n))return["quadriceps","fessiers"];if(/elevations?_laterales?|lateral_raise/.test(n))return["epaules",""];if(/shoulder|developpe_militaire|overhead/.test(n))return["epaules","triceps"];if(/triceps|pushdown/.test(n))return["triceps",""];if(/mollet|calf/.test(n))return["mollets",""];if(/gainage|crunch|abdo|dead_bug|pallof|suitcase|planche|plank|stabilite_hanches/.test(n))return["abdominaux",""];if(/pont_fessier|pont_avec|glute_bridge|hip_thrust|swing/.test(n))return["fessiers","ischios"];return["autre",""];}
 function getMuscleGroups(x){var inferred=autoGroups(x.n),main=MUSCLE_GROUPS.indexOf(x.group)>=0?x.group:inferred[0],secondary=MUSCLE_GROUPS.indexOf(x.group2)>=0?x.group2:(!x.group?inferred[1]:"");return{main:main,secondary:secondary===main?"":secondary}}
 function setMuscleDefaults(){var inferred=autoGroups(document.getElementById("ln").value);document.getElementById("lg").value=inferred[0];document.getElementById("lg2").value=inferred[1]||""}
 function liftStats(x){
@@ -2929,13 +2953,13 @@ document.getElementById("ln").value=sel.value;renderLiftWeeks();renderCross();re
 var editingLiftIndex=null;
 document.getElementById("ls").addEventListener("change",function(){document.getElementById("ln").value=this.value;setMuscleDefaults();lrender()});
 document.getElementById("ln").addEventListener("change",setMuscleDefaults);
-document.getElementById("ld").value=localDate();setMuscleDefaults();
-document.getElementById("liftCancel").addEventListener("click",function(){editingLiftIndex=null;document.getElementById("liftSubmit").textContent="Ajouter la séance";this.hidden=true;document.getElementById("lf").reset();document.getElementById("ld").value=localDate();setMuscleDefaults()});
+autoDate("ld");setMuscleDefaults();
+document.getElementById("liftCancel").addEventListener("click",function(){editingLiftIndex=null;document.getElementById("liftSubmit").textContent="Ajouter la séance";this.hidden=true;document.getElementById("lf").reset();autoDate("ld");setMuscleDefaults()});
 document.getElementById("lf").addEventListener("submit",function(e){
-e.preventDefault();
+e.preventDefault();if(editingLiftIndex==null)autoDates();
 var n=document.getElementById("ln").value.trim(),d=document.getElementById("ld").value,kg=parseFloat(document.getElementById("lk").value);
 var sr=document.getElementById("lr").value.trim(),rir=document.getElementById("li").value.trim();
-if(!n||!d||isNaN(kg)||kg<0)return;
+if(!n||!d||isNaN(kg)||kg<0)return;var rk=editingLiftIndex==null?shoulderRisk(n):null;if(rk&&rk.level==="stop"&&!confirm(n+" : "+rk.msg+". Noter quand même une séance déjà faite ?"))return;
 if(sr&&!parseSets(sr).length){alert("Format séries × répétitions non reconnu. Exemple : 4×6 + 1×5.");return}
 if(rir&&rirValue(rir)==null){alert("RIR non reconnu. Exemple : 1 ou 1-2.");return}
 var entry={n:n,d:d,kg:kg,sr:sr,rir:rir,group:document.getElementById("lg").value,group2:document.getElementById("lg2").value};
@@ -2966,12 +2990,12 @@ function sm(n,A){var V=A.map(eqv).filter(function(x){return x!=null});if(V.lengt
 document.getElementById("psum").textContent=sm("Supination",S)+sm("Pronation",P);
 document.getElementById("pt").innerHTML="<table><tr><th>Date</th><th>Prise</th><th>Séries</th><th>Lest</th><th>RIR</th><th>Équiv.</th><th>Actions</th></tr>"+all.slice().reverse().map(function(x){var v=eqv(x),actions=x[5]===undefined?"Historique":"<div class=\"actions\"><button type=\"button\" class=\"mini-button\" data-traction-edit=\""+x[5]+"\">Modifier</button><button type=\"button\" class=\"mini-button delete\" data-traction-delete=\""+x[5]+"\">Supprimer</button></div>";return"<tr><td>"+ds(x[1])+"</td><td>"+(x[0]==="s"?"Supination":"Pronation")+"</td><td>"+x[2]+" reps</td><td>"+(x[3]?"+"+f1(x[3])+" kg":"—")+"</td><td>"+x[4]+"</td><td>"+(v==null?"Poids proche absent":f1(v)+" kg")+"</td><td>"+actions+"</td></tr>"}).join("")+"</table>"}
 var editingTractionIndex=null;
-document.getElementById("pd").value=localDate();
-function resetTractionForm(){editingTractionIndex=null;document.getElementById("pf").reset();document.getElementById("pd").value=localDate();document.getElementById("tractionSubmit").textContent="Ajouter";document.getElementById("tractionCancel").hidden=true}
+autoDate("pd");
+function resetTractionForm(){editingTractionIndex=null;document.getElementById("pf").reset();autoDate("pd");document.getElementById("tractionSubmit").textContent="Ajouter";document.getElementById("tractionCancel").hidden=true}
 document.getElementById("tractionCancel").addEventListener("click",resetTractionForm);
 document.getElementById("pt").addEventListener("click",function(e){var edit=e.target.closest("[data-traction-edit]"),del=e.target.closest("[data-traction-delete]");if(edit){var i=Number(edit.getAttribute("data-traction-edit")),x=tx[i];if(!x)return;editingTractionIndex=i;document.getElementById("pk").value=x.t;document.getElementById("pd").value=x.d;document.getElementById("pr").value=x.r;document.getElementById("pl").value=x.l;document.getElementById("pi").value=x.i;document.getElementById("tractionSubmit").textContent="Enregistrer";document.getElementById("tractionCancel").hidden=false;document.getElementById("pf").scrollIntoView({behavior:"smooth",block:"center"})}else if(del){var j=Number(del.getAttribute("data-traction-delete"));if(!tx[j]||!confirm("Supprimer cette séance de tractions ?"))return;var previous=tx.slice();tx.splice(j,1);if(!tsave()){tx=previous;return}if(editingTractionIndex===j)resetTractionForm();else if(editingTractionIndex!==null&&editingTractionIndex>j)editingTractionIndex--;trender()}});
 document.getElementById("pf").addEventListener("submit",function(e){
-e.preventDefault();
+e.preventDefault();if(editingTractionIndex===null)autoDates();
 var d=document.getElementById("pd").value,rp=parseInt(document.getElementById("pr").value,10),ls=parseFloat(document.getElementById("pl").value)||0,ri=parseFloat(document.getElementById("pi").value);
 if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isInteger(rp)||rp<1||ls<0||(!isNaN(ri)&&(ri<0||ri>10)))return;
 var entry={t:document.getElementById("pk").value,d:d,r:rp,l:ls,i:isNaN(ri)?1:ri};if(editingTractionIndex===null)tx.push(entry);else tx[editingTractionIndex]=entry;if(!tsave())return;resetTractionForm();trender()});
@@ -3004,8 +3028,8 @@ function fm(x){return x==null?"—":Math.round(x)}
 function normAct(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")}
 /* Ta machine est un Rogue Echo Bike : les anciennes séances nommées « Assault Bike » s'affichent sous ce nom */
 function echoName(n){return typeof n==='string'?n.replace(/assault[\s_-]*bike/gi,'Echo Bike'):n}
-function classifyActivity(x){var text=normAct((x.t||"")+" "+(x.n||"")+" "+(x.cat||""));if(/strength_training|weight_training|weight_lifting|weightlifting|musculation|strength/.test(text))return"musculation";if(/assault_bike|air_bike|fan_bike|echo_bike/.test(text))return"assault_bike";if(/jump_rope|rope_jumping|skipping|corde_a_sauter|saut_a_la_corde/.test(text))return"corde_sauter";if(/indoor_rowing|indoor_row|rowing_machine|rowing|rower|rameur|aviron/.test(text))return"rameur";if(/nordic_walking|walking|hiking|marche_nordique|randonnee/.test(text))return"marche";if(/cycling|indoor_cycling|spinning|velo|cycling/.test(text))return"velo";if(/running|trail_running|course_a_pied/.test(text))return"course";if(/squash|tennis|padel|racquet|racket|badminton|pickleball/.test(text))return"raquette";if(/elliptical|stair|cardio|indoor_bike/.test(text))return"cardio";return"autre"}
-var ACTIVITY_LABELS={marche:"Marche / randonnée",musculation:"Musculation",assault_bike:"Echo Bike",corde_sauter:"Corde à sauter",rameur:"Rameur",velo:"Vélo",course:"Course",cardio:"Autres cardio",raquette:"Raquette",autre:"Autres / non classées"};
+function classifyActivity(x){var text=normAct((x.t||"")+" "+(x.n||"")+" "+(x.cat||""));if(/strength_training|weight_training|weight_lifting|weightlifting|musculation|strength/.test(text))return"musculation";if(/assault_bike|air_bike|fan_bike|echo_bike/.test(text))return"assault_bike";if(/jump_rope|rope_jumping|skipping|corde_a_sauter|saut_a_la_corde/.test(text))return"corde_sauter";if(/indoor_rowing|indoor_row|rowing_machine|rowing|rower|rameur|aviron/.test(text))return"rameur";if(!/racket|racquet|squash|tennis|padel/.test(text)&&/snow_?shoe|raquettes?_(a_|de_)?(la_)?neige|(^|_)raquettes(_|$)|(^|_)ski(_|$|ing)|skiing|ski_(de_)?(fond|rando|randonnee|nordique)/.test(text))return"neige";if(/nordic_walking|walking|hiking|marche_nordique|randonnee/.test(text))return"marche";if(/cycling|indoor_cycling|spinning|velo|cycling/.test(text))return"velo";if(/running|trail_running|course_a_pied/.test(text))return"course";if(/squash|tennis|padel|racquet|racket|badminton|pickleball/.test(text))return"raquette";if(/elliptical|stair|cardio|indoor_bike/.test(text))return"cardio";return"autre"}
+var ACTIVITY_LABELS={marche:"Marche / randonnée",musculation:"Musculation",assault_bike:"Echo Bike",corde_sauter:"Corde à sauter",rameur:"Rameur",velo:"Vélo",course:"Course",cardio:"Autres cardio",raquette:"Squash, raquette",neige:"Raquettes à neige, ski",autre:"Autres / non classées"};
 function activityWeek(d){return weekStartIso(d)}
 function cardioCategory(c){return["assault_bike","corde_sauter","rameur","velo","course","cardio"].indexOf(c)>=0}
 function dailyActivityRows(){
@@ -3036,7 +3060,7 @@ var detailed=G.map(function(x){var o=Object.assign({},x,{category:classifyActivi
 drawActivityTrend(categorized);
 if(!categorized.length){summary.innerHTML='<p class="empty">Aucune activité pour l’instant. <label class="mini-button" for="gf" style="display:inline-flex;align-items:center">Importer garmin_suivi.json</label></p>';table.innerHTML="";weekEl.innerHTML="";count.textContent="0 activité";return}
 var periodValue=period&&period.value?period.value:"365",latest=categorized.reduce(function(v,x){return x.d>v?x.d:v},""),cutoff=null;if(periodValue!=="all"&&latest){var cutoffDate=new Date(latest+"T12:00:00");cutoffDate.setDate(cutoffDate.getDate()-Number(periodValue)+1);cutoff=cutoffDate.getFullYear()+"-"+String(cutoffDate.getMonth()+1).padStart(2,"0")+"-"+String(cutoffDate.getDate()).padStart(2,"0")}var periodRows=categorized.filter(function(x){return !cutoff||x.d>=cutoff}),counts={};periodRows.forEach(function(x){counts[x.category]=(counts[x.category]||0)+(x.count||1)});
-counts.cardio=(counts.velo||0)+(counts.course||0)+(counts.cardio||0);var cards=["marche","musculation","assault_bike","corde_sauter","rameur","raquette","cardio","autre"].filter(function(k){return counts[k]>0}).map(function(k){return'<div class="c"><span>'+ACTIVITY_LABELS[k]+'</span><b>'+((counts[k]||0).toLocaleString("fr-FR"))+'</b><span>séances enregistrées</span></div>'}).join("");
+counts.cardio=(counts.velo||0)+(counts.course||0)+(counts.cardio||0);var cards=["marche","musculation","assault_bike","corde_sauter","rameur","neige","raquette","cardio","autre"].filter(function(k){return counts[k]>0}).map(function(k){return'<div class="c"><span>'+ACTIVITY_LABELS[k]+'</span><b>'+((counts[k]||0).toLocaleString("fr-FR"))+'</b><span>séances enregistrées</span></div>'}).join("");
 var totalSessions=periodRows.reduce(function(a,x){return a+(x.count||1)},0),cardioDaily=S.filter(function(r){return (!cutoff||r.d>=cutoff)&&r.nb_cardio!=null}),cardioSessions=cardioDaily.reduce(function(a,r){return a+(Number(r.nb_cardio)||0)},0),cardioMinutes=cardioDaily.reduce(function(a,r){return a+(Number(r.duree_cardio_min)||0)},0),cardioKm=cardioDaily.reduce(function(a,r){return a+(Number(r.km_cardio)||0)},0);
 if(!cardioDaily.length){var cardioVisible=periodRows.filter(function(x){return cardioCategory(x.category)});cardioSessions=cardioVisible.reduce(function(a,x){return a+(x.count||1)},0);cardioMinutes=cardioVisible.reduce(function(a,x){return a+(Number(x.min)||0)},0);cardioKm=cardioVisible.reduce(function(a,x){return a+(Number(x.km)||0)},0)}
 var cardioHours=Math.floor(cardioMinutes/60),cardioRemainder=Math.round(cardioMinutes%60),cardioLine=cardioSessions?'<p class="note"><strong>Endurance cardio · total Garmin :</strong> '+cardioSessions+' séances · '+(cardioHours?cardioHours+' h ':'')+cardioRemainder+' min'+(cardioKm?' · '+f1(cardioKm)+' km renseignés':'')+'.</p>':'';
@@ -3047,18 +3071,18 @@ count.textContent=visible.reduce(function(a,x){return a+(x.count||1)},0)+" séan
 table.innerHTML=visible.length?'<table class="activity-table"><thead><tr><th>Date</th><th>Discipline</th><th>Activité</th><th>Distance</th><th>Durée</th><th>FC moy. / max</th><th>D+</th><th>Calories</th></tr></thead><tbody>'+visible.slice(0,80).map(function(x){var title=esc(echoName(x.n||x.t||"—"))+(x.summary?' · '+x.count+' séance(s) agrégée(s)':'');return'<tr><td>'+ds(x.d)+' '+esc(x.h||"")+'</td><td>'+ACTIVITY_LABELS[x.category]+'</td><td>'+title+'</td><td>'+(x.km==null?"—":f1(x.km)+" km")+'</td><td>'+(x.min==null?"—":fm(x.min)+" min")+'</td><td>'+fm(x.hr)+' / '+fm(x.hm)+'</td><td>'+(x.dp==null?"—":fm(x.dp)+" m"+(x.dpw==null?"":'<br><span class="note"'+dpTitle(x)+">montre "+fm(x.dpw)+" m</span>"))+'</td><td>'+(x.cal==null?"—":fm(x.cal)+(x.calw==null?"":'<br><span class="note">montre '+fm(x.calw)+"</span>"))+'</td></tr>'}).join("")+'</tbody></table>'+(visible.length>80?'<p class="note">Affichage limité aux 80 lignes les plus récentes. Les données locales restent complètes.</p>':""):'<p class="empty">Aucune activité dans cette catégorie pour cette période.</p>';
 var weeks={};periodRows.forEach(function(x){var w=activityWeek(x.d),c=x.category;if(!weeks[w])weeks[w]={};if(!weeks[w][c])weeks[w][c]={count:0,min:0,km:0};weeks[w][c].count+=(x.count||1);if(x.min!=null)weeks[w][c].min+=x.min;if(x.km!=null)weeks[w][c].km+=x.km});
 var weekKeys=Object.keys(weeks).sort().reverse().slice(0,12);
-weekEl.innerHTML=weekKeys.length?'<h3>Volume d’activité par semaine</h3><div id="actWeeksViz"></div><details class="fold"><summary>Détail chiffré (séances · minutes)</summary><table class="activity-table"><thead><tr><th>Semaine</th><th>Marche</th><th>Musculation</th><th>Echo Bike</th><th>Corde à sauter</th><th>Rameur</th><th>Raquette</th><th>Autre cardio</th></tr></thead><tbody>'+weekKeys.map(function(w){function stat(keys){var n=0,m=0;keys.forEach(function(k){var a=weeks[w][k];if(a){n+=a.count;m+=a.min}});return n?n+" · "+Math.round(m)+" min":"—"}return'<tr><td>'+ds(w)+'</td><td>'+stat(["marche"])+'</td><td>'+stat(["musculation"])+'</td><td>'+stat(["assault_bike"])+'</td><td>'+stat(["corde_sauter"])+'</td><td>'+stat(["rameur"])+'</td><td>'+stat(["raquette"])+'</td><td>'+stat(["velo","course","cardio"])+'</td></tr>'}).join("")+'</tbody></table></details><p class="note">Les lignes « résumé quotidien » proviennent des compteurs journaliers Garmin. Les séances détaillées importées priment et ne sont pas recomptées.</p>':'<p class="empty">Aucun volume hebdomadaire disponible.</p>';
-if(weekKeys.length&&document.getElementById("actWeeksViz")){var wk=weekKeys.slice().reverse(),grp=[["Marche",["marche"],"#34d399"],["Musculation",["musculation"],"#338ced"],["Echo Bike",["assault_bike"],"#e76624"],["Corde à sauter",["corde_sauter"],"#e8b931"],["Rameur",["rameur"],"#a78bfa"],["Raquette",["raquette"],"#00a888"],["Autre cardio",["velo","course","cardio"],"#8a96a8"]];
+weekEl.innerHTML=weekKeys.length?'<h3>Volume d’activité par semaine</h3><div id="actWeeksViz"></div><details class="fold"><summary>Détail chiffré (séances · minutes)</summary><table class="activity-table"><thead><tr><th>Semaine</th><th>Marche</th><th>Musculation</th><th>Echo Bike</th><th>Corde à sauter</th><th>Rameur</th><th>Neige, ski</th><th>Squash</th><th>Autre cardio</th></tr></thead><tbody>'+weekKeys.map(function(w){function stat(keys){var n=0,m=0;keys.forEach(function(k){var a=weeks[w][k];if(a){n+=a.count;m+=a.min}});return n?n+" · "+Math.round(m)+" min":"—"}return'<tr><td>'+ds(w)+'</td><td>'+stat(["marche"])+'</td><td>'+stat(["musculation"])+'</td><td>'+stat(["assault_bike"])+'</td><td>'+stat(["corde_sauter"])+'</td><td>'+stat(["rameur"])+'</td><td>'+stat(["neige"])+'</td><td>'+stat(["raquette"])+'</td><td>'+stat(["velo","course","cardio"])+'</td></tr>'}).join("")+'</tbody></table></details><p class="note">Les lignes « résumé quotidien » proviennent des compteurs journaliers Garmin. Les séances détaillées importées priment et ne sont pas recomptées.</p>':'<p class="empty">Aucun volume hebdomadaire disponible.</p>';
+if(weekKeys.length&&document.getElementById("actWeeksViz")){var wk=weekKeys.slice().reverse(),grp=[["Marche",["marche"],"#34d399"],["Musculation",["musculation"],"#338ced"],["Echo Bike",["assault_bike"],"#e76624"],["Corde à sauter",["corde_sauter"],"#e8b931"],["Rameur",["rameur"],"#a78bfa"],["Neige, ski",["neige"],"#7dd3fc"],["Squash",["raquette"],"#00a888"],["Autre cardio",["velo","course","cardio"],"#8a96a8"]];
 var vser=grp.map(function(g){return{name:g[0],color:g[2],vals:wk.map(function(w){return g[1].reduce(function(a,k){return a+((weeks[w][k]&&weeks[w][k].min)||0)},0)})}}).filter(function(x){return x.vals.some(function(v){return v>0})});
 Viz.mount(document.getElementById("actWeeksViz"),function(W){return vser.length?Viz.bars(W,{h:170,cats:wk.map(ds),series:vser,stacked:true,yfmt:function(v){return Math.round(v)+" min"},left:56,label:"Minutes d’activité par semaine et par discipline"})+Viz.legend(vser):'<p class="note">Pas de durée exploitable.</p>'})}
 }
 filterActivityInit();
 function filterActivityInit(){["activityFilter","activityPeriod"].forEach(function(id){var f=document.getElementById(id);if(f&&!f.dataset.bound){f.addEventListener("change",grender);f.dataset.bound="1"}})}
 function drawActivityTrend(rows){
- var host=document.getElementById("activityTrend"),cats=["marche","assault_bike","rameur","corde_sauter","velo","course","cardio"],colors={marche:"#34d399",assault_bike:"#e76624",rameur:"#a78bfa",corde_sauter:"#e8b931",velo:"#00a888",course:"#f43f5e",cardio:"#8a96a8"};
+ var host=document.getElementById("activityTrend"),cats=["marche","neige","assault_bike","rameur","corde_sauter","velo","course","cardio"],colors={marche:"#34d399",neige:"#7dd3fc",assault_bike:"#e76624",rameur:"#a78bfa",corde_sauter:"#e8b931",velo:"#00a888",course:"#f43f5e",cardio:"#8a96a8"};
  var latest=rows.reduce(function(v,x){return x.d>v?x.d:v},"");if(!latest){host.innerHTML='<p class="empty">Le graphique cardio apparaîtra après le premier import.</p>';return}
  var end=weekStartIso(latest),weeks=[7,6,5,4,3,2,1,0].map(function(i){return weekAdd(end,-i)}),m={};weeks.forEach(function(w){m[w]={}});
- rows.forEach(function(x){if(!(cardioCategory(x.category)||x.category==="marche")||x.min==null)return;var w=weekStartIso(x.d);if(!m[w])return;m[w][x.category]=(m[w][x.category]||0)+Number(x.min||0)});
+ rows.forEach(function(x){if(!(cardioCategory(x.category)||x.category==="marche"||x.category==="neige")||x.min==null)return;var w=weekStartIso(x.d);if(!m[w])return;m[w][x.category]=(m[w][x.category]||0)+Number(x.min||0)});
  var max=0;weeks.forEach(function(w){var sum=cats.reduce(function(a,c){return a+(m[w][c]||0)},0);max=Math.max(max,sum)});if(max<=0){host.innerHTML='<p class="empty">Pas encore de durée cardio exploitable dans les activités importées.</p>';return}
  var ser=cats.map(function(c){return{name:ACTIVITY_LABELS[c],color:colors[c],vals:weeks.map(function(w){return m[w][c]||0})}}).filter(function(x){return x.vals.some(function(v){return v>0})});
  host.innerHTML='<h3 style="margin:0 0 5px">Temps cardio par semaine</h3><div></div><p class="note">La marche est incluse. Durées issues des séances détaillées et des résumés journaliers qui complètent les activités. Les semaines incomplètes peuvent être plus courtes.</p>';
@@ -3469,14 +3493,14 @@ if(pl.adaptOff===localDate())return null;var ad=adaptLevel({ready:jget("perflab-
 function sessionTargets(key,raw,daily){var t=localDate(),wk=blocWeek(t),pl=jget("polar-plan",null)||{},ov=(pl.over&&pl.over[key])||{},adj=raw?null:daily?dayAdjust():wk&&wk.deload?{deload:true,why:"Semaine allégée du bloc"}:null;
 return blocEx(key,t).filter(function(d){return !d.noLoad}).map(function(d){var o=ov[d.id],x=programTarget(blocTune(Object.assign(planOver(d,o),{load:d.load}),wk),key);
 if(!raw&&o&&o.loadAt&&o.load>=0&&(!x.last||o.loadAt>=x.last.d)&&o.load!==x.load)x=Object.assign({},x,{load:o.load,up:false,text:"Charge réglée par toi dans Live le "+ds(o.loadAt)+"."});
-if(!adj)return x;var e={name:d.name,load:x.load,step:d.step,sets:x.sets,rir:x.def.rir,rirMin:x.def.rirMin},n=adj.deload?Object.assign({},e,deloadOf(e)):adaptEx(e,adj.ad);
-if(n.load===x.load&&n.sets===x.sets&&n.rir===x.def.rir)return x;
-return Object.assign({},x,{load:n.load,sets:n.sets,base:x.load,reps:x.def.lo+(x.def.hi>x.def.lo?"–"+x.def.hi:""),up:false,adj:true,rir:n.rir,text:"Aujourd’hui : "+adj.why+". "+(n.load<x.load?f1(x.load)+" → "+f1(n.load)+" kg, ":"")+(n.sets<x.sets?"une série de moins, ":"")+"RIR "+n.rir+"."})})}
+if(!adj)return x;var e={id:d.id,pull:d.pull,name:d.name,load:x.load,step:d.step,sets:x.sets,rir:x.def.rir,rirMin:x.def.rirMin},n=adj.deload?Object.assign({},e,deloadOf(e)):adaptEx(e,adj.ad);
+if(n.skip)return null;if(n.load===x.load&&n.sets===x.sets&&n.rir===x.def.rir)return x;
+return Object.assign({},x,{load:n.load,sets:n.sets,base:x.load,reps:x.def.lo+(x.def.hi>x.def.lo?"–"+x.def.hi:""),up:false,adj:true,rir:n.rir,text:"Aujourd’hui : "+adj.why+". "+(n.load<x.load?f1(x.load)+" → "+(n.load>0?f1(n.load)+" kg, ":"sans lest, "):"")+(n.sets<x.sets?"une série de moins, ":"")+"RIR "+n.rir+"."})}).filter(Boolean)}
 /* Cibles de base des quatre séances, lues par Live */
 function publishTargets(){var o={v:1,k:{}};PROGRAMME.ORDER.forEach(function(k){o.k[k]={};sessionTargets(k,true).forEach(function(t){o.k[k][t.def.id]={load:t.load,d:t.last?t.last.d:"",up:t.up?1:0}})});var s=JSON.stringify(o);if(sget("perflab-targets")!==s)sset("perflab-targets",s)}
-function nextSessionKey(){var l=lastCycleSession(),k=l?PROGRAMME.ORDER[(PROGRAMME.ORDER.indexOf(l.key)+1)%4]:"pushA",pl=jget("polar-plan",null);return pl&&pl.nextAt?pickNext(pl,{key:k,after:l?l.d:""}):k}
+function nextSessionKey(){var l=lastCycleSession(),k=l?PROGRAMME.ORDER[(PROGRAMME.ORDER.indexOf(l.key)+1)%4]:"pushA",pl=jget("polar-plan",null),ld=l?l.d:"";if(pl&&pl.nextAt>ld)ld=pl.nextAt;if(blocFresh(ld))return"pushA";return pl&&pl.nextAt?pickNext(pl,{key:k,after:l?l.d:""}):k}
 function publishDay(){var k=nextSessionKey(),pl=jget("polar-plan",null)||{},wk=blocWeek(localDate()),ad=adaptLevel({ready:jget("perflab-ready",null),feel:feelToday(),today:localDate()}),L=sessionTargets(k,false,true);
-dayPublish({key:k,lvl:ad.level,sh:ad.shoulder?1:0,known:ad.known||ad.asked?1:0,why:ad.why.slice(0,2),off:pl.adaptOff===localDate()?1:0,dl:wk&&wk.deload?2:pl.deload?1:0,adj:L.some(function(t){return t.adj})?1:0,ex:L.filter(function(t){return t.load>0}).slice(0,3).map(function(t){return{n:t.def.name,l:t.load,s:t.sets}})})}
+dayPublish({key:k,lvl:ad.level,sh:ad.pain?2:ad.shoulder?1:0,known:ad.known||ad.asked?1:0,why:ad.why.slice(0,2),off:pl.adaptOff===localDate()?1:0,dl:wk&&wk.deload?2:pl.deload?1:0,adj:L.some(function(t){return t.adj})?1:0,ex:L.filter(function(t){return t.load>0}).slice(0,3).map(function(t){return{n:t.def.name,l:t.load,s:t.sets}})})}
 function targetRows(list){return list.map(function(t){var l=t.last;
 return"<tr><td>"+esc(t.def.name)+"</td><td data-l=\"Dernière fois\">"+(l?(t.def.pull||t.def.id==="pompes_lest"?"lest +"+f1(l.load)+" kg":f1(l.load)+" kg")+" · "+esc(l.sr)+(l.assumed?" · RIR non saisi":l.rir!=null?" · RIR "+(l.est?"≈":"")+f1(l.rir):"")+" · "+ds(l.d):"—")+"</td><td data-l=\"Cible\"><b>"+esc(targetLabel(t))+"</b></td><td data-l=\"Pourquoi\">"+esc(t.text)+"</td></tr>"}).join("")}
 function renderNext(){var host=document.getElementById("nextPanel");if(!host)return;
@@ -3523,7 +3547,7 @@ var n=pts.length,sx=0,sy=0,sxx=0,sxy=0;pts.forEach(function(p){sx+=p[0];sy+=p[1]
 var den=n*sxx-sx*sx;if(!den)return null;var slope=(n*sxy-sx*sy)/den,cur=(sy-slope*sx)/n,perWeek=slope*7,eta=null;
 var tgt=PROFILE.targetWeight;if(cur>tgt&&slope<0){var days=(tgt-cur)/slope;if(days<730)eta=new Date(t1+days*864e5)}
 return{perWeek:perWeek,cur:cur,n:n,eta:eta,last:last[0]}}
-function daysSince(d){return Math.floor((Date.now()-new Date(d+"T12:00:00").getTime())/864e5)}
+function daysSince(d){return blocDiff(d,localDate())} // en jours de calendrier : hier = 1, à toute heure
 function todayItems(){var o=[],rir=rirTodo().length;
 if(rir&&Modules.on("muscu"))o.push("<b>"+rir+" RIR</b> à indiquer (3 dernières semaines) <a href=\"#rirPanel\">→</a>");
 var w=series(W,"w"),lw=w[w.length-1];if(Modules.on("corps")&&(!lw||daysSince(lw[0])>=5))o.push("Pesée : "+(lw?"dernière il y a <b>"+daysSince(lw[0])+" jours</b>":"aucune"));
@@ -3768,7 +3792,7 @@ function recompVerdict(r){var f=function(a){return a.length>=2?a[a.length-1].v-a
 if(dw==null)return{tone:"",text:"Il faut au moins deux semaines de pesées pour lire la courbe."};
 var parts=[];parts.push("poids "+(dw>0?"+":dw<0?"−":"")+f1(Math.abs(dw))+" %");if(dt!=null)parts.push("taille "+(dt>0?"+":dt<0?"−":"")+f1(Math.abs(dt))+" cm");if(ds_!=null)parts.push("force "+(ds_>0?"+":ds_<0?"−":"")+f1(Math.abs(ds_))+" %");
 var head=parts.join(" · ")+". ";
-if(dw<=-0.5&&(ds_==null||ds_>=-3)&&(dt==null||dt<=0.5))return{tone:"ok",text:head+"Recomposition en bonne voie : tu perds du poids sans perdre de force."};
+if(dw<=-0.5&&(ds_==null||ds_>=-3)&&(dt==null||dt<=0.5))return ds_==null?{tone:"",text:head+"Tu perds du poids. Force non mesurée sur la période : impossible de dire si tu gardes ton muscle."}:{tone:"ok",text:head+"Recomposition en bonne voie : tu perds du poids sans perdre de force."};
 if(dw<=-0.5&&ds_!=null&&ds_<-5)return{tone:"warn",text:head+"La force baisse avec le poids : le déficit est peut-être trop fort (protéines, sommeil, repas avant la séance)."};
 if(dw>=0.5&&dt!=null&&dt>0.5&&(ds_==null||ds_<3))return{tone:"warn",text:head+"Poids et taille montent sans gain de force : surplus plutôt gras."};
 if(dw>=0.5&&(ds_!=null&&ds_>=3))return{tone:"",text:head+"Prise de poids avec gain de force : phase de construction."};
@@ -3903,7 +3927,8 @@ function drawTwin() {
 /* Carte coach : une décision pour aujourd'hui avec ses raisons, et « Pourquoi ? » (causes probables d'un plateau ou d'une baisse de force, classées). Fonctions pures + rendu. */
 function coachDecide(c) {
   var R = [], dec, tone = "", rd = c.ready, ad = c.adapt, low = ad ? ad.level === "low" : rd && rd.level === "Récupération incomplète", mid = ad ? ad.level === "mid" : rd && rd.level === "À surveiller", sig = ad ? ad.why : rd && rd.flags || [], dl = c.deload, add = function (t) { if (R.length < 4) R.push(t); };
-  if (c.deloadOn && !low && c.liftsWeek < 4 && c.daysSinceLift !== 0) { dec = { t: "Séance " + c.next + " allégée", s: "Allègement en cours : −1 série, charges −10 %, RIR 3–4", tone: "ok" }; sig.slice(0, 2).forEach(add); }
+  if (ad && ad.pain) { dec = { t: "Repos du haut du corps", s: PAIN_TXT, tone: "warn", pain: true }; }
+  else if (c.deloadOn && !low && c.liftsWeek < 4 && c.daysSinceLift !== 0) { dec = { t: "Séance " + c.next + " allégée", s: "Allègement en cours : −1 série, charges −10 %, RIR 3–4", tone: "ok" }; sig.slice(0, 2).forEach(add); }
   else if (dl && dl.level === "Recommandé" && !c.deloadOn) { dec = { t: "Séance allégée", s: "−1 série et −10 % des charges (RIR 3–4)", tone: "warn" }; add("Allègement recommandé : " + (dl.reason || "force en baisse") + ", et fatigue ressentie"); }
   else if (low) { dec = { t: "Séance légère ou marche", s: "Récupération incomplète : évite la séance lourde", tone: "warn" }; sig.slice(0, 2).forEach(add); }
   else if (c.liftsWeek >= 4 || c.daysSinceLift === 0) { dec = { t: "Repos ou marche facile", s: c.liftsWeek >= 4 ? "Assez de musculation pour l’instant" : "Séance de muscu déjà faite aujourd’hui", tone: "" }; add(c.liftsWeek + " séance" + (c.liftsWeek > 1 ? "s" : "") + " de muscu sur 7 jours"); }
@@ -3912,16 +3937,15 @@ function coachDecide(c) {
   if (c.readyStale && !(ad && ad.asked)) add("Récupération inconnue : dernières mesures le " + c.readyStale.slice(8, 10) + "/" + c.readyStale.slice(5, 7) + ", réponds aux 3 questions ci-dessous");
   if (c.protein && c.protein.n >= 3 && c.protein.p < c.protein.t * 0.9) add("Protéines : " + Math.round(c.protein.p) + " g/jour en moyenne pour une cible de " + c.protein.t + " g");
   if (c.trend != null && c.trend > -0.1 && c.goalLoss) add("Poids stable sur 4 semaines alors que tu vises une perte");
-  if (ad && ad.shoulder) dec.s += /^Pull/.test(c.next) ? ". Épaule sensible : arrête un tirage s’il fait mal" : ". Épaule sensible : −10 % sur les poussées et élévations"; dec.level = low ? "low" : mid ? "mid" : "ok"; dec.reasons = R; return dec;
+  if (ad && ad.shoulder && !ad.pain) dec.s += ". Épaule sensible : " + SHOULDER_TXT; dec.level = low ? "low" : mid ? "mid" : "ok"; dec.reasons = R; return dec;
 }
 /* Causes d'un plateau de poids ou d'une baisse de force, classées par plausibilité (0 à 1) avec les chiffres qui les soutiennent. */
 function whyStall(c) {
   var out = [], add = function (label, score, ev) { if (score >= 0.3) out.push({ label: label, score: Math.round(score * 100) / 100, ev: ev }); };
-  if (c.tdee && c.tdee.ok) { var def = c.tdee.tdee - c.tdee.intake; add("Le déficit réel est plus faible que prévu", c.goalLoss ? Math.max(0, Math.min(1, (350 - def) / 350)) * 0.9 : 0, "dépense apprise " + c.tdee.tdee + " kcal, repas saisis " + c.tdee.intake + " kcal : déficit réel " + Math.round(def) + " kcal/jour"); }
   if (c.logged != null) add("Repas incomplets : le déficit est peut-être surestimé", c.logged < 0.7 ? Math.min(1, (0.7 - c.logged) * 2.5 + 0.3) : 0, "repas saisis " + Math.round(c.logged * 100) + " % des 28 derniers jours");
   if (c.sleep != null) add("Sommeil insuffisant (rétention d’eau, faim, récupération)", c.sleep < 7 ? Math.min(1, (7 - c.sleep) / 1.2) : 0, "moyenne " + c.sleep.toFixed(1).replace(".", ",") + " h sur 14 jours");
   if (c.protein && c.protein.n >= 3) add("Protéines sous la cible (perte de muscle plutôt que de gras)", c.protein.p < c.protein.t * 0.9 ? Math.min(1, (c.protein.t - c.protein.p) / 40) : 0, Math.round(c.protein.p) + " g/jour pour une cible de " + c.protein.t + " g");
-  if (c.fatigue) add("Fatigue accumulée : la force chute, le corps retient de l’eau", Math.min(1, c.fatigue / 5), c.fatigue >= 5 ? "force en baisse et fatigue ressentie" : "signaux de fatigue dans tes séries ou ton ressenti");
+  if (c.fatigue) add("Fatigue : ta force baisse, et le corps peut retenir de l’eau", Math.min(1, c.fatigue / 5), "charges en baisse sur tes dernières séances" + (c.fatigue >= 5 ? ", et fatigue ressentie" : ""));
   if (c.noise != null) add("Variation d’eau : le poids du jour ne dit rien du gras", c.noise > 0.8 ? 0.5 : 0, "la dernière pesée s’écarte de " + c.noise.toFixed(1).replace(".", ",") + " kg du vrai poids");
   if (c.steps != null && c.stepsBase != null) add("Moins d’activité quotidienne qu’avant", c.steps < c.stepsBase * 0.8 ? Math.min(1, (c.stepsBase - c.steps) / c.stepsBase * 2) : 0, c.steps + " pas/jour contre " + c.stepsBase + " le mois précédent");
   out.sort(function (a, b) { return b.score - a.score; }); return out.slice(0, 3);
@@ -3931,7 +3955,7 @@ function coachContext() {
   try { ctx.next = PROGRAMME.SESSIONS[nextSessionKey()].name; var l = lastCycleSession(); if (l) ctx.daysSinceLift = daysSince(l.d); } catch (e) { quiet(e); }
   try { var wd = weekDays(), t0 = localDate(), lim = blocAdd(t0, -6); ctx.liftsWeek = Object.keys(wd).filter(function (d) { return d >= lim && wd[d].m; }).length; if (wd[t0] && wd[t0].m) ctx.daysSinceLift = 0; } catch (e) { quiet(e); } // séances d'abdos seules non comptées
   try { var rd0 = readiness(); if (rd0 && rd0.stale) ctx.readyStale = rd0.d; else ctx.ready = rd0; } catch (e) { quiet(e); }
-  try { var ds = deloadStatus(); ctx.deload = { level: ds.level, pts: ds.pts, reason: ds.flags.drop.slice(0, 2).join(" ; ") }; var pd = JSON.stringify({ d: localDate(), on: ds.level === "Recommandé" ? 1 : 0 }); if (sget("perflab-deload") !== pd) sset("perflab-deload", pd); } catch (e) { quiet(e); }
+  try { var ds = deloadStatus(); ctx.deload = { level: ds.level, pts: ds.pts, drops: ds.flags.drop.length, reason: ds.flags.drop.slice(0, 2).join(" ; ") }; var pd = JSON.stringify({ d: localDate(), on: ds.level === "Recommandé" ? 1 : 0 }); if (sget("perflab-deload") !== pd) sset("perflab-deload", pd); } catch (e) { quiet(e); }
   try { var fe = feelToday(); if (fe) ctx.adapt = adaptLevel({ ready: ctx.ready, feel: fe, today: localDate() }); } catch (e) { quiet(e); }
   try { var da = dayAdjust(); ctx.deloadOn = !!(da && da.deload); } catch (e) { quiet(e); }
   try { var ni = App.nutriWeekInfo && App.nutriWeekInfo(); ctx.protein = ni && !ni.pu ? { n: ni.n, p: ni.p, t: ni.t[0] } : null; } catch (e) { quiet(e); }
@@ -3939,7 +3963,7 @@ function coachContext() {
   return ctx;
 }
 function stallContext(ctx) {
-  var c = { goalLoss: ctx.goalLoss, protein: ctx.protein, fatigue: ctx.deload ? ctx.deload.pts : 0 };
+  var c = { goalLoss: ctx.goalLoss, protein: ctx.protein, fatigue: ctx.deload && ctx.deload.drops ? ctx.deload.pts : 0 };
   try {
     var tw = bodyTwin(series(W, "w")); if (tw) { var raw = series(W, "w"); c.noise = Math.abs(raw[raw.length - 1][1] - tw.w); c.tdee = learnedTdee(tw, twinIntake, twinGarmin, 28); }
     var n = 0, k = 0; twinDays(addDaysIso(isoOf(new Date()), -27), 28).forEach(function (d) { n++; if (twinIntake(d) >= 800) k++; }); c.logged = n ? k / n : null;
@@ -3956,7 +3980,7 @@ function coachCardHtml() {
   if (wp && wp[0].kind !== "muscu" && wp[0].kind !== "done" && /^Séance (?!légère)/.test(d.t)) d = { t: wp[0].t, s: wp[0].why, tone: "", reasons: d.reasons }; // une seule décision pour aujourd'hui : celle du plan de la semaine
   var bk = blocLabel(blocWeek(localDate())); if (bk) d.reasons = [bk].concat(d.reasons).slice(0, 4);
   App.weekPlan = wp; App.weekHtml = wp ? weekCardHtml(wp, wc.marks) : ""; var why = [], stalled = ctx.goalLoss && ctx.trend != null && ctx.trend > -0.1;
-  if (stalled || (ctx.deload && ctx.deload.pts >= 3)) why = whyStall(stallContext(ctx));
+  if (stalled) why = whyStall(stallContext(ctx));
   return '<div class="overview-card tone-wide coach-card' + (d.tone ? " tone-" + d.tone : "") + '"><div class="ov-head"><span>Coach du jour</span><span class="ov-icon" aria-hidden="true">★</span></div><div class="coach-dec">' + esc(d.t) + '</div><div class="note">' + esc(d.s) + "</div>" +
     (d.reasons.length ? '<ul class="today-list">' + d.reasons.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>" : "") +
     (d.fait ? "" : '<details class="coach-why"' + ((fe ? !(fe.f && fe.c && fe.e !== null) : ctx.readyStale) ? " open" : "") + "><summary>" + (ctx.adapt ? "Ton ressenti du jour" : "Comment te sens-tu aujourd’hui ?") + "</summary>" + feelHtml() + "</details>") +
@@ -4053,15 +4077,19 @@ function planWeek(c) {
   var act = function (d) { var x = D[d]; return !!(x && (x.m || x.hard || x.echo)); }, count = function (d, n, f) { var k = 0; for (var i = 1; i <= n; i++) { var x = D[blocAdd(d, -i)]; if (x && f(x)) k++; } return k; };
   var streak = function (d) { var k = 0; while (k < 14 && act(blocAdd(d, -k - 1))) k++; return k; };
   for (var i = 0; i < 7; i++) {
-    var d = blocAdd(c.today, i), prev = blocAdd(d, -1), type = /^push/.test(key) ? "push" : "pull", mk = (c.marks || {})[d], x = D[d] || {}, r;
+    var d = blocAdd(c.today, i), prev = blocAdd(d, -1), type = /^push/.test(c.bloc && c.bloc.start === d && i > 0 ? "pushA" : key) ? "push" : "pull", mk = (c.marks || {})[d], x = D[d] || {}, r;
     if (i === 0 && (x.m || x.hard)) { out.push({ d: d, kind: "done", t: "Fait : " + (x.label || "séance"), why: "Le reste de la journée : récupération." }); continue; }
     if (mk === "off") { out.push({ d: d, kind: "off", t: "Indisponible", why: "Jour bloqué par toi." }); continue; }
+    if (mk === "sortie") { D[d] = { hard: "sortie longue", long: 1 }; out.push({ d: d, kind: "sortie", t: "Sortie longue", why: "Rando, raquettes ou ski : récupération le lendemain." }); continue; }
+    if (c.bloc && c.bloc.start === d && i > 0) key = "pushA"; // un nouveau bloc commence par Push A
     if (mk === "squash") { D[d] = { hard: "squash" }; out.push({ d: d, kind: "squash", t: "Squash", why: "Compte comme un effort intense." }); continue; }
     r = "";
-    if (streak(d) >= 4) r = "4 jours d’effort de suite : une vraie journée de repos.";
+    if (i === 0 && c.pain) { out.push({ d: d, kind: "repos", t: "Repos du haut du corps", why: "Épaule douloureuse : marche, ou vélo avec les jambes seules." }); continue; }
+    if (D[prev] && D[prev].long) r = "Lendemain de " + D[prev].hard + " : jambes et dos récupèrent, la séance glisse d’un jour.";
+    else if (streak(d) >= 4) r = "4 jours d’effort de suite : une vraie journée de repos.";
     else if (c.level === "low" && i <= 1) r = "Récupération incomplète : laisse passer un jour.";
     else if (c.level === "mid" && i <= 1 && act(prev)) r = "Récupération à surveiller après l’effort de la veille.";
-    if (r) { out.push({ d: d, kind: "repos", t: i === 0 && c.level === "low" && streak(d) < 4 ? "Séance légère ou marche" : "Repos ou marche facile", why: r }); continue; }
+    if (r) { out.push({ d: d, kind: "repos", t: i === 0 && c.level === "low" && streak(d) < 4 && !(D[prev] && D[prev].long) ? "Séance légère ou marche" : "Repos ou marche facile", why: r }); continue; }
     var no = "";
     if (i === 0 && c.todayOk === false) no = "coach";
     else if (count(d, 6, function (y) { return y.m; }) >= 4) no = "4 séances de musculation sur 7 jours : c’est assez pour progresser.";
@@ -4098,14 +4126,15 @@ function echoAssign(out, c) {
     p.echo = id; p.t = "Echo Bike · " + ECHO_PROGS[id][0]; p.why += why;
   }); return out;
 }
-/* Ce qui a été fait ces 14 derniers jours. Effort intense : raquette ou squash, cardio dont la FC a dépassé 88 % de la FC max sur 15 min ou plus, marche de 2 h ou plus. */
+/* Ce qui a été fait ces 14 derniers jours. Effort intense : raquette ou squash, cardio dont la FC a dépassé 88 % de la FC max sur 15 min ou plus, marche de 2 h ou plus, raquettes à neige ou ski d’une heure ou plus.
+   Sortie longue (long) : 3 h de marche ou 2 h 30 sur la neige ; le lendemain, pas de musculation. */
 function weekDays() {
   var o = {}, lim = blocAdd(localDate(), -14), mx = hrBounds().max, at = function (d) { return o[d] || (o[d] = {}); }, lab = function (x, t) { x.label = x.label ? x.label + ", " + t : t; };
   G.forEach(function (g) {
     if (!g.d || g.d < lim) return; var k = classifyActivity(g), nm = String(g.n || g.t || "").trim(), x;
     if (k === "musculation") { if (/^(abs|abdo)/i.test(nm)) return; x = at(g.d); var ck = cycleKey(nm); x.m = ck ? (/^push/.test(ck) ? "push" : "pull") : (x.m || "autre"); lab(x, nm.replace(/^muscu(lation)? *[-·:] */i, "") || "musculation"); }
     else if (k === "raquette" || /squash|padel|tennis/i.test(nm)) { x = at(g.d); x.hard = nm || "raquette"; lab(x, nm || "raquette"); }
-    else if (k === "marche") { if (g.min >= 120) { x = at(g.d); x.hard = "longue marche"; lab(x, "longue marche"); } }
+    else if (k === "marche" || k === "neige") { var nv = k === "neige", tx = nv ? (/ski/i.test(normAct(nm + " " + (g.t || ""))) ? "ski" : "raquettes") : "longue marche"; if (g.min >= (nv ? 60 : 120)) { x = at(g.d); x.hard = tx; if (g.min >= (nv ? 150 : 180)) { x.long = 1; x.hard = tx + " de " + Math.floor(g.min / 60) + " h"; } lab(x, tx); } else if (nv) { x = at(g.d); x.echo = 1; } }
     else if (cardioCategory(k)) { x = at(g.d); x.echo = 1; if (g.hm >= 0.88 * mx && g.min >= 15) { x.hard = "vélo ou cardio intense"; lab(x, "cardio intense"); } }
   });
   readArr("suivi-polar").forEach(function (s) { if (!s || !s.date || s.date < lim) return; var ck = cycleKey(s.seance); if (!ck) return; var x = at(s.date); if (!x.m) { x.m = /^push/.test(ck) ? "push" : "pull"; lab(x, s.seance); } });
@@ -4113,25 +4142,25 @@ function weekDays() {
   return o;
 }
 var WEEK_KEY = "suivi-semaine";
-function weekMarks() { var o = jget(WEEK_KEY, null), t = localDate(), m = {}; if (o && o.days && typeof o.days === "object") Object.keys(o.days).forEach(function (d) { if (d >= t && (o.days[d] === "off" || o.days[d] === "squash")) m[d] = o.days[d]; }); return m; }
+function weekMarks() { var o = jget(WEEK_KEY, null), t = localDate(), m = {}; if (o && o.days && typeof o.days === "object") Object.keys(o.days).forEach(function (d) { if (d >= t && (o.days[d] === "off" || o.days[d] === "squash" || o.days[d] === "sortie")) m[d] = o.days[d]; }); return m; }
 function weekContext(dec) {
   var rd = null; try { rd = readiness(); } catch (e) { quiet(e); }
   var lvl = dec && dec.level ? dec.level : !rd || rd.stale ? "ok" : rd.flags.length >= 2 ? "low" : rd.flags.length === 1 ? "mid" : "ok", t = localDate(), ws0 = blocMonday(t), goal = 0, done = 0;
   try { var vp = App.veloPlanDial && App.veloPlanDial(); if (vp && Modules.on("velo")) { goal = vp.goal; done = vp.done; } } catch (e) { quiet(e); }
-  return { today: t, next: nextSessionKey(), days: weekDays(), level: lvl, marks: weekMarks(), bloc: blocState(), todayOk: dec ? /^Séance (?!légère)/.test(dec.t) : true, echoLeft: function (ws) { return ws === ws0 ? Math.max(0, goal - done) : goal; },
+  return { today: t, next: nextSessionKey(), days: weekDays(), level: lvl, marks: weekMarks(), pain: !!(dec && dec.pain), bloc: blocState(), todayOk: dec ? /^Séance (?!légère)/.test(dec.t) : true, echoLeft: function (ws) { return ws === ws0 ? Math.max(0, goal - done) : goal; },
     echoNeed: function (ws) { var n = ws === ws0 && App.veloNeed ? App.veloNeed(ws) : { inter: true, endu: true }; return n; }, echoStep: echoStep(), echoDeload: echoDeload(t), kbStart: echoCfgGet().kbStart || "" };
 }
-var WEEK_ICO = { done: "✓", muscu: "▤", echo: "⌁", squash: "◈", repos: "☾", off: "✕" };
+var WEEK_ICO = { done: "✓", muscu: "▤", echo: "⌁", squash: "◈", sortie: "△", repos: "☾", off: "✕" };
 function weekCardHtml(plan, marks) {
   var day = function (d, i) { return i === 0 ? "Aujourd’hui" : i === 1 ? "Demain" : new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" }); };
   return '<ul class="week-plan">' + plan.map(function (p, i) {
-    var m = marks[p.d] || "", nx = m === "" ? "indisponible" : m === "off" ? "squash" : "libre";
-    return '<li class="wk-' + p.kind + '"><span class="wk-i" aria-hidden="true">' + WEEK_ICO[p.kind] + '</span><div><b>' + day(p.d, i) + " · " + esc(p.t) + '</b><span class="note">' + esc(p.why) + "</span></div>" + (p.kind === "done" ? "" : '<button type="button" class="mini-button" data-wk-mark="' + p.d + '" aria-label="' + (m === "off" ? "Indispo" : m === "squash" ? "Squash" : "Libre") + ", " + day(p.d, i) + " : passer à " + nx + '">' + (m === "off" ? "Indispo" : m === "squash" ? "Squash" : "Libre") + "</button>") + "</li>"; }).join("") +
-    '</ul><p class="note">Touche « Libre » pour bloquer un jour ou prévoir un squash : le plan se recalcule. Il est refait chaque jour, une séance manquée glisse au lendemain.</p>';
+    var m = marks[p.d] || "", nx = m === "" ? "indisponible" : m === "off" ? "squash" : m === "squash" ? "sortie longue" : "libre";
+    return '<li class="wk-' + p.kind + '"><span class="wk-i" aria-hidden="true">' + WEEK_ICO[p.kind] + '</span><div><b>' + day(p.d, i) + " · " + esc(p.t) + '</b><span class="note">' + esc(p.why) + "</span></div>" + (p.kind === "done" ? "" : '<button type="button" class="mini-button" data-wk-mark="' + p.d + '" aria-label="' + (m === "off" ? "Indispo" : m === "squash" ? "Squash" : m === "sortie" ? "Sortie" : "Libre") + ", " + day(p.d, i) + " : passer à " + nx + '">' + (m === "off" ? "Indispo" : m === "squash" ? "Squash" : m === "sortie" ? "Sortie" : "Libre") + "</button>") + "</li>"; }).join("") +
+    '</ul><p class="note">Touche « Libre » pour bloquer un jour prévoir un squash ou une sortie longue : le plan se recalcule. Il est refait chaque jour, une séance manquée glisse au lendemain.</p>';
 }
 document.getElementById("todayCards").addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest("[data-wk-mark]"); if (!b) return; var d = b.getAttribute("data-wk-mark"), m = weekMarks(), v = m[d] || "";
-  if (v === "") m[d] = "off"; else if (v === "off") m[d] = "squash"; else delete m[d];
+  if (v === "") m[d] = "off"; else if (v === "off") m[d] = "squash"; else if (v === "squash") m[d] = "sortie"; else delete m[d];
   sset(WEEK_KEY, JSON.stringify({ v: 1, days: m })); refreshAll(); var n = document.querySelector('[data-wk-mark="' + d + '"]'); if (n) n.focus();
 });
 
@@ -5624,7 +5653,7 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.28" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.29" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
@@ -5794,7 +5823,7 @@ refreshAll();
 /* ===== Cartes : parcours des activités (garmin_traces.js) ou d'un fichier GPX ouvert à la main ===== */
 (function(){
   var carte=null,cur=null,profil=null,sel="",mode="vitesse",manual=null,ovPer=90,ovType="";
-  var ALL="__all__",TYPE_COL={marche:"#22c55e",course:"#f59e0b",velo:"#3b82f6",autre:"#a855f7"},TYPE_NOM={marche:"Marche / rando",course:"Course",velo:"Vélo",autre:"Autre"};
+  var ALL="__all__",TYPE_COL={marche:"#22c55e",course:"#f59e0b",velo:"#3b82f6",neige:"#7dd3fc",autre:"#a855f7"},TYPE_NOM={marche:"Marche / rando",course:"Course",velo:"Vélo",neige:"Raquettes, ski",autre:"Autre"};
   function typeOf(x){var c=typeof classifyActivity==="function"?classifyActivity(x):"autre";return TYPE_COL[c]?c:"autre"}
   function $(i){return document.getElementById(i)}
   function f(v,d){return(+v).toLocaleString("fr-FR",{maximumFractionDigits:d==null?0:d})}
