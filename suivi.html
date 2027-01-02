@@ -695,6 +695,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 #cartePanel.carte-plein .carte-profil { flex: 0 0 auto; }
 #cartePanel.carte-plein > .note:last-child { display: none; }
 html.carte-plein-on, html.carte-plein-on body { overflow: hidden; }
+.carte-pentes{background:rgba(255,255,255,.94);color:#1f2937;font:600 12px/1.7 system-ui,sans-serif;padding:4px 8px;border-radius:8px;max-width:210px}.carte-pentes b{margin-right:4px}.carte-pentes i{display:inline-block;width:11px;height:11px;margin:0 3px 0 7px;border-radius:2px;vertical-align:-1px}.carte-pentes a{display:block;color:#1d4ed8!important;min-height:24px}
+.carte-pentes span{white-space:nowrap}#marche .carte-pentes{margin-right:68px;max-width:190px}#mrMap:has(.leaflet-control-layers-expanded) .mr-chip,:has(>.leaflet-control-container .leaflet-control-layers-expanded)>.carte-note{display:none}
 
 .gauge { text-align: center; min-width: 0; } .gauge svg { min-height: 0 !important; width: 100%; max-width: 220px; height: auto; display: block; margin: 0 auto; overflow: visible; }
 .gauge .g-track { fill: none; stroke: rgba(128,128,128,.22); stroke-width: 14; stroke-linecap: butt; } .gauge .g-zone { fill: none; stroke-width: 14; }
@@ -1543,7 +1545,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.4";
+var APP_VERSION = "7.5";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2828,6 +2830,8 @@ var CARTE_FONDS = {
   topo: { id: "topo", nom: "Relief (OpenTopoMap)", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", attribution: "© contributeurs OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)", maxNative: 17, hors: false, sub: "abc", octets: 25000 },
   photo: { id: "photo", nom: "Photo aérienne (IGN)", url: CARTE_IGN + "&FORMAT=image/jpeg&LAYER=ORTHOIMAGERY.ORTHOPHOTOS", attribution: "© IGN – Photographies aériennes", maxNative: 19, hors: true, octets: 30000 }
 };
+// Carte des pentes de l'IGN (30, 35, 40, 45°) : une couche posée sur le fond, lue ensuite sur le terrain ; elle ne dit rien de l'état de la neige
+var CARTE_PENTES = { id: "pentes", nom: "Pentes de plus de 30° (IGN)", url: CARTE_IGN + "&FORMAT=image/png&LAYER=GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN", attribution: "pentes : IGN", maxNative: 17, hors: true, octets: 8000 }, AVALANCHE = "https://meteofrance.com/meteo-montagne/";
 var CARTE_FOND = CARTE_FONDS.ign; // fond par défaut
 function carteFondChoisi() { var v = null; try { v = sget("carte-fond"); } catch (e) { /* sans stockage */ } return CARTE_FONDS[v] || CARTE_FOND; }
 var CARTE_ECHELLE = ["#2563eb", "#06b6d4", "#22c55e", "#a3e635", "#facc15", "#f59e0b", "#ef4444", "#b91c1c"];
@@ -2973,7 +2977,11 @@ function Carte(el, opts) {
       var f = CARTE_FONDS[k], l = new CoucheTuiles(f.url, { fond: f, attribution: f.attribution, maxNativeZoom: f.maxNative, maxZoom: 19, subdomains: f.sub || "abc" });
       l.on("tileload", function () { loaded++; if (self.note) { self.note.remove(); self.note = null; } }); l.on("tileerror", onErr); bases[f.nom] = l; if (f === start) { l.addTo(self.map); self.fond = f; }
     });
-    Leaf.control.layers(bases, null, { position: "topright", collapsed: true }).addTo(self.map);
+    var pente = new CoucheTuiles(CARTE_PENTES.url, { fond: CARTE_PENTES, attribution: CARTE_PENTES.attribution, maxNativeZoom: 17, maxZoom: 19, opacity: 0.55 }), over = {}, leg = Leaf.control({ position: "bottomright" }); over[CARTE_PENTES.nom] = pente;
+    leg.onAdd = function () { var d = document.createElement("div"); d.className = "carte-pentes"; d.innerHTML = '<b>Pentes</b><span><i style="background:#f1e70b"></i>30°</span><span><i style="background:#f86f21"></i>35°</span><span><i style="background:#f80000"></i>40°</span><span><i style="background:#cb87ba"></i>45° et +</span> <a href="' + AVALANCHE + '" target="_blank" rel="noopener noreferrer">Bulletin d’avalanche</a>'; return d; };
+    var pko = 0; pente.on("tileerror", function () { if (++pko === 4) { var d = leg.getContainer && leg.getContainer(); if (d) d.firstChild.textContent = "Pentes : pas de réseau, carte incomplète"; } });
+    self.map.on("overlayadd overlayremove", function (e) { if (e.layer !== pente) return; var on = e.type === "overlayadd"; sset("carte-pentes", on ? "1" : "0"); pko = 0; if (on) leg.addTo(self.map); else leg.remove(); }); if (sget("carte-pentes") === "1") { pente.addTo(self.map); leg.addTo(self.map); }
+    Leaf.control.layers(bases, over, { position: "topright", collapsed: true }).addTo(self.map);
     self.map.on("baselayerchange", function (e) {
       var f = Object.keys(CARTE_FONDS).map(function (k) { return CARTE_FONDS[k]; }).filter(function (x) { return x.nom === e.name; })[0]; if (!f) return;
       self.fond = f; if (self.note) { self.note.remove(); self.note = null; } bad = 0; loaded = 0;
@@ -6056,7 +6064,7 @@ var rw=reviewData();if(rw.tw)o.push("","Équilibre estimé (niveau de kcal noté
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "7.4" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "7.5" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
