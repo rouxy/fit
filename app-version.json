@@ -1,18 +1,18 @@
 {
-  "version": "6.31",
+  "version": "6.32",
   "minApk": 18,
   "pages": {
     "index.html": {
-      "sha256": "57bd6c8a1fefb88ebd0331571cf6cb2279c9852fbb60ab6872a518eb02d1972f",
-      "size": 41851
+      "sha256": "7a816e998f309ea1f34a4dd8a9e0e31d864adac9c226e5a74d60c7b326ecf5cd",
+      "size": 42831
     },
     "polar.html": {
-      "sha256": "b5c5171c3e67b23d0bac5f757e438982669780db9e7ac0ee9897f9670634b8ff",
-      "size": 1167716
+      "sha256": "63988d1d8d53f2a965b2a352c767d40f91cff01fe93a65034d1d3b5c19ad740e",
+      "size": 1174794
     },
     "suivi.html": {
-      "sha256": "e8cd7f7e2b9a7b5b324990276ce55da0c28b1abdd700af6a7403c80cd6c08f80",
-      "size": 922454
+      "sha256": "cc2adb14604a7970469556db82999361b0664a27d63b73cb5380ca366e616412",
+      "size": 929583
     }
   }
 }

@@ -63,6 +63,7 @@ h2{margin:0 0 10px;font-size:17px;letter-spacing:-.01em;color:var(--strong);font
 .stat:hover,.stat:focus-visible{border-color:var(--act)}
 .todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .todo a{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--panel2);color:var(--ink);text-decoration:none;font-size:14px}
+html,body{overscroll-behavior-x:none}
 .todo li{display:flex;gap:6px;align-items:stretch;touch-action:pan-y;transition:transform .15s,opacity .15s}
 .todo li a{flex:1}
 .todo .x{flex:none;width:44px;min-height:44px;border-radius:var(--r-ctl);border:1px solid var(--line);background:transparent;color:var(--muted,var(--ink));font-size:16px;cursor:pointer}
@@ -389,9 +390,14 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
   $("btnForget").addEventListener("click", function () { var o = json("perflab-live", {}); delete o.sensor; set("perflab-live", JSON.stringify(o)); LIVE = o; renderSettings(); msg("mHw", "Capteur oublié sur cet appareil (il se reconnectera depuis Live).", false); });
 
   function route() { var s = location.hash === "#reglages"; document.body.classList.toggle("set", s); if (s) renderSettings(); else renderHome(); document.title = s ? "Réglages · Performance Lab" : "Performance Lab"; }
-  $("btnSet").addEventListener("click", function () { location.hash = "#reglages"; });
-  $("btnBack").addEventListener("click", function () { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sans effet */ } route(); window.scrollTo && window.scrollTo(0, 0); });
+  var viaBtn = false; // réglages ouverts depuis l’accueil : le retour dépile au lieu d’ajouter
+  $("btnSet").addEventListener("click", function () { location.hash = "#reglages"; viaBtn = true; });
+  $("btnBack").addEventListener("click", function () { if (viaBtn) { viaBtn = false; history.back(); return; } try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sans effet */ } route(); window.scrollTo && window.scrollTo(0, 0); });
   window.addEventListener("hashchange", route);
+  // Retour de l'appli Android et glissement de gauche à droite : ferme les réglages ; sur l'accueil, rien à fermer
+  window.perflabBack = function () { if (!document.body.classList.contains("set")) return false; $("btnBack").click(); return true; };
+  (function () { var x = null, y = 0; document.addEventListener("touchstart", function (e) { var t = e.target; x = e.touches.length === 1 && !(t.closest && t.closest("input,select,textarea,#todo")) ? e.touches[0].clientX : null; y = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener("touchend", function (e) { if (x === null) return; var c = e.changedTouches[0], dx = c.clientX - x; x = null; if (dx >= 90 && Math.abs(c.clientY - y) < 80) window.perflabBack(); }, { passive: true }); })();
   window.addEventListener("pageshow", function () { SUM = json("perflab-summary", null); LIVE = json("perflab-live", {}); CFG = json("suivi-sync-cfg", {}); PLAN = json("polar-plan", {}); RUN = json("polar-guidee-en-cours", null); applyTheme(theme()); route(); });
   route();
   window.__pageOk = true; // signal « page démarrée » lu par le chargeur de l'appli Android
