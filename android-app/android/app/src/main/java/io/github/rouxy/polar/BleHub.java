@@ -16,6 +16,7 @@ import android.os.Looper;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PluginCall;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -59,6 +60,12 @@ public class BleHub {
         }
     }
 
+    /** PluginCall.getLong ne reconnaît pas les petits nombres (lus comme Integer) et rendait 0 : tout l'historique repartait vers la page à chaque appel. */
+    static long numero(PluginCall call, String nom) { Object v = call.getData().opt(nom); return v instanceof Number ? ((Number) v).longValue() : 0L; }
+
+    /** Au plus MAX_LOT événements par appel : après un long gel, la page rattrape son retard par morceaux. */
+    static final int MAX_LOT = 3000;
+
     static JSObject drain(long from) {
         JSArray arr = new JSArray(); long next;
         synchronized (LOCK) {
@@ -71,6 +78,7 @@ public class BleHub {
                 o.put("seq", e.seq); o.put("t", e.t); o.put("type", e.type); o.put("address", e.address);
                 o.put("service", e.service); o.put("char", e.ch); o.put("value", e.value);
                 arr.put(o);
+                if (arr.length() >= MAX_LOT) { next = e.seq + 1; break; }
             }
         }
         JSObject r = new JSObject(); r.put("events", arr); r.put("next", next); return r;

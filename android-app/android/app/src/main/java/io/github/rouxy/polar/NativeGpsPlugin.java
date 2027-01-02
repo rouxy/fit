@@ -53,6 +53,6 @@ public class NativeGpsPlugin extends Plugin {
 
     @PluginMethod
     public void drain(PluginCall call) {
-        call.resolve(GpsService.drain(call.getLong("from", 0L)));
+        call.resolve(GpsService.drain(BleHub.numero(call, "from")));
     }
 }

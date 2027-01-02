@@ -75,8 +75,10 @@ public class GpsService extends Service {
     static JSObject drain(long from) {
         JSArray a = new JSArray(); long next;
         synchronized (LOCK) {
-            for (JSObject o : FIX) if (o.optLong("seq", 0) >= from) a.put(o);
             next = nextSeq;
+            // la page a reçu tout ce qui précède « from » : on libère la mémoire (from hors limites = simple lecture du compteur)
+            if (from > firstSeq && from <= nextSeq) { int k = 0; while (k < FIX.size() && FIX.get(k).optLong("seq", 0) < from) k++; if (k > 0) FIX.subList(0, k).clear(); firstSeq = from; }
+            for (JSObject o : FIX) if (o.optLong("seq", 0) >= from) a.put(o);
         }
         JSObject r = new JSObject(); r.put("fixes", a); r.put("next", next); r.put("running", running); r.put("stopped", stopped);
         return r;

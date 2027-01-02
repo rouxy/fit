@@ -2,7 +2,7 @@
    sinon celle embarquée dans l'APK. Une version téléchargée qui ne démarre pas deux fois de suite est écartée.
    Mise à jour : le fichier app-version.json du site public est lu au plus toutes les 10 min, à chaque ouverture de l’appli ; les 3 pages sont vérifiées (SHA-256) avant d'être gardées. */
 (function () {
-  var PAGE = "index.html", BUNDLED = "6.09", APK = 18, BASE = "https://rouxy.github.io/fit/", CACHE = "perflab-pages-v1", KEY = "perflab-upd", EVERY = 10 * 60 * 1000, PAGES = ["index.html", "suivi.html", "polar.html"];
+  var PAGE = "index.html", BUNDLED = "7.2.1", APK = 18, BASE = "https://rouxy.github.io/fit/", CACHE = "perflab-pages-v1", KEY = "perflab-upd", EVERY = 10 * 60 * 1000, PAGES = ["index.html", "suivi.html", "polar.html"];
   function load() { try { var o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
   function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* stockage indisponible */ } }
   function cmp(a, b) { var x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (var i = 0; i < 3; i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }

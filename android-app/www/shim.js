@@ -110,7 +110,7 @@
   }
   function pump() {
     if (pumping) return; pumping = true;
-    NB.drain({ from: seq }).then(function (r) { r.events.forEach(function (e) { try { dispatch(e); } catch (x) { console.error(x); } }); seq = r.next; }, function () {}).then(function () { pumping = false; });
+    NB.drain({ from: seq }).then(function (r) { r.events.forEach(function (e) { if (e.seq < seq) return; try { dispatch(e); } catch (x) { console.error(x); } }); seq = r.next; }, function () {}).then(function () { pumping = false; });
   }
   setInterval(pump, 150);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) pump(); });
@@ -145,7 +145,7 @@
 
   // ---- GPS natif : service au premier plan, points rejoués à la page avec leur heure (navigator.geolocation.watchPosition) ----
   var NG = C.Plugins.NativeGps || C.registerPlugin("NativeGps"), gwatch = {}, gnext = 0, gseq = 0, gOn = false, gBusy = false, gStarting = false;
-  window.__nativeGps = true;
+  window.__nativeGps = true; window.__nativeV = 2; // 2 : le pont ne renvoie que les nouveautés
   function gAny() { for (var k in gwatch) return true; return false; }
   function gFail(code, msg) { var cb = []; for (var k in gwatch) cb.push(gwatch[k]); gwatch = {}; gOn = false; cb.forEach(function (w) { try { if (w.err) w.err({ code: code, message: msg }); } catch (x) { console.error(x); } }); }
   function gStart() {
@@ -160,6 +160,7 @@
     if (!gOn || gBusy) return; gBusy = true;
     NG.drain({ from: gseq }).then(function (r) {
       r.fixes.forEach(function (f) {
+        if (f.seq < gseq) return;
         var pos = { coords: { latitude: f.lat, longitude: f.lon, altitude: f.alt, accuracy: f.acc === null ? 9999 : f.acc, altitudeAccuracy: null, heading: f.brg, speed: f.spd }, timestamp: f.t };
         fake = f.t; try { for (var k in gwatch) { try { gwatch[k].ok(pos); } catch (x) { console.error(x); } } } finally { fake = null; }
       });

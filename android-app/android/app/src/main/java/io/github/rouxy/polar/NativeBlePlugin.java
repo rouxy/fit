@@ -73,7 +73,7 @@ public class NativeBlePlugin extends Plugin {
 
     @PluginMethod
     public void drain(PluginCall call) {
-        call.resolve(BleHub.drain(call.getLong("from", 0L)));
+        call.resolve(BleHub.drain(BleHub.numero(call, "from")));
     }
 
     @PluginMethod

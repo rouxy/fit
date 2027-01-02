@@ -688,7 +688,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .carte-hl { font-size: 12.5px; margin: 8px 0; }
 .carte-hl button { margin-right: 6px; }
 .leaflet-control-layers{font-size:12px}
-.leaflet-control-layers-toggle { width: 36px; height: 36px; background-repeat: no-repeat; background-position: center; background-size: 22px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linejoin='round'><path d='M12 3 2 8l10 5 10-5z'/><path d='M2 12l10 5 10-5'/><path d='M2 16l10 5 10-5'/></svg>"); }
+.leaflet-container .leaflet-control-layers-toggle { width: 36px; height: 36px; background-repeat: no-repeat; background-position: center; background-size: 22px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linejoin='round'><path d='M12 3 2 8l10 5 10-5z'/><path d='M2 12l10 5 10-5'/><path d='M2 16l10 5 10-5'/></svg>"); }
 .carte-plein-btn { border: 1px solid rgba(148, 163, 184, .5); background: transparent; color: inherit; padding: 9px 13px; border-radius: 9px; font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; }
 #cartePanel.carte-plein { position: fixed; inset: 0; z-index: 5000; margin: 0; border-radius: 0; padding: 10px; display: flex; flex-direction: column; background: var(--panel, #fff); overflow: auto; }
 #cartePanel.carte-plein .carte-box { flex: 1 1 auto; height: auto; min-height: 240px; }
@@ -1366,6 +1366,8 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 .g-startbar{position:static!important;background:none;padding:0;margin:12px 0}.g-adapt summary{min-height:44px;cursor:pointer;line-height:1.4;display:list-item;padding:6px 0}
 :root{--ef-ok:#6fcf3f;--ef-low:#7cc4ff;--ef-high:#ff9a4d}:root[data-theme="light"]{--ef-ok:#2f7a1f;--ef-low:#1f6fb8;--ef-high:#b4520a}
 .g-startbar .btn-main,#echoCfgCard #echoGo{font-weight:700}:root[data-style="air"]:root .g-startbar .btn-main,:root[data-style="air"]:root #echoGo{font-weight:400}
+.notice.recup{display:block}.notice.recup p{margin:6px 0 10px}.notice.recup #recupMsg:empty{display:none}
+@media(max-width:760px){body.barre-on #subTabs{gap:5px}body.barre-on #subTabs button{padding-left:8px;padding-right:8px;flex:1 0 auto;font-size:14px}}
 
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
@@ -1544,6 +1546,8 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
   </nav>
   <div class="subtabs" id="subTabs" role="tablist" aria-label="Pages de la rubrique" hidden></div>
   <div class="notice" id="hrLost" role="alert" hidden style="border-color:#e11d48;background:rgba(225,29,72,.14)"><span id="hrLostText"></span><span class="actions" style="flex:none"><button class="btn-sm btn-outline" id="hrLostClose">Fermer</button></span></div>
+  <div class="notice recup" id="recup" role="region" aria-label="Séance interrompue" hidden></div>
+  <div class="notice recup" id="appVieille" role="region" aria-label="Application" hidden></div>
   <div class="notice" id="errorBox" role="alert" hidden><span id="errorText"></span><span class="actions" style="flex:none"><button class="btn-sm btn-outline" id="errorAll" hidden>Tout afficher</button><button class="btn-sm btn-outline" id="errorClose">Fermer</button></span></div>
 
   <section class="page" id="page-today" hidden>
@@ -1836,7 +1840,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.2";
+var APP_VERSION = "7.2.1";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -3520,11 +3524,11 @@ function Carte(el, opts) {
     self.map = Leaf.map(el, { zoomControl: true, attributionControl: true, tap: true }).setView([46.6, 2.5], 5);
     var loaded = 0, bad = 0, bases = {}, start = carteFondChoisi();
     var onErr = function () {
-      bad++; if (!loaded && bad >= 3 && !self.note) { self.note = document.createElement("div"); self.note.className = "carte-note"; self.note.textContent = "Fond de carte indisponible (pas de réseau) : seul le tracé s’affiche."; el.appendChild(self.note); }
+      bad++; if (!loaded && bad >= 3 && !self.note) setTimeout(function () { if (loaded || self.note) return; self.note = document.createElement("div"); self.note.className = "carte-note"; self.note.textContent = "Fond de carte indisponible (pas de réseau) : seul le tracé s’affiche."; el.appendChild(self.note); }, 4000);
     };
     Object.keys(CARTE_FONDS).forEach(function (k) {
       var f = CARTE_FONDS[k], l = new CoucheTuiles(f.url, { fond: f, attribution: f.attribution, maxNativeZoom: f.maxNative, maxZoom: 19, subdomains: f.sub || "abc" });
-      l.on("tileload", function () { loaded++; }); l.on("tileerror", onErr); bases[f.nom] = l; if (f === start) { l.addTo(self.map); self.fond = f; }
+      l.on("tileload", function () { loaded++; if (self.note) { self.note.remove(); self.note = null; } }); l.on("tileerror", onErr); bases[f.nom] = l; if (f === start) { l.addTo(self.map); self.fond = f; }
     });
     Leaf.control.layers(bases, null, { position: "topright", collapsed: true }).addTo(self.map);
     self.map.on("baselayerchange", function (e) {
@@ -3577,17 +3581,24 @@ Carte.prototype.onPick = function (fn) {
 // Suivi en direct : ajoute un point et centre la carte
 Carte.prototype.live = function (lat, lon, acc) {
   if (!this.ok) return; var ll = [lat, lon];
-  if (!this.liveLine) { this.liveLine = Leaf.polyline([], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); this.liveDot = Leaf.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#0ea5e9", fillOpacity: 1, interactive: false }).addTo(this.map); this.liveAcc = Leaf.circle(ll, { radius: 10, color: "#0ea5e9", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(this.map); this.map.setView(ll, 16); }
+  if (!this.liveLine) { this.liveLine = Leaf.polyline([], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); this.liveDot = Leaf.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#0ea5e9", fillOpacity: 1, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine); this.liveAcc = Leaf.circle(ll, { radius: 10, color: "#0ea5e9", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(this.map); this.map.setView(ll, 16); }
   var nowT = Date.now(), prev = this.liveLast;
-  if (prev && nowT - this.liveLastT > 20000) { // trou de GPS (écran verrouillé, tunnel) : trait pointillé gris, pas une ligne droite qui ressemble à un trajet
+  if (prev && nowT - this.liveLastT > 20000) { this.liveDraw(); // trou de GPS (écran verrouillé, tunnel) : trait pointillé gris, pas une ligne droite qui ressemble à un trajet
     (this.liveGaps = this.liveGaps || []).push(Leaf.polyline([prev, ll], { color: "#9aa3b2", weight: 3, opacity: 0.9, dashArray: "3 9", interactive: false }).addTo(this.map));
     this.liveLine = Leaf.polyline([], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine);
   }
-  this.liveLast = ll; this.liveLastT = nowT;
-  this.liveLine.addLatLng(ll); this.liveDot.setLatLng(ll); if (typeof acc === "number") { this.liveAcc.setLatLng(ll); this.liveAcc.setRadius(Math.max(3, acc)); }
-  if (this.follow !== false) this.map.panTo(ll, { animate: true });
+  this.liveLast = ll; this.liveLastT = nowT; this.liveAccV = acc;
+  // positions reçues en rafale (réveil de l'écran) : un seul dessin par quart de seconde
+  (this.livePend = this.livePend || []).push(ll); var self = this; if (!this.liveT) this.liveT = setTimeout(function () { self.liveT = null; self.liveDraw(); }, this.liveDrawn ? 250 : 0); this.liveDrawn = true;
 };
-Carte.prototype.liveReset = function () { if (!this.ok) return; (this.liveGaps || []).concat(this.liveParts || []).forEach(function (l) { this.map.removeLayer(l); }, this); this.liveGaps = []; this.liveParts = []; this.liveLast = null; ["liveLine", "liveDot", "liveAcc"].forEach(function (k) { if (this[k]) { this.map.removeLayer(this[k]); this[k] = null; } }, this); };
+Carte.prototype.liveDraw = function () {
+  var P = this.livePend || [], ll = P[P.length - 1], acc = this.liveAccV; this.livePend = []; if (!ll || !this.liveLine) return;
+  // le tracé est découpé : seul le dernier morceau est redessiné, la carte reste fluide après des heures
+  var L = this.liveLine.getLatLngs(); if (L.length > 300) { this.liveLine = Leaf.polyline([L[L.length - 1]], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine); L = this.liveLine.getLatLngs(); }
+  this.liveLine.setLatLngs(L.concat(P)); this.liveDot.setLatLng(ll); if (typeof acc === "number") { this.liveAcc.setLatLng(ll); this.liveAcc.setRadius(Math.max(3, acc)); }
+  if (this.follow !== false) this.map.panTo(ll, { animate: P.length < 3 });
+};
+Carte.prototype.liveReset = function () { if (!this.ok) return; (this.liveGaps || []).concat(this.liveParts || []).forEach(function (l) { this.map.removeLayer(l); }, this); this.liveGaps = []; this.liveParts = []; this.liveLast = null; this.livePend = []; this.liveDrawn = false; ["liveLine", "liveDot", "liveAcc"].forEach(function (k) { if (this[k]) { this.map.removeLayer(this[k]); this[k] = null; } }, this); };
 Carte.prototype.resize = function () { if (this.ok) { this.map.invalidateSize(); if (this.bounds) this.fit(); } };
 // Cadrage programmatique : ne compte pas comme un geste de l'utilisateur (sinon le recadrage au redimensionnement serait bloqué)
 Carte.prototype.fit = function () { var self = this; if (!self.ok || !self.bounds) return; self.fitting = true; try { self.map.invalidateSize(); self.map.fitBounds(self.bounds, { padding: [24, 24], animate: false }); } catch (e) { /* conteneur sans dimension : sans effet */ } self.fitting = false; };;
@@ -4059,11 +4070,12 @@ function assemble(meta, chunks) {
     var parts = chunks.filter(function (c) { return c.stream === k; }).sort(function (a, b) { return a.seq - b.seq; });
     if (!parts.length) return;
     var shift = SENSOR_CLOCK[k] ? function (v) { return (v / 1000 + meta.clockOffset - meta.startMs) / 1000; } : function (v) { return (v - meta.startMs) / 1000; };
-    var t = [], cols = COLS[k].map(function () { return []; });
+    var t = [], cols = COLS[k].map(function () { return []; }), top = -1, uni = k === "gps"; // positions répétées par une ancienne version de l'application : chacune n'est gardée qu'une fois
     parts.forEach(function (p) {
       for (var i = 0; i < p.t.length; i++) {
         var s = shift(p.t[i]);
         if (!(s >= 0 && s <= MAX_S)) continue; // mesuré avant le début, ou date aberrante
+        if (uni) { if (s <= top) continue; top = s; }
         t.push(s);
         for (var c = 0; c < cols.length; c++) cols[c].push(p.cols[c][i]);
       }
@@ -6606,7 +6618,7 @@ async function recStart(activity) {
   clearError(); resetLive(); zoneAlert.reset(); activity = ACTIVITIES[activity] ? activity : bikeOn() && setup.activity !== "muscu" ? "velo" : setup.activity; // vélo connecté : séance « Vélo » (intérieur, sans GPS)
   Object.keys(streams).forEach(function (k) { if (streams[k].clock) streams[k].clock.lost = 0; });
   var d = new Date(live.startMs), meta = newMeta(live.startMs, (activity === "hrv" ? "Test HRV du " : activity === "jour" ? "Journée du " : ACTIVITIES[activity] + " du ") + pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " à " + pad(d.getHours()) + ":" + pad(d.getMinutes()));
-  live.track = new Track(activity);
+  live.track = new Track(activity); gpsRestart();
   meta.activity = activity; meta.markers = live.markers;
   meta.simulated = state === "demo"; meta.device = state === "demo" ? "démo" : [state === "connected" && ble.device && ble.device.name, watch.state === "connected" && watch.device && watch.device.name, bike.state === "connected" && bike.device && (bike.device.name || "vélo")].filter(Boolean).join(" + "); meta.clockOffset = null;
   rec = { meta: meta, buf: {}, seq: 0, queue: Queue() };
@@ -7058,12 +7070,40 @@ function init() {
   addEventListener("resize", function () { dirty = true; renderReplay(); if (tab === "form") renderForm(); if (tab === "lift") renderLiftTab(); });
   initDiag(); Modules.mount($("modulesBox"), { canReload: function () { return !rec; } }); initPlus(); initWatch(); initRandos(); initBike(); initEcho(); initGait(); initGps(); initArm2(); initFlow(); initParcours(); initMeteo(); initLift();
   setInterval(function () { if (calib && tab === "profile") renderCalib(); if (tab !== "live" && tab !== "free") lastCur = curNow(); if (dirty || ready()) { dirty = false; renderLive(); renderEcho(); } }, 250);
-  Store.open().then(function (ok) { if (!ok) showError("Stockage local indisponible : les séances seront perdues à la fermeture. Pense à les exporter."); renderSessions(); hrObsRefresh().then(refreshSummaries).then(function () { previewProfile(); }); liftFields(); });
+  Store.open().then(function (ok) { if (!ok) showError("Stockage local indisponible : les séances seront perdues à la fermeture. Pense à les exporter."); renderSessions(); recupShow().catch(quiet); setTimeout(function () { recupShow().catch(quiet); }, 16000); appAncienne(); hrObsRefresh().then(refreshSummaries).then(function () { previewProfile(); }); liftFields(); });
   if (window.self !== window.top) showError("Dans un aperçu intégré, le Bluetooth peut être bloqué. Ouvre le fichier directement dans Chrome.");
 }
 
 // Bouton ☰ : rappelle la barre de menu pendant une séance (téléphone)
 (function () { var b = document.getElementById("navPeek"); if (!b) return; b.addEventListener("click", function () { var on = document.body.classList.toggle("nav-peek-on"); b.setAttribute("aria-expanded", on ? "true" : "false"); }); document.getElementById("navPeek").parentNode.querySelectorAll("nav button").forEach(function (x) { x.addEventListener("click", function () { document.body.classList.remove("nav-peek-on"); b.setAttribute("aria-expanded", "false"); }); }); })();
+
+// ================= Séance interrompue : l'enregistrement est écrit toutes les 5 s, donc rien n'est perdu si l'application se ferme. On le dit, et on le récupère =================
+function recupListe(l) { return l.filter(function (m) { return interrupted(m) && !m.simulated && m.activity !== "hrv" && m.durationS >= 60 && Object.keys(m.counts || {}).length; }); }
+async function recupShow() {
+  var box = $("recup"); if (!box) return; var l = rec ? [] : recupListe(await Store.list()), m = l[0]; box.hidden = !m; if (!m) { box.textContent = ""; return; }
+  var d = new Date(m.startMs);
+  box.innerHTML = "<b>Séance interrompue retrouvée</b><p>" + esc(m.name) + " · " + clock(m.durationS) + (new Date().toDateString() === d.toDateString() ? " · aujourd’hui" : "") + ". Les mesures ont été gardées jusqu’à la coupure.</p>" +
+    '<div class="actions"><button type="button" class="btn-main" id="recupOk">Récupérer la séance</button><button type="button" class="btn-outline" id="recupList">Voir l’historique</button></div><p class="muted" id="recupMsg" role="status"></p>';
+  $("recupOk").onclick = async function () {
+    this.disabled = true; $("recupMsg").textContent = "Récupération en cours…";
+    try { await recupFaire(m.id); await openReplay(m.id); $("recup").hidden = true; } catch (e) { $("recupMsg").textContent = "Récupération impossible : " + e.message + ". La séance reste dans l’historique."; this.disabled = false; }
+  };
+  $("recupList").onclick = function () { setTab("sessions"); };
+}
+// La séance devient une séance normale ; ses positions GPS sont réécrites une seule fois chacune
+async function recupFaire(id) {
+  var S = await loadSession(id), m = S.meta, end = 0; Object.keys(S.streams).forEach(function (k) { var t = S.streams[k].t; end = Math.max(end, t[t.length - 1]); });
+  if (!end) throw new Error("aucune mesure lisible"); m.durationS = end; m.status = "terminée"; m.recovered = true;
+  var g = S.streams.gps;
+  if (g && m.counts.gps > g.t.length) { m.counts.gps = g.t.length; await Store.replace(m, ["gps"], [{ sid: id, stream: "gps", seq: 0, t: Float64Array.from(g.t, function (s) { return m.startMs + s * 1000; }), cols: g.cols.map(function (c) { return Int32Array.from(c); }) }]); }
+  else await Store.save(m);
+  if (typeof Journal !== "undefined") Journal.add("séance", "séance interrompue récupérée : " + clock(end)); await finalize(id); await renderSessions();
+}
+// Application Android d'avant la V7.2.1 : elle ralentit peu à peu pendant une longue séance. La page ne peut pas corriger cette partie elle-même.
+function appAncienne() {
+  var b = $("appVieille"); if (!b) return; b.hidden = !(window.__nativeGps && !(window.__nativeV >= 2)); if (b.hidden) return;
+  b.innerHTML = "<b>Nouvelle application à installer</b><p>Cette version de l’application ralentit pendant les longues séances et peut se fermer. Installe la nouvelle par-dessus, sans désinstaller : tes données restent. D’ici là, évite les sorties de plus de 10 minutes avec le capteur.</p>";
+}
 
 // ================= 6. SPORT, FORME, SAUVEGARDE =================
 var setup = { activity: "course", zone: 0, cap: 0, alert: "son", extras: true, nqGyro: false, warm: 10, work: 60, rest: 60, reps: 8, cool: 5, position: "assis", hrvDur: 180, gps: false, hide: 200, keep: false, flow: "", by: {}, recent: [] };
@@ -7715,12 +7755,12 @@ function initGait() {
 
 
 // ================= 9. GPS DU TÉLÉPHONE ET IMPORT DE LA MONTRE =================
-var gps = { on: false, id: null, acc: null, last: 0, hiddenAt: 0, auto: false };
+var gps = { on: false, id: null, acc: null, last: 0, lastMs: 0, hiddenAt: 0, auto: false };
 function gpsStart() {
   if (gps.on) return true;
   if (state === "demo") { showError("Le GPS ne s’utilise pas en mode démo."); return false; }
   if (!window.isSecureContext || !navigator.geolocation) { showError("GPS indisponible : la page doit être ouverte en HTTPS dans Chrome."); return false; }
-  gps.on = true; gps.acc = null; gps.last = 0; if (liveCarte) liveCarte.liveReset(); pcReset();
+  gps.on = true; gps.acc = null; gps.last = 0; gps.lastMs = Date.now() - 30000; if (liveCarte) liveCarte.liveReset(); pcReset();
   gps.id = navigator.geolocation.watchPosition(onFix, function (e) {
     if (e.code === 1) { gpsStop(); showError(window.__nativeGps ? "Accès à la position refusé. Autorise la position pour l’appli dans les réglages du téléphone, puis réessaie." : "Accès à la position refusé. Autorise-le dans les réglages du site, puis réessaie."); }
     else if (window.__nativeGps && e.code === 2) { gpsStop(); showError((e.message || "GPS indisponible") + "."); }
@@ -7734,11 +7774,15 @@ function gpsStop() {
 }
 function onFix(p) {
   var now = Date.now(), ms = Math.abs(p.timestamp - now) < 15000 ? p.timestamp : now, c = p.coords, num = function (v) { return typeof v === "number" && isFinite(v) ? v : null; };
+  // Une position n'est lue qu'une fois, et jamais une position d'avant le départ : l'application Android (avant la V7.2.1) renvoyait tout l'historique à chaque lecture
+  if (ms <= gps.lastMs) return; gps.lastMs = ms;
   gps.acc = num(c.accuracy); gps.last = now; dirty = true;
   var f = { t: (ms - live.startMs) / 1000, lat: c.latitude, lon: c.longitude, alt: num(c.altitude), acc: gps.acc, spd: num(c.speed), dist: null }; if (f.t < 0) return;
   live.track.add(f, 8); liveMapFix(f); try { pcFix(f); } catch (e) { quiet(e); } try { mtTick(f); } catch (e) { quiet(e); }
   if (rec) { rec.meta.gpsSrc = "telephone"; var I = function (v, k) { return v === null ? NA : Math.round(v * k); }; record("gps", [ms], [[Math.round(f.lat * 1e7), Math.round(f.lon * 1e7), I(f.alt, 10), I(f.acc, 10), I(f.spd, 1000), NA]]); }
 }
+// Nouvel enregistrement : la trace, le parcours et le fantôme repartent de zéro, même si le GPS tournait déjà
+function gpsRestart() { if (!gps.on) return; if (liveCarte) liveCarte.liveReset(); pcReset(); }
 function renderGps() {
   $("gpsCard").hidden = !gps.on && !(live.track.p.length > 1) && (!sportOf(rec ? rec.meta.activity : setup.activity).gps || (!pc.route && !mt.radar)); if ($("gpsCard").hidden) { if ($("gpsCard").classList.contains("gps-plein")) pcFull(false); return; }
   var T = live.track, v = gps.on ? T.pace((Date.now() - live.startMs) / 1000) : null, fresh = gps.on && Date.now() - gps.last < 10000;
@@ -7929,7 +7973,8 @@ function pcFix(f) {
   if (q.sure && onRoute && s0 > 0 && !q.turned && !q.moved && lp && pp && lp.gap && lp.t === f.t) { var rs = Math.abs(q.s - s0), gs = lp.d - pp.d; if (rs > gs + 20 && rs < (lp.t - pp.t) * 3.5) { T.dist += rs - gs; lp.d += rs - gs; } }
   pc.lastD = T.dist;
   if (q.sure) {
-    if (q.turned) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, q.top) - routeTimeAt(r, pc.g0)); pc.g0 = q.top; } pc.said = -1; }
+    if (q.turned && Math.abs(q.s - q.top) > 150) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, s0) - routeTimeAt(r, pc.g0)); pc.g0 = q.s; } pc.from = q.s; pc.said = -1; } // même chemin, mais sur une autre partie du parcours et dans l'autre sens
+    else if (q.turned) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, q.top) - routeTimeAt(r, pc.g0)); pc.g0 = q.top; } pc.said = -1; }
     else if (q.moved && pc.g0 !== null && Math.abs(q.s - s0) > 150) { pc.gBase += Math.abs(routeTimeAt(r, s0) - routeTimeAt(r, pc.g0)); pc.g0 = q.s; } // même endroit sur l'autre branche d'un aller-retour : l'écart ne doit pas bouger // demi-tour : le fantôme repart du point le plus loin atteint
     pc.s = q.s; pc.dir = q.dir;
     if (pc.t0 === null) { pc.t0 = Math.max(0, f.t - pcWalkS(T)); pc.from = Math.max(0, Math.min(r.total, q.s - q.dir * pc.trk.walk)); if (pc.from < 15) pc.from = 0; if (r.hasTime) pc.g0 = pc.from; } // chrono calé sur le moment où tu as commencé à avancer, et sur l'endroit d'où tu es parti
@@ -7954,7 +7999,7 @@ function pcFix(f) {
   if (q.left) pcSay("Tu t’écartes du parcours", [300, 150, 300], SOUNDS.bas); else if (q.back) pcSay("De retour sur le parcours", [100], SOUNDS.dans); else if (q.turned) pcSay("Demi-tour pris en compte", [100, 60, 100]);
   if (q.sure && onRoute) { var es = routeEta(r, pc.from, pc.s, pc.dir, f.t - pc.t0, setup.activity === "course", MT_PACE[setup.activity] || 1.4); pc.eta = isFinite(es) ? live.startMs + (f.t + es) * 1000 : null; }
   pcKm();
-  if (q.sure && onRoute && pcLeft() <= 15 && pc.trk.walk > 100) { pc.done = true; pcSay("Arrivée" + (pc.delta === null ? "" : ". " + pcGhostWords()), [300, 100, 300, 100, 300], SOUNDS.fin); }
+  if (q.sure && onRoute && pcLeft() <= 15 && pc.trk.walk > 100 && pc.trk.walk >= 0.5 * (pc.dir > 0 ? r.total - pc.from : pc.from)) { pc.done = true; pcSay("Arrivée" + (pc.delta === null ? "" : ". " + pcGhostWords()), [300, 100, 300, 100, 300], SOUNDS.fin); }
   pcHud();
 }
 function pcCapOver() { return setup.cap >= 60 && lastCur >= setup.cap && Date.now() - hrSeen < 10000; }
@@ -7985,7 +8030,10 @@ async function pcIgn() {
 function pcWalkS(T) { var P = T.p, n = P.length; if (n < 2) return 0; var k = 0; while (k < n - 1 && P[k + 1].d < 2) k++; return P[n - 1].t - P[k].t; } // secondes depuis le premier vrai pas
 function pcGhostWords() { var a = Math.abs(Math.round(pc.delta)), m = Math.floor(a / 60), t = (m ? m + " minute" + (m > 1 ? "s " : " ") : "") + (a % 60 || !m ? a % 60 + " seconde" + (a % 60 > 1 ? "s" : "") : ""); return a <= 2 ? "Au niveau du fantôme" : t.trim() + (pc.delta > 0 ? " de retard" : " d’avance"); }
 function pcDeltaText(s) { var a = Math.abs(Math.round(s)); return Math.floor(a / 60) + ":" + ("0" + (a % 60)).slice(-2); }
+var pcHudAt = 0, pcHudT = null;
 function pcHud() {
+  // positions rattrapées d'un coup au réveil de l'écran : l'affichage suit à 5 fois par seconde, pas à chaque position
+  if (window.__nativeGps) { var nw = performance.now(); if (nw - pcHudAt < 200) { if (!pcHudT) pcHudT = setTimeout(function () { pcHudT = null; pcHudAt = 0; pcHud(); }, 210); return; } pcHudAt = nw; }
   var e = $("pcHud"); if (!e) return; var r = pc.route; e.hidden = !r; if (!r) return;
   var h = "", go = pc.off !== null, late = pc.delta > 2, early = pc.delta < -2, away = go && pc.sure && !pc.on;
   if (pc.done) h += '<div class="pc-big st-ok">Arrivée</div>';
@@ -8649,7 +8697,7 @@ function renderNav() {
   var host = $("subTabs"); if (!host) return;
   var tabs = visTabs(g); if (g.id === "session") tabs = tabs.filter(function (x) { return x[0] === "plan" || x[0] === "free" || x[0] === tab; }); // Echo Bike, raquette et nordique s’ouvrent depuis « Activités »
   // avec la barre unique, « Séance » réunit la musculation, le vélo, le dehors et l'écran Direct
-  if (typeof Barre !== "undefined" && Barre.on() && window.innerWidth <= 760 && (g.id === "session" || g.id === "live")) { tabs = [["plan", "Muscu"], ["echo", "Echo Bike"], ["free", "Autres"], ["live", "Direct"]].filter(function (x) { return tabOn(x[0]); }); if (tab === "racket" || tab === "nordic") tabs = tabs.map(function (x) { return x[0] === "free" ? [tab, tab === "racket" ? "Squash" : "Nordique"] : x; }); }
+  if (typeof Barre !== "undefined" && Barre.on() && window.innerWidth <= 760 && (g.id === "session" || g.id === "live" || tab === "sessions")) { tabs = [["plan", "Muscu"], ["echo", "Echo"], ["free", "Autres"], ["live", "Direct"], ["sessions", "Historique"]].filter(function (x) { return tabOn(x[0]); }); if (tab === "racket" || tab === "nordic") tabs = tabs.map(function (x) { return x[0] === "free" ? [tab, tab === "racket" ? "Squash" : "Nordique"] : x; }); }
   host.hidden = tabs.length < 2; host.textContent = "";
   if (tabs.length < 2) return;
   tabs.forEach(function (x) {
@@ -10252,7 +10300,7 @@ setTab("today");
     }
   });
 })();
-Barre.init({ here: function () { var g = groupOf(tab).id; return g === "history" ? "progres" : g === "settings" ? "" : "seance"; }, go: function (k) { if (k !== "seance") return false; setTab(tabOn("plan") ? "plan" : "free"); return true; } });
+Barre.init({ here: function () { var g = groupOf(tab).id; return g === "settings" ? "" : "seance"; }, go: function (k) { if (k !== "seance") return false; setTab(tabOn("plan") ? "plan" : "free"); return true; } });
 (function () { var _rn = renderNav; renderNav = function () { _rn(); Barre.sync(); }; renderNav(); })();
 
 /* signal « page démarrée » lu par le chargeur de l'appli Android */

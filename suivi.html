@@ -687,7 +687,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .carte-hl { font-size: 12.5px; margin: 8px 0; }
 .carte-hl button { margin-right: 6px; }
 .leaflet-control-layers{font-size:12px}
-.leaflet-control-layers-toggle { width: 36px; height: 36px; background-repeat: no-repeat; background-position: center; background-size: 22px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linejoin='round'><path d='M12 3 2 8l10 5 10-5z'/><path d='M2 12l10 5 10-5'/><path d='M2 16l10 5 10-5'/></svg>"); }
+.leaflet-container .leaflet-control-layers-toggle { width: 36px; height: 36px; background-repeat: no-repeat; background-position: center; background-size: 22px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linejoin='round'><path d='M12 3 2 8l10 5 10-5z'/><path d='M2 12l10 5 10-5'/><path d='M2 16l10 5 10-5'/></svg>"); }
 .carte-plein-btn { border: 1px solid rgba(148, 163, 184, .5); background: transparent; color: inherit; padding: 9px 13px; border-radius: 9px; font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; }
 #cartePanel.carte-plein { position: fixed; inset: 0; z-index: 5000; margin: 0; border-radius: 0; padding: 10px; display: flex; flex-direction: column; background: var(--panel, #fff); overflow: auto; }
 #cartePanel.carte-plein .carte-box { flex: 1 1 auto; height: auto; min-height: 240px; }
@@ -1543,7 +1543,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.2";
+var APP_VERSION = "7.2.1";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2960,11 +2960,11 @@ function Carte(el, opts) {
     self.map = Leaf.map(el, { zoomControl: true, attributionControl: true, tap: true }).setView([46.6, 2.5], 5);
     var loaded = 0, bad = 0, bases = {}, start = carteFondChoisi();
     var onErr = function () {
-      bad++; if (!loaded && bad >= 3 && !self.note) { self.note = document.createElement("div"); self.note.className = "carte-note"; self.note.textContent = "Fond de carte indisponible (pas de réseau) : seul le tracé s’affiche."; el.appendChild(self.note); }
+      bad++; if (!loaded && bad >= 3 && !self.note) setTimeout(function () { if (loaded || self.note) return; self.note = document.createElement("div"); self.note.className = "carte-note"; self.note.textContent = "Fond de carte indisponible (pas de réseau) : seul le tracé s’affiche."; el.appendChild(self.note); }, 4000);
     };
     Object.keys(CARTE_FONDS).forEach(function (k) {
       var f = CARTE_FONDS[k], l = new CoucheTuiles(f.url, { fond: f, attribution: f.attribution, maxNativeZoom: f.maxNative, maxZoom: 19, subdomains: f.sub || "abc" });
-      l.on("tileload", function () { loaded++; }); l.on("tileerror", onErr); bases[f.nom] = l; if (f === start) { l.addTo(self.map); self.fond = f; }
+      l.on("tileload", function () { loaded++; if (self.note) { self.note.remove(); self.note = null; } }); l.on("tileerror", onErr); bases[f.nom] = l; if (f === start) { l.addTo(self.map); self.fond = f; }
     });
     Leaf.control.layers(bases, null, { position: "topright", collapsed: true }).addTo(self.map);
     self.map.on("baselayerchange", function (e) {
@@ -3017,17 +3017,24 @@ Carte.prototype.onPick = function (fn) {
 // Suivi en direct : ajoute un point et centre la carte
 Carte.prototype.live = function (lat, lon, acc) {
   if (!this.ok) return; var ll = [lat, lon];
-  if (!this.liveLine) { this.liveLine = Leaf.polyline([], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); this.liveDot = Leaf.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#0ea5e9", fillOpacity: 1, interactive: false }).addTo(this.map); this.liveAcc = Leaf.circle(ll, { radius: 10, color: "#0ea5e9", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(this.map); this.map.setView(ll, 16); }
+  if (!this.liveLine) { this.liveLine = Leaf.polyline([], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); this.liveDot = Leaf.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#0ea5e9", fillOpacity: 1, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine); this.liveAcc = Leaf.circle(ll, { radius: 10, color: "#0ea5e9", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(this.map); this.map.setView(ll, 16); }
   var nowT = Date.now(), prev = this.liveLast;
-  if (prev && nowT - this.liveLastT > 20000) { // trou de GPS (écran verrouillé, tunnel) : trait pointillé gris, pas une ligne droite qui ressemble à un trajet
+  if (prev && nowT - this.liveLastT > 20000) { this.liveDraw(); // trou de GPS (écran verrouillé, tunnel) : trait pointillé gris, pas une ligne droite qui ressemble à un trajet
     (this.liveGaps = this.liveGaps || []).push(Leaf.polyline([prev, ll], { color: "#9aa3b2", weight: 3, opacity: 0.9, dashArray: "3 9", interactive: false }).addTo(this.map));
     this.liveLine = Leaf.polyline([], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine);
   }
-  this.liveLast = ll; this.liveLastT = nowT;
-  this.liveLine.addLatLng(ll); this.liveDot.setLatLng(ll); if (typeof acc === "number") { this.liveAcc.setLatLng(ll); this.liveAcc.setRadius(Math.max(3, acc)); }
-  if (this.follow !== false) this.map.panTo(ll, { animate: true });
+  this.liveLast = ll; this.liveLastT = nowT; this.liveAccV = acc;
+  // positions reçues en rafale (réveil de l'écran) : un seul dessin par quart de seconde
+  (this.livePend = this.livePend || []).push(ll); var self = this; if (!this.liveT) this.liveT = setTimeout(function () { self.liveT = null; self.liveDraw(); }, this.liveDrawn ? 250 : 0); this.liveDrawn = true;
 };
-Carte.prototype.liveReset = function () { if (!this.ok) return; (this.liveGaps || []).concat(this.liveParts || []).forEach(function (l) { this.map.removeLayer(l); }, this); this.liveGaps = []; this.liveParts = []; this.liveLast = null; ["liveLine", "liveDot", "liveAcc"].forEach(function (k) { if (this[k]) { this.map.removeLayer(this[k]); this[k] = null; } }, this); };
+Carte.prototype.liveDraw = function () {
+  var P = this.livePend || [], ll = P[P.length - 1], acc = this.liveAccV; this.livePend = []; if (!ll || !this.liveLine) return;
+  // le tracé est découpé : seul le dernier morceau est redessiné, la carte reste fluide après des heures
+  var L = this.liveLine.getLatLngs(); if (L.length > 300) { this.liveLine = Leaf.polyline([L[L.length - 1]], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine); L = this.liveLine.getLatLngs(); }
+  this.liveLine.setLatLngs(L.concat(P)); this.liveDot.setLatLng(ll); if (typeof acc === "number") { this.liveAcc.setLatLng(ll); this.liveAcc.setRadius(Math.max(3, acc)); }
+  if (this.follow !== false) this.map.panTo(ll, { animate: P.length < 3 });
+};
+Carte.prototype.liveReset = function () { if (!this.ok) return; (this.liveGaps || []).concat(this.liveParts || []).forEach(function (l) { this.map.removeLayer(l); }, this); this.liveGaps = []; this.liveParts = []; this.liveLast = null; this.livePend = []; this.liveDrawn = false; ["liveLine", "liveDot", "liveAcc"].forEach(function (k) { if (this[k]) { this.map.removeLayer(this[k]); this[k] = null; } }, this); };
 Carte.prototype.resize = function () { if (this.ok) { this.map.invalidateSize(); if (this.bounds) this.fit(); } };
 // Cadrage programmatique : ne compte pas comme un geste de l'utilisateur (sinon le recadrage au redimensionnement serait bloqué)
 Carte.prototype.fit = function () { var self = this; if (!self.ok || !self.bounds) return; self.fitting = true; try { self.map.invalidateSize(); self.map.fitBounds(self.bounds, { padding: [24, 24], animate: false }); } catch (e) { /* conteneur sans dimension : sans effet */ } self.fitting = false; };;
@@ -6041,7 +6048,7 @@ var rw=reviewData();if(rw.tw)o.push("","Équilibre estimé (niveau de kcal noté
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "7.2" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "7.2.1" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
@@ -6059,9 +6066,11 @@ var rw=reviewData();if(rw.tw)o.push("","Équilibre estimé (niveau de kcal noté
     } catch (e) { quiet(e); }
     try { var rd = readiness(); if (rd) o.ready = { level: rd.level, d: rd.d, flags: rd.stale ? ["dernières mesures le " + ds(rd.d)] : (rd.flags || []).slice(0, 3) }; } catch (e) { quiet(e); }
     try {
-      var wk = { muscu: 0, abdos: 0, marche: 0, autres: 0 };
-      G.filter(function (x) { return x.d && x.d >= ws && x.d <= today; }).forEach(function (x) { var c = classifyActivity(x); if (c === "musculation") { if (/^(abs|abdo)/i.test(String(x.n || x.t || "").trim())) wk.abdos++; else wk.muscu++; } else if (c === "marche") wk.marche++; else wk.autres++; });
+      var wk = { muscu: 0, abdos: 0, marche: 0, autres: 0, ws: ws, mj: [] };
+      G.filter(function (x) { return x.d && x.d >= ws && x.d <= today; }).forEach(function (x) { var c = classifyActivity(x); if (c === "musculation") { if (/^(abs|abdo)/i.test(String(x.n || x.t || "").trim())) wk.abdos++; else { wk.muscu++; wk.mj.push(x.d); } } else if (c === "marche") wk.marche++; else wk.autres++; });
       readArr("suivi-velo").forEach(function (s) { if (s && s.date >= ws && s.date <= today) wk.autres++; });
+      // séance guidée faite avec Live, pas encore reçue de la montre : elle compte tout de suite
+      readArr("suivi-polar").concat(readArr("polar-guidees").map(function (r) { return r && { date: r.date, seance: r.key }; })).forEach(function (s) { if (s && s.date >= ws && s.date <= today && cycleKey(s.seance) && wk.mj.indexOf(s.date) < 0) { wk.muscu++; wk.mj.push(s.date); } });
       o.week = wk; var ld = {}; allLifts().forEach(function (x) { if (x.d > addDaysIso(today, -60) && x.d <= today) ld[x.d] = 1; }); o.lifts = Object.keys(ld).sort();
       var l = G.filter(function (x) { return x.d; }).sort(function (a, b) { return (a.d + (a.h || "")) < (b.d + (b.h || "")) ? -1 : 1; }).pop();
       if (l) o.last = { d: l.d, n: String(l.n || l.t || "Activité").slice(0, 40) };
