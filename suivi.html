@@ -1097,6 +1097,9 @@ header .toolbar .more .menu{left:auto;right:0}
 .overview-grid>.fold.jf{margin:0}
 .coach-why>summary::after{content:" +";color:var(--a);font-weight:700}.coach-why[open]>summary::after{content:" −"}
 
+/* Nutrition : état de la journée, lignes à vérifier */
+.nday{margin-top:12px}.nq-slots.three{grid-template-columns:repeat(3,minmax(0,1fr))}.nday .note{margin:8px 0 0}.nsus-l{padding:10px 0;border-top:1px solid var(--line,rgba(139,147,161,.3))}.nsus-l p{margin:0 0 8px}
+
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
    Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
@@ -1370,7 +1373,7 @@ header .toolbar .more .menu{left:auto;right:0}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "6.25";
+var APP_VERSION = "6.26";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -3138,7 +3141,7 @@ if(b&&b.format==="suivi-fitness-garmin"&&b.files)list=list.concat(bundleList(b))
 if(--left===0){var r=applyImports(list);document.getElementById("gm").textContent=(!list.length&&pm.length)?pm.join(" ; "):((r.known?"Import terminé : ":"")+r.text+(r.results.length?" — "+r.results.join(" ; "):"")+(pm.length?" — "+pm.join(" ; "):""))}};
 rd.onerror=function(){if(--left===0)document.getElementById("gm").textContent="Erreur lors de la lecture d’un fichier."};rd.readAsText(f,"utf-8")});input.value=""});
 document.getElementById("gclr").addEventListener("click",function(){var oldG=sget("suivi-garmin"),oldS=sget("suivi-sante"),oldStamp=sget("suivi-last-import");try{localStorage.setItem("suivi-garmin","[]");localStorage.setItem("suivi-sante","[]");localStorage.setItem("suivi-garmin-series","[]");localStorage.removeItem("suivi-last-import");G=[];S=[];GS=[];pendingImports=[];showImportPreview();grender();srender();render();updateSyncPill();renderV3();document.getElementById("gs").textContent="";document.getElementById("gm").textContent="Imports Garmin et santé effacés de cet appareil."}catch(e){try{if(oldG!==null)localStorage.setItem("suivi-garmin",oldG);if(oldS!==null)localStorage.setItem("suivi-sante",oldS);if(oldStamp!==null)localStorage.setItem("suivi-last-import",oldStamp)}catch (ignored) { quiet(ignored); }document.getElementById("gm").textContent="Impossible d’effacer les imports : stockage local indisponible."}});
-var STORE_KEYS=["suivi-seed","suivi-extra","suivi-seances","suivi-tractions","suivi-garmin","suivi-sante","suivi-garmin-series","suivi-config","suivi-rir","suivi-ia","suivi-polar","suivi-nutri","suivi-aliments","suivi-cibles-nutri","suivi-corrections","suivi-ingredients","suivi-eau","suivi-repas-types","suivi-nutri-masques","suivi-velo","suivi-velo-ref","suivi-raquette","suivi-nordique","suivi-hrmax",ECHO_DEL,BLOC_KEY],STORE_OBJ=["suivi-seed","suivi-hrmax",BLOC_KEY]; /* STORE_OBJ : objets, pas des listes */
+var STORE_KEYS=["suivi-seed","suivi-extra","suivi-seances","suivi-tractions","suivi-garmin","suivi-sante","suivi-garmin-series","suivi-config","suivi-rir","suivi-ia","suivi-polar","suivi-nutri","suivi-nutri-jours","suivi-aliments","suivi-cibles-nutri","suivi-corrections","suivi-ingredients","suivi-eau","suivi-repas-types","suivi-nutri-masques","suivi-velo","suivi-velo-ref","suivi-raquette","suivi-nordique","suivi-hrmax",ECHO_DEL,BLOC_KEY],STORE_OBJ=["suivi-seed","suivi-hrmax",BLOC_KEY]; /* STORE_OBJ : objets, pas des listes */
 function storeBad(k,v){return STORE_OBJ.indexOf(k)>=0?v!==null&&typeof v!=="object":!Array.isArray(v)}
 function backupPack(){var data={};STORE_KEYS.forEach(function(k){data[k]=k==="suivi-velo-ref"?(Number(sget(k))>0?[Number(sget(k))]:[]):STORE_OBJ.indexOf(k)>=0?jget(k,null):readArr(k)});return{format:"suivi-fitness-backup",version:2,created_at:new Date().toISOString(),profile:PROFILE,last_import:(function(){try{return sget("suivi-last-import")}catch(e){return null}})(),data:data}}
 function markBackup(){sset("suivi-last-backup",new Date().toISOString());setTimeout(function(){renderBackupNote();if(typeof renderToday==="function")renderToday()},50)}
@@ -3497,9 +3500,13 @@ var fe=feelWeek(),n=Object.keys(mv).length,bk=blocWeek(localDate()),level=deload
 return{flags:flags,moves:n,feel:fe,streak:streak,pts:level==="Recommandé"?5:level==="À envisager"?3:Math.min(2,n+(fe.hi?1:0)),level:level}}
 
 /* ===== Carte « Aujourd'hui » : prochaine séance, choses à renseigner, tendance du poids, protéines ===== */
-var RYTHME_VISE=[0.4,0.5]; /* repère de perte, kg par semaine */
-function weightTrend(){
-var w=series(W,"w");if(w.length<3)return null;var last=w[w.length-1],t1=new Date(last[0]+"T12:00:00").getTime();
+/* Rythme de perte, en % du poids par semaine : une seule règle pour toute l'appli. Sous 0,25 : lent ; 0,25 à 0,7 : visé ; 0,7 à 1 : à surveiller ; au-delà : trop rapide. */
+var PACE={lo:0.25,hi:0.7,max:1};
+function paceOf(perWeek,kg){var p=-100*perWeek/kg;return p<PACE.lo?"lent":p<=PACE.hi?"ok":p<=PACE.max?"rapide":"trop"}
+function paceText(kg){return f1(kg*PACE.lo/100)+" à "+f1(kg*PACE.hi/100)+" kg/sem"}
+/* back : même calcul, comme si on était `back` jours plus tôt */
+function weightTrend(back){
+var w=series(W,"w");if(back&&w.length){var lim=addDaysIso(w[w.length-1][0],-back);w=w.filter(function(p){return p[0]<=lim})}if(w.length<3)return null;var last=w[w.length-1],t1=new Date(last[0]+"T12:00:00").getTime();
 var pts=w.filter(function(p){return t1-new Date(p[0]+"T12:00:00").getTime()<=28*864e5}).map(function(p){return[(new Date(p[0]+"T12:00:00").getTime()-t1)/864e5,p[1]]});
 if(pts.length<3||pts[pts.length-1][0]-pts[0][0]<10)return null;
 var n=pts.length,sx=0,sy=0,sxx=0,sxy=0;pts.forEach(function(p){sx+=p[0];sy+=p[1];sxx+=p[0]*p[0];sxy+=p[0]*p[1]});
@@ -3523,7 +3530,7 @@ var lastGuided=null;try{lastGuided=readArr("suivi-polar").filter(function(x){ret
 cards.push('<div class="overview-card tone-wide"><div class="ov-head"><span>Prochaine séance</span><span class="ov-icon" aria-hidden="true">▤</span></div><div class="next-cols"><div class="next-col"><div class="ov-value">'+esc(S.name)+'</div><div class="ov-sub">'+esc(S.tag)+(last?" · après "+PROGRAMME.SESSIONS[last.key].name+" du "+ds(last.d):"")+'</div><ul class="today-list">'+tg+'</ul><a class="btn-go" href="polar.html#go=plan">Ouvrir dans Live</a> <a class="ov-link" href="#nextPanel">Toutes les cibles →</a>'+(lastGuided?'<a class="ov-link" href="#polarPanel">Dernière séance guidée : '+esc(lastGuided.seance||"séance")+" du "+ds(lastGuided.date)+" · comparer avec Garmin →</a>":"")+'</div>'+""+"</div></div>");
 var it=todayItems();if(it.length)cards.push(todayCard("✓","À renseigner",it.length?it.length+" point"+(it.length>1?"s":""):"Tout est à jour",it.length?"":"RIR, pesée et tour de taille sont à jour.",it.length?'<ul class="today-list">'+it.map(function(x){return"<li>"+x+"</li>"}).join("")+"</ul>":"",it.length?"warn":"ok"));
 var tr=weightTrend(),sgn=function(v){return(v>0?"+":v<0?"−":"")+f1(Math.abs(v))};
-if(tr){var v=Math.abs(tr.perWeek),st=tr.perWeek>=0?"Le poids ne baisse pas sur 4 semaines.":(v<RYTHME_VISE[0]?"Plus lent que le repère ("+f1(RYTHME_VISE[0])+" à "+f1(RYTHME_VISE[1])+" kg/sem).":(v>RYTHME_VISE[1]+0.2?"Plus rapide que le repère : attention à la perte de muscle.":"Dans le repère ("+f1(RYTHME_VISE[0])+" à "+f1(RYTHME_VISE[1])+" kg/sem)."));
+if(tr){var wa=weightAdvice(),st=wa.txt||"Rythme visé : "+paceText(tr.cur)+".";
 cards.push(todayCard("◉","Tendance du poids",sgn(tr.perWeek)+" kg/sem",st+(tr.eta?" Au rythme actuel : "+f1(PROFILE.targetWeight)+" kg vers le <b>"+tr.eta.toLocaleString("fr-FR",{day:"numeric",month:"long",year:"numeric"})+"</b>.":""),'<div class="ov-delta">Régression sur '+tr.n+" pesées · 28 jours</div>"))}
 else cards.push(todayCard("◉","Tendance du poids","—","Il faut au moins 3 pesées sur 10 jours pour estimer le rythme."));
 var ni=typeof App.nutriWeekInfo==="function"?App.nutriWeekInfo():null;
@@ -3552,6 +3559,36 @@ document.addEventListener("click",function(e){var s=e.target.closest&&e.target.c
 /* un lien vers un bloc replié l'ouvre (ex. Historique depuis l'accueil) */
 function reveal(h){var e=h&&h.length>1&&document.getElementById(h.slice(1));for(;e;e=e.parentElement)if(e.tagName==="DETAILS")e.open=true}
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a)reveal(a.getAttribute("href"))},true);window.addEventListener("hashchange",function(){reveal(location.hash)});reveal(location.hash)})();
+
+/* ===== Conseil sur le poids et les calories : une seule fonction pour l'accueil, la carte du jour et la nutrition =====
+   Règles : deux bilans concordants à une semaine d'écart avant d'agir (l'eau bouge de 1 à 2 kg) ; jamais de baisse si la saisie est incomplète, si l'apport est déjà sous la cible,
+   la première semaine d'un bloc, ou sous le plancher. c : { now, prev (kg/sem), kg, target, full (jours complets sur 28), weighs (pesées sur 28 j), intake, k: [bas, haut], floor, drop, blocWeek } */
+function weightAdviceOf(c) {
+  var n = function (v) { return Math.round(v).toLocaleString("fr-FR"); }, sg = function (v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2).replace(".", ","); }, s0 = sg(c.now) + " kg/sem";
+  if (c.kg <= c.target) return { st: "atteint", txt: "objectif atteint : remonte vers ton entretien, par paliers de 100 kcal." };
+  var a = paceOf(c.now, c.kg), b = c.prev == null ? null : paceOf(c.prev, c.kg), slow = a === "lent", fast = a === "trop" || (a === "rapide" && c.drop >= 2);
+  if (a === "ok") return { st: "ok", txt: s0 + ", dans le rythme visé (" + paceText(c.kg) + "). Ne change rien." };
+  if (c.weighs < 8) return { st: a === "trop" ? "rapide" : a, txt: s0 + ", mais trop peu de pesées (" + c.weighs + " sur 28 jours) pour conclure. Vise 3 pesées par semaine." };
+  if (slow) {
+    if (b !== "lent") return { st: "lent", txt: s0 + " : à confirmer la semaine prochaine, l’eau peut masquer la perte. Ne change rien." };
+    if (c.full < 20) return { st: "lent", txt: s0 + ". " + (c.full ? "Seulement " + c.full + " journée" + (c.full > 1 ? "s" : "") + " complète" + (c.full > 1 ? "s" : "") : "Aucune journée de repas complète") + " sur 28 : note d’abord tes repas en entier, sans baisser les calories." };
+    if (c.intake != null && c.intake < 0.95 * c.k[0]) return { st: "lent", txt: s0 + " alors que tu notes " + n(c.intake) + " kcal, déjà sous ta cible. Ne baisse pas : cherche les oublis (huile, boissons, grignotage), et parles-en à un professionnel si cela dure." };
+    if (c.blocWeek === 1) return { st: "lent", txt: s0 + ". Première semaine du bloc : ne change rien, refais le point dans une semaine." };
+    if (c.intake != null && c.intake > 1.03 * c.k[1]) return { st: "lent", txt: s0 + ". Tu notes " + n(c.intake) + " kcal : reviens d’abord dans ta plage, " + n(c.k[0]) + " à " + n(c.k[1]) + " kcal." };
+    if (c.k[0] - 100 < c.floor) return { st: "lent", txt: s0 + ". Ta cible est déjà proche du plancher de " + n(c.floor) + " kcal : ajoute plutôt 2 000 pas par jour, ou fais le point avec un diététicien." };
+    return { st: "lent", txt: s0 + ", confirmé sur deux semaines : ajoute 2 000 pas par jour ou retire environ 100 kcal, puis juge sur 2 semaines.", down: true };
+  }
+  if (!fast) return { st: "ok", txt: s0 + ", un peu plus vite que le rythme visé (" + paceText(c.kg) + ") : surveille ta force et ton sommeil." };
+  if (a === "trop" && b !== "trop" && !(c.drop >= 2)) return { st: "rapide", txt: s0 + " : rapide, peut-être de l’eau. Ne réduis rien ; si cela continue, remonte de 150 kcal." };
+  return { st: "rapide", txt: s0 + (c.drop >= 2 ? ", avec des charges en baisse" : ", deux semaines de suite") + " : remonte d’environ 150 kcal par jour pour protéger le muscle. Si tu ne cherches pas à perdre aussi vite, vois un médecin." };
+}
+function weightAdvice() {
+  var t = weightTrend(); if (!t) return { st: "", txt: "" }; var p = weightTrend(7), c = { now: t.perWeek, prev: p ? p.perWeek : null, kg: t.cur, target: PROFILE.targetWeight, weighs: t.n, full: 0, intake: null, k: [2200, 2300], floor: 1800, drop: 0, blocWeek: 0 };
+  try { c.drop = (deloadStatus().flags.drop || []).length; } catch (e) { quiet(e); }
+  try { var bw = blocWeek(localDate()); c.blocWeek = bw ? bw.i || bw.n || 0 : 0; } catch (e) { quiet(e); }
+  try { c.k = App.nutriTargets().k; c.floor = App.nutriFloor || 1800; var s = 0; twinDays(addDaysIso(localDate(), -28), 28).forEach(function (d) { var k = twinIntake(d); if (k != null) { c.full++; s += k; } }); if (c.full) c.intake = s / c.full; } catch (e) { quiet(e); }
+  return weightAdviceOf(c);
+}
 
 /* ===== Tendance par exercice : charge, répétitions et RIR sur les dernières semaines, séances d'allègement repérées ===== */
 var trendSel="";
@@ -3594,7 +3631,7 @@ else{vl.forEach(function(x){o.push("- "+ds(x.date)+" · "+Math.round(x.dur/60)+"
 o.push("","## Poids","");var w=series(W,"w").filter(function(p){return p[0]>=ws&&p[0]<=we});
 o.push(w.length?w.map(function(p){return ds(p[0])+" "+f1(p[1])+" kg"}).join(" ; "):"Aucune pesée cette semaine.");
 try{var tr=weightTrend();if(tr)o.push("Tendance sur 28 jours : "+(tr.perWeek>0?"+":"")+f1(tr.perWeek)+" kg/semaine.")}catch (e) { quiet(e); }
-o.push("","## Nutrition","");try{var ni=App.nutriWeekInfo&&App.nutriWeekInfo();o.push(ni?"Protéines : "+Math.round(ni.p)+" g/jour en moyenne ; "+ni.pOk+"/"+ni.n+" jour(s) à "+ni.t[0]+" g ou plus.":"Aucune saisie cette semaine.")}catch (e) { quiet(e); }
+o.push("","## Nutrition","");try{var ni=App.nutriWeekInfo&&App.nutriWeekInfo(ws);o.push(ni?"Protéines : "+Math.round(ni.p)+" g/jour en moyenne ; "+ni.pOk+"/"+ni.n+" jour(s) à "+ni.t[0]+" g ou plus.":"Aucune journée complète cette semaine.")}catch (e) { quiet(e); }
 try{var dl=deloadStatus();o.push("","## Allègement","","Verdict : "+dl.level+" ("+dl.streak+" semaine(s) d’entraînement d’affilée).")}catch (e) { quiet(e); }
 return o.join("\n")+"\n"}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-week-report]");if(!b)return;
@@ -3840,7 +3877,8 @@ function twinHtml() {
   else h += '<p class="note">Dépense réelle : ' + esc(td.why) + '</p>';
   return h + "</div>";
 }
-function twinIntake(d) { try { var r = App.nutriDayData && App.nutriDayData(d); return r && r.tot && r.entries && r.entries.length ? r.tot.k : null; } catch (e) { quiet(e); return null; } }
+/* Apport du jour, seulement si la journée est complète */
+function twinIntake(d) { try { var r = App.nutriDayData && App.nutriDayData(d); return r && r.tot && r.entries && r.entries.length && r.state === "ok" ? r.tot.k : null; } catch (e) { quiet(e); return null; } }
 function twinGarmin(d) { var r = S.filter(function (x) { return x.d === d; })[0]; return r && isFinite(Number(r.cal_totales)) && Number(r.cal_totales) > 0 ? Number(r.cal_totales) : null; }
 function drawTwin() {
   var host = document.getElementById("twinCurve"); if (!host) return; var tw = bodyTwin(series(W, "w")); if (!tw) return;
@@ -3884,7 +3922,7 @@ function coachContext() {
   try { var ds = deloadStatus(); ctx.deload = { level: ds.level, pts: ds.pts, reason: ds.flags.drop.slice(0, 2).join(" ; ") }; var pd = JSON.stringify({ d: localDate(), on: ds.level === "Recommandé" ? 1 : 0 }); if (sget("perflab-deload") !== pd) sset("perflab-deload", pd); } catch (e) { quiet(e); }
   try { var fe = feelToday(); if (fe) ctx.adapt = adaptLevel({ ready: ctx.ready, feel: fe, today: localDate() }); } catch (e) { quiet(e); }
   try { var da = dayAdjust(); ctx.deloadOn = !!(da && da.deload); } catch (e) { quiet(e); }
-  try { ctx.protein = App.nutriWeekInfo && App.nutriWeekInfo(); } catch (e) { quiet(e); }
+  try { var ni = App.nutriWeekInfo && App.nutriWeekInfo(); ctx.protein = ni ? { n: ni.n, p: ni.p, t: ni.t[0] } : null; } catch (e) { quiet(e); }
   try { tr = weightTrend(); ctx.trend = tr ? tr.perWeek : null; ctx.goalLoss = !!(tr && PROFILE.targetWeight < tr.cur); } catch (e) { quiet(e); }
   return ctx;
 }
@@ -4830,7 +4868,7 @@ refreshAll();
     { key: "suivi-polar", kind: "list", id: function (r) { return r.id || r.date + "|" + (r.seance || ""); } },
     { key: "suivi-nutri", kind: "list", id: function (r) { return r.id; } },
     { key: "suivi-aliments", kind: "list", id: function (r) { return r.n; } }, { key: "suivi-ingredients", kind: "list", id: function (r) { return r.n; } },
-    { key: "suivi-eau", kind: "list", id: function (r) { return r.d; } }, { key: "suivi-repas-types", kind: "list", id: function (r) { return r.n; } }, { key: "suivi-nutri-masques", kind: "list", id: function (r) { return r.n; } },
+    { key: "suivi-eau", kind: "list", id: function (r) { return r.d; } }, { key: "suivi-nutri-jours", kind: "list", id: function (r) { return r.d; } }, { key: "suivi-repas-types", kind: "list", id: function (r) { return r.n; } }, { key: "suivi-nutri-masques", kind: "list", id: function (r) { return r.n; } },
     { key: "suivi-corrections", kind: "list", id: function (r) { return r.a + "|" + r.n; } },
     { key: "suivi-velo", kind: "list", id: function (r) { return r.id; } },
     { key: "suivi-cibles-nutri", kind: "blob", clearable: true }, { key: "suivi-seed", kind: "blob" }, { key: BLOC_KEY, kind: "blob" }, { key: WEEK_KEY, kind: "blob", clearable: true }, { key: "suivi-config", kind: "blob", clearable: true }, { key: "suivi-profil", kind: "blob" }, { key: "suivi-epaule", kind: "blob" }, { key: "suivi-velo-ref", kind: "blob", clearable: true }, { key: "suivi-hrmax", kind: "blob" }
@@ -4995,7 +5033,7 @@ refreshAll();
    Chaque synchronisation laisse une version chiffrée dans l'historique du dépôt privé. Ici : choisir un jour, voir ce qu'il contient, puis
    récupérer ce qui manque (rien n'est supprimé) ou revenir exactement à cette version. Une copie de secours est gardée avant toute écriture. */
 (function () {
-  var A = App.syncApi, LABELS = { "suivi-extra": "pesées et mesures", "suivi-seances": "séries saisies", "suivi-tractions": "tractions", "suivi-rir": "RIR", "suivi-polar": "séances guidées", "suivi-nutri": "aliments notés", "suivi-aliments": "aliments enregistrés", "suivi-ingredients": "ingrédients", "suivi-repas-types": "repas types", "suivi-eau": "jours d’eau", "suivi-velo": "séances Echo Bike", "suivi-corrections": "corrections", "suivi-seed": "historique d’origine" };
+  var A = App.syncApi, LABELS = { "suivi-extra": "pesées et mesures", "suivi-seances": "séries saisies", "suivi-tractions": "tractions", "suivi-rir": "RIR", "suivi-polar": "séances guidées", "suivi-nutri": "aliments notés", "suivi-nutri-jours": "journées marquées", "suivi-aliments": "aliments enregistrés", "suivi-ingredients": "ingrédients", "suivi-repas-types": "repas types", "suivi-eau": "jours d’eau", "suivi-velo": "séances Echo Bike", "suivi-corrections": "corrections", "suivi-seed": "historique d’origine" };
   var list = [], sel = "", busy = false, msg = "", err = false, open = false;
   function host() { return document.getElementById("syVers"); }
   function say(t, e) { msg = t; err = !!e; draw(); }
@@ -5082,7 +5120,7 @@ refreshAll();
   var KEYS=["k","p","c","f","fi"];
   function iso(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
   function addDays(s,n){var x=new Date(s+"T12:00:00");x.setDate(x.getDate()+n);return iso(x)}
-  var cur=iso(new Date());
+  var cur=iso(new Date()),seenDay=cur;
   function num(v){if(v===""||v==null)return null;var x=Number(String(v).replace(",","."));return isFinite(x)&&x>=0?x:null}
   function r1(v){return Math.round(v*10)/10}
   function nf(v,d){return (+v).toLocaleString("fr-FR",{maximumFractionDigits:d==null?0:d})}
@@ -5092,13 +5130,14 @@ refreshAll();
   function waterDay(d){return readArr(KW).filter(function(x){return x&&x.d===d&&isFinite(x.ml)}).reduce(function(a,x){return a+x.ml},0)}
   function addWater(d,ml){var a=readArr(KW).filter(function(x){return x&&isFinite(x.ml)}),day=a.filter(function(x){return x.d===d}).reduce(function(t,x){return t+x.ml},0),rest=a.filter(function(x){return x.d!==d});rest.push({d:d,ml:Math.max(0,day+ml)});try{localStorage.setItem(KW,JSON.stringify(rest))}catch(e){return false}return true}
   function hiddenRec(){var h={};readArr(KH).forEach(function(x){if(x&&x.n)h[x.n]=1});return h}
-  function recents(){var hid=hiddenRec(),seen={},out=[],all=ents().slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0});for(var i=all.length-1,tmp=[];i>=0;i--)tmp.push(all[i]);
+  function newest(){return ents().map(function(e,i){return[e,i]}).sort(function(a,b){return a[0].d<b[0].d?1:a[0].d>b[0].d?-1:b[1]-a[1]}).map(function(x){return x[0]})} // du dernier saisi au plus ancien
+  function recents(){var hid=hiddenRec(),seen={},out=[],all=newest();
     all.forEach(function(e){var k=String(e.n).toLowerCase();if(seen[k]||hid[k]||out.length>=12)return;seen[k]=1;out.push(e)});return out}
   function nowHM(){var d=new Date();return("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
   function entryTime(){var v=(document.getElementById("nTime")||{}).value;if(/^\d\d:\d\d$/.test(v||""))return v;return cur===iso(new Date())?nowHM():""}
   function withT(e){var t=entryTime();if(t)e.t=t;return e}
   /* Plats composés réutilisables : repas du journal et favoris enregistrés avec leurs ingrédients, du plus récent au plus ancien */
-  function platList(){var seen={},out=[];ents().slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0}).forEach(function(e){var k=String(e.n).toLowerCase().replace(/ ×[\d,.]+$/,"");if(Array.isArray(e.ing)&&e.ing.length&&!seen[k]){seen[k]=1;out.push(e)}});
+  function platList(){var seen={},out=[];newest().forEach(function(e){var k=String(e.n).toLowerCase().replace(/ ×[\d,.]+$/,"");if(Array.isArray(e.ing)&&e.ing.length&&!seen[k]){seen[k]=1;out.push(e)}});
     readArr(KF).forEach(function(f){var k=String(f&&f.n).toLowerCase();if(f&&Array.isArray(f.ing)&&f.ing.length&&!seen[k]){seen[k]=1;out.push(f)}});return out.slice(0,14)}
   function ingLine(e){if(!Array.isArray(e.ing)||!e.ing.length)return"";return'<div class="note ing-line">'+e.ing.map(function(i){return esc(i.n)+(i.m==="u"?" × "+nf(i.g,2):" "+nf(i.g,2)+" g")}).join(" · ")+"</div>"}
   function mealTypes(){return readArr(KM).filter(function(m){return m&&m.n&&Array.isArray(m.items)&&m.items.length})}
@@ -5122,27 +5161,51 @@ refreshAll();
     var rows=(typeof S!=="undefined"?S:[]).filter(function(r){return r.d>=from&&r.d<d&&r.d<today&&isFinite(Number(r.cal_totales))&&Number(r.cal_totales)>1000}),tr=rows.filter(isTrain),re=rows.filter(function(r){return!isTrain(r)});
     if(tr.length<3||re.length<3)return{ok:false,why:"Pas assez de jours Garmin avec dépense totale (il faut 3 jours de séance et 3 jours de repos sur les 28 derniers jours ; trouvés : "+tr.length+" et "+re.length+")."};
     var mt=mean(tr.map(function(r){return+r.cal_totales})),mr=mean(re.map(function(r){return+r.cal_totales})),ma=mean(rows.map(function(r){return+r.cal_totales})),delta=ma-mid,
-      cl=function(v){return Math.round(Math.min(mid+300,Math.max(mid-300,Math.max(1800,v)))/50)*50};
-    return{ok:true,train:cl(mt-delta),rest:cl(mr-delta),mid:mid,deficit:Math.round(delta),nt:tr.length,nr:re.length,type:sRow(d)?(isTrain(sRow(d))?"train":"rest"):null}}
-  /* Pente du poids sur 21 jours, en kg par semaine (moindres carrés), avec au moins 4 pesées étalées sur 10 jours. */
-  function weightSlope(){var pts=series(W,"w"),last=pts.length?pts[pts.length-1][0]:null;if(!last)return null;var from=addDays(last,-21),v=pts.filter(function(p){return p[0]>=from});
-    if(v.length<4)return null;var t0=new Date(v[0][0]+"T12:00:00").getTime(),xs=v.map(function(p){return(new Date(p[0]+"T12:00:00").getTime()-t0)/864e5}),ys=v.map(function(p){return p[1]});
-    if(xs[xs.length-1]<10)return null;var mx=mean(xs),my=mean(ys),sxy=0,sxx=0;for(var i=0;i<xs.length;i++){sxy+=(xs[i]-mx)*(ys[i]-my);sxx+=(xs[i]-mx)*(xs[i]-mx)}return sxx?{v:7*sxy/sxx,n:v.length}:null}
-  function adaptHtml(){var a=adaptive(cur),sl=weightSlope(),h='<div class="panel" style="margin-top:10px" id="nAdapt"><b>Cible adaptative</b> <span class="note">(selon la dépense Garmin des 28 derniers jours ; la moyenne reste celle de ta cible, '+nf((targets().k[0]+targets().k[1])/2)+" kcal)</span><br>";
+      cl=function(v){return Math.max(FLOOR,Math.round(Math.min(mid+300,Math.max(mid-300,v))/50)*50)}; // le plancher s'applique en dernier
+    return{ok:true,train:cl(mt-delta),rest:cl(mr-delta),mid:mid,deficit:Math.round(delta),nt:tr.length,nr:re.length,type:dayType(d)}}
+  /* Séance ou repos : Garmin s'il la connaît, sinon le plan de la semaine pour aujourd'hui */
+  function dayType(d){var r=sRow(d),t=iso(new Date()),pl=d===t&&App.weekPlan&&App.weekPlan[0]?App.weekPlan[0].kind:"";if(r&&isTrain(r))return"train";if(pl==="muscu"||pl==="echo")return"train";if(d===t)return pl==="repos"?"rest":null;return r?"rest":null}
+  function adaptHtml(){var a=adaptive(cur),adv=weightAdvice(),h='<div class="panel" style="margin-top:10px" id="nAdapt"><b>Cible adaptative</b> <span class="note">(selon la dépense Garmin des 28 derniers jours ; la moyenne reste celle de ta cible, '+nf((targets().k[0]+targets().k[1])/2)+" kcal)</span><br>";
     if(!a.ok)h+='<span class="note">'+a.why+"</span>";
     else{var lab=a.type==="train"?"Jour de séance : <b>"+nf(a.train)+" kcal</b>":a.type==="rest"?"Jour de repos : <b>"+nf(a.rest)+" kcal</b>":"Séance : <b>"+nf(a.train)+" kcal</b> · repos : <b>"+nf(a.rest)+" kcal</b> <span class=\"note\">(type du jour inconnu tant que Garmin n’est pas synchronisé)</span>";
       var dayK=sum((byDay(ents())[cur]||[])).k,ref=a.type==="train"?a.train:a.type==="rest"?a.rest:null;
       h+=lab+(ref!=null&&dayK>0?' · <span class="note">'+(dayK<=ref+50?"reste "+nf(Math.max(0,ref-dayK))+" kcal":"+"+nf(dayK-ref)+" kcal au-dessus")+"</span>":"")+'<br><span class="note">Calculé sur '+a.nt+" jours de séance et "+a.nr+" de repos ; déficit moyen implicite d’environ "+nf(a.deficit)+" kcal/jour par rapport à la dépense Garmin (estimation de la montre). Les protéines ne changent pas.</span>"}
-    if(sl){var v=sl.v,txt=v<=-0.8?"perte rapide : surveille la force et la récupération, +100 kcal peut aider":v<-0.2?"dans la zone visée (−0,2 à −0,8 kg/semaine)":v<0.15?"poids stable : pour perdre, vise environ −100 kcal/jour":"poids en hausse";
-      h+='<br><span class="note">Tendance du poids (21 jours, '+sl.n+" pesées) : <b>"+(v>0?"+":"")+nf(v,2)+" kg/semaine</b> — "+txt+".</span>"}
+    if(adv.txt)h+='<br><span class="note">Poids : '+esc(adv.txt)+"</span>";
     return h+"</div>"}
   function rolling(){var today=iso(new Date()),T=targets(),m=byDay(ents()),days=[];for(var i=6;i>=0;i--)days.push(addDays(today,-i));
-    var got=days.filter(function(d){return m[d]}),tot=got.map(function(d){return sum(m[d])});if(!got.length)return null;
+    var M=dayMarks(),all=days.filter(function(d){return m[d]}),got=all.filter(function(d){return dayState(d,sum(m[d]),T,M)==="ok"}),tot=got.map(function(d){return sum(m[d])});if(!all.length)return null;if(!got.length)return{n:0,skip:all.length};
     var avg={};KEYS.forEach(function(k){avg[k]=mean(tot.map(function(t){return t[k]}))});
     var w1=weightAvg(days[0],today),w0=weightAvg(addDays(days[0],-7),addDays(days[0],-1));
-    return{n:got.length,avg:avg,pOk:tot.filter(function(t){return t.p>=T.p[0]}).length,kOk:tot.filter(function(t){return t.k>=T.k[0]*0.95&&t.k<=T.k[1]*1.05}).length,low:tot.filter(function(t){return lowDay(t,T)}).length,dw:w1!=null&&w0!=null?w1-w0:null}}
-  function rollHtml(){var r=rolling();if(!r)return"";var T=targets();
-    return'<div class="panel" style="margin-bottom:10px"><b>7 derniers jours (jusqu’à aujourd’hui)</b><br>'+r.n+"/7 jours saisis"+(r.low?" ("+r.low+" peu rempli"+(r.low>1?"s":"")+")":"")+" · <b>"+nf(r.avg.k)+" kcal/jour</b> · protéines "+nf(r.avg.p)+" g · glucides "+nf(r.avg.c)+" g · lipides "+nf(r.avg.f)+" g<br>Protéines ≥ "+T.p[0]+" g : "+r.pOk+"/"+r.n+" jours · calories dans la cible : "+r.kOk+"/"+r.n+" jours"+(r.dw!=null?" · poids moyen vs semaine précédente : <b>"+(r.dw>0?"+":"")+nf(r.dw,2)+" kg</b>":"")+"</div>"}
+    return{n:got.length,avg:avg,pOk:tot.filter(function(t){return t.p>=T.p[0]}).length,kOk:tot.filter(function(t){return t.k>=T.k[0]*0.95&&t.k<=T.k[1]*1.05}).length,skip:all.length-got.length,dw:w1!=null&&w0!=null?w1-w0:null}}
+  function rollHtml(){var r=rolling();if(!r)return"";var T=targets(),sk=r.skip?" · "+r.skip+" écarté"+(r.skip>1?"s":"")+" (partiel, malade ou en cours)":"";if(!r.n)return'<div class="panel" style="margin-bottom:10px"><b>7 derniers jours</b><br>Aucune journée complète pour l’instant'+sk+".</div>";
+    return'<div class="panel" style="margin-bottom:10px"><b>7 derniers jours (jusqu’à aujourd’hui)</b><br>'+r.n+"/7 jours complets"+sk+" · <b>"+nf(r.avg.k)+" kcal/jour</b> · protéines "+nf(r.avg.p)+" g · glucides "+nf(r.avg.c)+" g · lipides "+nf(r.avg.f)+" g<br>Protéines ≥ "+T.p[0]+" g : "+r.pOk+"/"+r.n+" jours · calories dans la cible : "+r.kOk+"/"+r.n+" jours"+(r.dw!=null?" · poids moyen vs semaine précédente : <b>"+(r.dw>0?"+":"")+nf(r.dw,2)+" kg</b>":"")+"</div>"}
+  /* ---- État d'une journée : complète, partielle ou malade. Seules les journées complètes comptent dans les moyennes, l'entretien et la dépense apprise. ---- */
+  var KJ="suivi-nutri-jours",FLOOR=1800,K_MIN=1200,DAY_LAB={ok:"Complète",part:"Partielle",mal:"Malade"};
+  function dayMarks(){var o={};readArr(KJ).forEach(function(x){if(x&&x.d&&DAY_LAB[x.s])o[x.d]=x.s});return o}
+  function setMark(d,s){var a=readArr(KJ).filter(function(x){return x&&x.d&&x.d!==d});if(s)a.push({d:d,s:s});return sset(KJ,JSON.stringify(a))}
+  /* Sans indication : partielle sous 60 % de la cible ; le jour en cours ne compte qu'à partir de 90 % */
+  function dayState(d,t,T,M){var s=(M||dayMarks())[d];if(s)return s;if(!t)return"";if(d>=iso(new Date()))return t.k>=0.9*T.k[0]?"ok":"cours";return lowDay(t,T)?"part":"ok"}
+  function dayHtml(tot,T,n){var M=dayMarks(),st=dayState(cur,n?tot:null,T,M),set=!!M[cur];
+    return'<div class="nday"><div class="nq-slots three" role="group" aria-label="État de la journée">'+["ok","part","mal"].map(function(s){return'<button type="button" data-n="jour|'+s+'" aria-pressed="'+(st===s)+'">'+DAY_LAB[s]+"</button>"}).join("")+'</div><p class="note">'+
+      (set?(st==="ok"?"Tu as tout noté : cette journée compte dans tes moyennes.":st==="mal"?"Journée de maladie : elle ne compte pas dans tes moyennes. Mange à ta faim.":"Journée partielle : elle ne compte pas dans tes moyennes.")+" Appuie encore pour revenir au choix automatique.":
+        st==="part"?"Journée peu remplie ("+nf(tot.k)+" kcal) : comptée comme partielle, donc hors moyennes. Si tu as vraiment tout noté, choisis « Complète ».":st==="cours"?"Journée en cours : elle comptera une fois remplie.":st==="ok"?"Comptée comme complète. S’il manque un repas, choisis « Partielle ».":"Rien de saisi : journée inconnue, jamais comptée comme zéro.")+"</p></div>"}
+  /* Anciennes lignes douteuses : jusqu'à la V6.25, « 3 œufs » après « 2 œufs » comptait 6 œufs. Le nombre écrit dans le nom ne correspond alors pas aux grammes. */
+  function suspects(){return ents().filter(function(e){var m=/ ×([\d,.]+)$/.exec(e.n),i=Array.isArray(e.ing)&&e.ing.length===1?e.ing[0]:null;if(!m||e.ok||!i||!i.u||i.u[0]==="portion")return false;var q=num(m[1]),g=i.m==="u"?i.g*i.u[1]:i.g;return q>0&&Math.abs(g-q*i.u[1])>0.02*g}).sort(function(a,b){return a.d<b.d?1:-1})}
+  function suspectHtml(){var L=suspects();if(!L.length)return"";
+    return'<details class="fold nsus" style="margin-top:12px"><summary>'+L.length+" ancienne"+(L.length>1?"s":"")+" ligne"+(L.length>1?"s":"")+' à vérifier</summary><div class="fold-body"><p class="note">Une erreur de l’ajout rapide, corrigée depuis, a pu compter trop ou trop peu. Rien n’est changé sans ton accord.</p>'+L.slice(0,12).map(function(e){var i=e.ing[0],q=num(/ ×([\d,.]+)$/.exec(e.n)[1]),g=i.m==="u"?i.g*i.u[1]:i.g,f=q*i.u[1]/g;
+      return'<div class="nsus-l"><p><b>'+esc(i.n)+"</b>, "+ds(e.d)+" : compté "+nf(g/i.u[1],2)+" × "+esc(i.u[0])+" ("+nf(e.k)+" kcal), tu avais sans doute mangé "+nf(q,2)+" ("+nf(e.k*f)+' kcal).</p><div class="actions"><button type="button" class="btn-sm" data-n="susfix|'+esc(e.id)+'">Corriger en '+nf(q,2)+'</button><button type="button" class="btn-sm" data-n="susok|'+esc(e.id)+'">C’était juste</button></div></div>'}).join("")+"</div></details>"}
+  function qClean(n){return String(n).replace(/ ×[\d,.]+$/,"")}
+  function qMult(n){var m=/ ×([\d,.]+)$/.exec(String(n)),q=m?num(m[1]):1;return q>0?q:1}
+  function qIngG(e){return Array.isArray(e.ing)&&e.ing.length?e.ing.reduce(function(s,i){return s+(i.m==="u"&&i.u?i.g*i.u[1]:+i.g||0)},0):null}
+  /* Reprend une saisie passée à la quantité demandée. Grammes : il faut connaître ceux d'origine, sinon null (jamais de quantité inventée). */
+  function qAgain(e,P){var g=qIngG(e),one=Array.isArray(e.ing)&&e.ing.length===1?e.ing[0]:null,u=one&&one.u&&one.u[0]!=="portion"?one.u:null,m=qMult(e.n),base=qClean(e.n),want=null,f=1,nm=e.n,lab;
+    var show=function(x){return u&&Math.abs(x/u[1]-Math.round(x/u[1]*4)/4)<0.01?nf(x/u[1],2)+" "+u[0]:nf(x)+" g"};
+    if(P.q==null){if(one&&g){nm=base}return{lab:"habituel"+(g?" · "+(one?show(g):nf(g)+" g"):m!==1?" · "+nf(m,2)+" portions":""),e:qScale(e,1,nm)}}
+    if(!(P.q>0))return null;
+    if(P.unit)want=P.q*({kg:1000,l:1000,cl:10}[P.unit]||1);else if(u)want=P.q*u[1];else if(one&&P.q>=10)want=P.q;
+    if(want!=null){if(!(g>0)||want>5000)return null;f=want/g;return{lab:P.unit||!u?nf(want)+" g":nf(P.q,2)+" "+u[0],e:qScale(e,f,base)}}
+    f=P.q/(one?1:m);return{lab:"×"+nf(P.q,2),e:qScale(e,f,one?base:base+(P.q!==1?" ×"+nf(P.q,2):""))}}
+
   function customs(){return readArr(KC).filter(function(a){return a&&a.n&&isFinite(a.k)})}
   function saveC(a){return sset(KC,JSON.stringify(a))}
   function foodList(){var out=[];BASE.forEach(function(g){g[1].forEach(function(f){out.push({key:"b|"+f[0],n:f[0],cat:g[0],v:f.slice(1),u:UNITS[f[0]]||null})})});customs().forEach(function(c){out.push({key:"c|"+c.n,n:c.n,cat:"Mes aliments",v:[c.k,c.p,c.c,c.f,c.fi],u:c.u&&c.ug>0?[c.u,c.ug]:null})});return out}
@@ -5172,19 +5235,19 @@ refreshAll();
   function byDay(all){var m={};all.forEach(function(e){(m[e.d]=m[e.d]||[]).push(e)});return m}
   function weightAvg(from,to){var v=series(W,"w").filter(function(p){return p[0]>=from&&p[0]<=to});return v.length?v.reduce(function(s,p){return s+p[1]},0)/v.length:null}
 
-  /* Bilan par semaine (lundi à dimanche). Seuls les jours saisis comptent : un jour absent est inconnu, pas zéro. */
+  /* Bilan par semaine (lundi à dimanche). Seules les journées complètes comptent : un jour absent est inconnu, pas zéro. */
   function weeks(){
-    var all=ents(),m=byDay(all),T=targets(),ws={};
+    var all=ents(),m=byDay(all),T=targets(),M=dayMarks(),ws={};
     Object.keys(m).forEach(function(d){var w=weekStartIso(d);(ws[w]=ws[w]||[]).push(d)});
     return Object.keys(ws).sort().reverse().map(function(w){
-      var days=ws[w].sort(),tot=days.map(function(d){return sum(m[d])}),n=days.length,avg={};
-      KEYS.forEach(function(k){avg[k]=tot.reduce(function(s,t){return s+t[k]},0)/n});
-      var pOk=tot.filter(function(t){return t.p>=T.p[0]}).length,kOk=tot.filter(function(t){return t.k>=T.k[0]*0.95&&t.k<=T.k[1]*1.05}).length,low=tot.filter(function(t){return lowDay(t,T)}).length;
-      return{w:w,n:n,low:low,avg:avg,pOk:pOk,kOk:kOk,wt:weightAvg(w,addDays(w,6)),full:n>=5}});
+      var seen=ws[w],days=seen.filter(function(d){return dayState(d,sum(m[d]),T,M)==="ok"}).sort(),tot=days.map(function(d){return sum(m[d])}),n=days.length,avg={};
+      KEYS.forEach(function(k){avg[k]=tot.reduce(function(s,t){return s+t[k]},0)/(n||1)});
+      var pOk=tot.filter(function(t){return t.p>=T.p[0]}).length,kOk=tot.filter(function(t){return t.k>=T.k[0]*0.95&&t.k<=T.k[1]*1.05}).length;
+      return{w:w,n:n,skip:seen.length-n,avg:avg,pOk:pOk,kOk:kOk,wt:weightAvg(w,addDays(w,6)),full:n>=5}}).filter(function(x){return x.n||x.skip});
   }
   /* Estimation grossière de l'apport d'entretien : apport moyen moins le bilan déduit de la variation de poids (7 700 kcal par kg). */
   function maintenance(ws){
-    var asc=ws.slice().reverse(),est=[];
+    var asc=ws.slice(0,9).reverse(),est=[]; // 8 dernières semaines : l'entretien change avec le poids et l'activité
     for(var i=1;i<asc.length;i++){var a=asc[i-1],b=asc[i];
       if(addDays(a.w,7)!==b.w||!a.full||!b.full||a.wt==null||b.wt==null)continue;
       var bal=(b.wt-a.wt)*7700/7,intake=(a.avg.k+b.avg.k)/2;est.push(intake-bal)}
@@ -5192,8 +5255,8 @@ refreshAll();
     return{n:est.length,v:est[Math.floor(est.length/2)]}}
 
   function status(k,v,t){var lo=t[k][0],hi=t[k][1];
-    if(v<lo)return{c:"metric-bad",t:"manque "+nf(lo-v)+UNIT[k]};
-    if(v>hi)return{c:k==="p"||k==="fi"?"":"metric-bad",t:"+"+nf(v-hi)+UNIT[k]+" au-dessus"};
+    if(v<lo)return{c:"",t:"encore "+nf(lo-v)+UNIT[k]};
+    if(v>hi)return{c:"",t:"+"+nf(v-hi)+UNIT[k]+" au-dessus"};
     return{c:"metric-good",t:"dans la cible"}}
   function bar(k,v,t){var lo=t[k][0],hi=t[k][1],mx=hi*1.25,p=Math.min(100,100*v/mx),a=100*lo/mx,b=100*hi/mx;
     return'<div class="nbar" aria-hidden="true"><i style="width:'+p.toFixed(1)+'%"></i><u style="left:'+a.toFixed(1)+'%"></u><u style="left:'+b.toFixed(1)+'%"></u></div>'}
@@ -5210,17 +5273,17 @@ refreshAll();
         out+='<div class="vz-box"><h4>Calories par jour (28 jours) · bande verte = cible</h4>'+Viz.bars(W,{h:150,cats:days.map(lab),series:[{name:"kcal",color:"#338ced",vals:days.map(function(x){return m[x]?sum(m[x]).k:0})}],band:T.k,yfmt:nf,label:"Calories par jour sur 28 jours"})+'<p class="note">Un jour sans saisie reste vide : il est inconnu, pas à zéro.</p></div>';
         out+='<div class="vz-box"><h4>Protéines par jour (g) · bande verte = cible</h4>'+Viz.bars(W,{h:130,cats:days.map(lab),series:[{name:"protéines",color:"#00a888",vals:days.map(function(x){return m[x]?sum(m[x]).p:0})}],band:T.p,yfmt:nf,label:"Protéines par jour sur 28 jours"})+"</div>";
       }
-      var ws=weeks().slice(0,8).reverse();
+      var ws=weeks().filter(function(x){return x.n}).slice(0,8).reverse();
       if(ws.length>1)out+='<div class="vz-box"><h4>Origine des calories par semaine (moyenne par jour saisi)</h4>'+Viz.bars(W,{h:150,stacked:true,left:48,cats:ws.map(function(x){var t=new Date(x.w+"T12:00:00");return dayFr(isoOf(t))}),series:[{name:"Protéines",color:"#338ced",vals:ws.map(function(x){return 4*x.avg.p})},{name:"Glucides",color:"#e8b931",vals:ws.map(function(x){return 4*x.avg.c})},{name:"Lipides",color:"#e76624",vals:ws.map(function(x){return 9*x.avg.f})}],yfmt:nf,label:"Calories par semaine selon l’origine"})+Viz.legend([{name:"Protéines",color:"#338ced"},{name:"Glucides",color:"#e8b931"},{name:"Lipides",color:"#e76624"}])+"</div>";
       return out||'<p class="note">Les graphiques apparaîtront dès les premières saisies.</p>'})}
   function html(){
     var all=ents(),m=byDay(all),T=targets(),day=m[cur]||[],tot=sum(day),F=favs(),h="";
     h+='<div class="nutri-head"><button data-n="prev" aria-label="Jour précédent">←</button><input type="date" id="nDate" aria-label="Date du journal" value="'+cur+'"><button data-n="next" aria-label="Jour suivant">→</button><button data-n="today">Aujourd’hui</button><button data-n="copy" title="Recopie les repas de la veille dans ce jour">Copier la veille</button></div>';
-    h+=quickHtml();
+    h+=quickHtml()+dayHtml(tot,T,day.length)+suspectHtml();
     h+='<div class="cards nutri-cards">'+KEYS.map(function(k){var s=status(k,tot[k],T);
-      return'<div class="c"><div class="note">'+LAB[k]+'</div><b class="nutri-v">'+nf(tot[k])+UNIT[k]+'</b>'+bar(k,tot[k],T)+'<div class="note">cible '+nf(T[k][0])+"–"+nf(T[k][1])+'</div><div class="note '+s.c+'">'+(day.length?s.t:"rien de saisi")+'</div>'+(k==="k"&&day.length?'<div class="note">'+(tot.k<=T.k[1]?"reste "+nf(T.k[1]-tot.k)+" kcal":"plafond dépassé")+"</div>":"")+'</div>'}).join("")+
+      return'<div class="c"><div class="note">'+LAB[k]+'</div><b class="nutri-v">'+nf(tot[k])+UNIT[k]+'</b>'+bar(k,tot[k],T)+'<div class="note">cible '+nf(T[k][0])+"–"+nf(T[k][1])+'</div><div class="note '+s.c+'">'+(day.length?s.t:"rien de saisi")+'</div>'+(k==="k"&&day.length&&tot.k>=T.k[0]&&tot.k<T.k[1]?'<div class="note">marge '+nf(T.k[1]-tot.k)+" kcal</div>":"")+'</div>'}).join("")+
       '<div class="c"><div class="note">Eau</div><b class="nutri-v">'+nf(waterDay(cur)/1000,2)+" L</b>"+'<div class="nbar" aria-hidden="true"><i style="width:'+Math.min(100,100*waterDay(cur)/WATER_GOAL)+'%"></i></div><div class="note">cible '+nf(WATER_GOAL/1000,1)+' L</div><div class="actions" style="margin-top:4px"><button type="button" data-n="eau|250" title="Ajouter 250 ml">+250</button><button type="button" data-n="eau|500" title="Ajouter 500 ml">+500</button><button type="button" data-n="eau|-250" aria-label="Retirer 250 ml">−</button></div></div></div>'+
-      (day.length&&lowDay(tot,T)&&(cur<iso(new Date())||new Date().getHours()>=20)?'<p class="note metric-bad">Journée peu remplie ('+nf(tot.k)+' kcal, moins de 60 % de la cible) : repas oubliés ? Les moyennes la comptent telle quelle.</p>':"")+fastHtml()+adaptHtml()+
+      fastHtml()+adaptHtml()+
       (day.length&&tot.k>0?'<p class="note">Répartition des calories : protéines '+Math.round(400*tot.p/(4*tot.p+4*tot.c+9*tot.f||1))+' % · glucides '+Math.round(400*tot.c/(4*tot.p+4*tot.c+9*tot.f||1))+' % · lipides '+Math.round(900*tot.f/(4*tot.p+4*tot.c+9*tot.f||1))+" %"+(cur===iso(new Date())&&tot.p<T.p[0]?" · il manque encore <b>"+nf(T.p[0]-tot.p)+" g</b> de protéines":"")+"</p>":"");
     h+='<div class="panel" style="margin-top:12px"><form id="nForm" autocomplete="off"><div class="nutri-form">'+
       '<label>Repas<select id="nSlot">'+SLOTS.map(function(s){return"<option"+(s===curSlot()?" selected":"")+">"+s+"</option>"}).join("")+"</select></label>"+
@@ -5242,15 +5305,18 @@ refreshAll();
     h+='<h3>Tendances</h3><div id="nutViz"></div>';
     h+="<h3>Bilan par semaine</h3>"+rollHtml();
     if(!ws.length)h+='<p class="note">Aucune saisie pour l’instant. Ajoute un repas ci-dessus ou importe un fichier CSV.</p>';
-    else{h+='<div class="panel wrap"><table><tr><th>Semaine du</th><th>Jours saisis</th><th>kcal / jour</th><th>Prot. / jour</th><th>Gluc.</th><th>Lip.</th><th>Fibres</th><th>Jours prot. ≥ '+T.p[0]+' g</th><th>Poids moyen</th></tr>'+
-      ws.map(function(x){return"<tr><td>"+ds(x.w)+"</td><td>"+x.n+"/7"+(x.full?"":" (incomplet)")+(x.low?" · "+x.low+" peu rempli"+(x.low>1?"s":""):"")+"</td><td>"+nf(x.avg.k)+"</td><td>"+nf(x.avg.p)+"</td><td>"+nf(x.avg.c)+"</td><td>"+nf(x.avg.f)+"</td><td>"+nf(x.avg.fi)+"</td><td>"+x.pOk+"/"+x.n+"</td><td>"+(x.wt==null?"—":nf(x.wt,1)+" kg")+"</td></tr>"}).join("")+'</table></div><p class="note">Moyennes sur les jours saisis seulement. Une semaine de moins de 5 jours est marquée incomplète et ne sert pas à l’estimation ci-dessous.</p>';
+    else{h+='<div class="panel wrap"><table><tr><th>Semaine du</th><th>Jours comptés</th><th>kcal / jour</th><th>Prot. / jour</th><th>Gluc.</th><th>Lip.</th><th>Fibres</th><th>Jours prot. ≥ '+T.p[0]+' g</th><th>Poids moyen</th></tr>'+
+      ws.map(function(x){return"<tr><td>"+ds(x.w)+"</td><td>"+x.n+"/7"+(x.full?"":" (incomplet)")+(x.skip?" · "+x.skip+" écarté"+(x.skip>1?"s":""):"")+"</td><td>"+nf(x.avg.k)+"</td><td>"+nf(x.avg.p)+"</td><td>"+nf(x.avg.c)+"</td><td>"+nf(x.avg.f)+"</td><td>"+nf(x.avg.fi)+"</td><td>"+x.pOk+"/"+x.n+"</td><td>"+(x.wt==null?"—":nf(x.wt,1)+" kg")+"</td></tr>"}).join("")+'</table></div><p class="note">Moyennes sur les journées complètes seulement : les journées partielles, de maladie ou en cours sont écartées. Une semaine de moins de 5 jours est marquée incomplète et ne sert pas à l’estimation ci-dessous.</p>';
       var mt=maintenance(weeks());
-      h+=mt?'<div class="panel" style="margin-top:10px"><b>Estimation de l’apport d’entretien : environ '+nf(Math.round(mt.v/50)*50)+' kcal/jour</b> <span class="note">(médiane de '+mt.n+' variations de poids hebdomadaires, 7 700 kcal par kg ; indicatif, sensible aux oublis de saisie et à l’eau)</span></div>':'<p class="note">Estimation de l’apport d’entretien : il faut au moins trois semaines consécutives saisies sur 5 jours ou plus, avec des pesées.</p>'}
-    h+='<details class="fold" style="margin-top:12px"><summary>Cibles, favoris et fichiers</summary><div class="fold-body"><div class="nutri-targets">'+KEYS.map(function(k){return"<label>"+LAB[k]+'<span><input data-t="'+k+'|0" type="number" step="any" min="0" value="'+T[k][0]+'"> à <input data-t="'+k+'|1" type="number" step="any" min="0" value="'+T[k][1]+'">'+UNIT[k]+"</span></label>"}).join("")+'</div><div class="actions" style="margin-top:10px"><button data-n="expcsv">Exporter le journal (CSV)</button><button data-n="expdays">Exporter les totaux par jour (CSV)</button><label class="filebtn">Importer un CSV<input type="file" id="nCsv" accept=".csv,text/csv" hidden></label>'+(F.length?'<button data-n="delfav">Supprimer les favoris ('+F.length+")</button>":"")+'</div><p class="note">Colonnes du CSV : date;repas;aliment;kcal;proteines;glucides;lipides;fibres;heure (heure facultative ; séparateur point-virgule, date au format 2026-12-24).</p></div></details>';
+      h+=mt?'<div class="panel" style="margin-top:10px"><b>Estimation de l’apport d’entretien : environ '+nf(Math.round(mt.v/50)*50)+' kcal/jour</b> <span class="note">(médiane de '+mt.n+' variations de poids hebdomadaires sur les 8 dernières semaines, 7 700 kcal par kg ; indicatif, sensible aux oublis de saisie et à l’eau)</span></div>':'<p class="note">Estimation de l’apport d’entretien : il faut au moins trois semaines consécutives saisies sur 5 jours ou plus, avec des pesées.</p>'}
+    h+='<details class="fold" style="margin-top:12px"><summary>Cibles, favoris et fichiers</summary><div class="fold-body"><div class="nutri-targets">'+KEYS.map(function(k){return"<label>"+LAB[k]+'<span><input data-t="'+k+'|0" type="number" step="any" min="0" value="'+T[k][0]+'"> à <input data-t="'+k+'|1" type="number" step="any" min="0" value="'+T[k][1]+'">'+UNIT[k]+"</span></label>"}).join("")+'</div><p class="note metric-bad" id="nFloor" role="status"'+(T.k[0]<FLOOR?"":" hidden")+">Ta cible descend sous "+nf(FLOOR)+" kcal. C’est bas pour un adulte actif : fais-la valider par un médecin ou un diététicien. L’appli ne te conseillera jamais de descendre plus bas.</p>"+'<div class="actions" style="margin-top:10px"><button data-n="expcsv">Exporter le journal (CSV)</button><button data-n="expdays">Exporter les totaux par jour (CSV)</button><label class="filebtn">Importer un CSV<input type="file" id="nCsv" accept=".csv,text/csv" hidden></label>'+(F.length?'<button data-n="delfav">Supprimer les favoris ('+F.length+")</button>":"")+'</div><p class="note">Colonnes du CSV : date;repas;aliment;kcal;proteines;glucides;lipides;fibres;heure (heure facultative ; séparateur point-virgule, date au format 2026-12-24).</p></div></details>';
     return h}
 
-  function render(){var box=document.getElementById("nutriBox");if(!box)return;var det=box.querySelector("details:not(#nCompo)"),open=det&&det.open,fv=document.activeElement&&document.activeElement.id;
-    box.innerHTML=html();mountViz();if(open){var d2=box.querySelector("details:not(#nCompo)");if(d2)d2.open=true}}
+  function rollDay(){var t=iso(new Date());if(t===seenDay)return false;if(cur===seenDay){cur=t;slotSel=""}seenDay=t;return true} // page laissée ouverte la nuit : on passe au nouveau jour
+  function renderKeep(){var v={},bx=document.getElementById("nutriBox");if(bx)bx.querySelectorAll("#nForm input:not([type=checkbox]), #nQuick").forEach(function(e){v[e.id]=e.value});render();Object.keys(v).forEach(function(k){var e=document.getElementById(k);if(e&&v[k])e.value=v[k]});if(v.nQuick)qShow()} // garde ce qui est en cours de saisie
+  function refreshSoft(){try{if(typeof renderToday==="function")renderToday()}catch(e){quiet(e)}}
+  function render(){rollDay();var box=document.getElementById("nutriBox");if(!box)return;var det=box.querySelector("details:not(#nCompo):not(.nsus)"),open=det&&det.open,fv=document.activeElement&&document.activeElement.id;
+    box.innerHTML=html();mountViz();if(open){var d2=box.querySelector("details:not(#nCompo):not(.nsus)");if(d2)d2.open=true}}
   function msg(t){var e=document.getElementById("nMsg");if(e)e.textContent=t}
 
   function addFromForm(){
@@ -5288,11 +5354,14 @@ refreshAll();
   function onClick(ev){var b=ev.target.closest("[data-n]");if(!b)return;var a=b.getAttribute("data-n"),p=a.split("|");if(qClick(a,p))return;
     if(a==="prev"){cur=addDays(cur,-1);return render()}if(a==="next"){cur=addDays(cur,1);return render()}if(a==="today"){cur=iso(new Date());return render()}
     if(a==="copy"){var y=addDays(cur,-1),all=ents(),src=all.filter(function(e){return e.d===y});if(!src.length){msg("Rien de saisi la veille.");return}
-      src.forEach(function(e){var c=Object.assign({},e,{id:newId(),d:cur});delete c.t;all.push(c)});saveE(all);render();msg(src.length+" ligne(s) copiée(s) de la veille.");return}
-    if(p[0]==="del"){saveE(ents().filter(function(e){return e.id!==p[1]}));return render()}
-    if(p[0]==="eau"){addWater(cur,+p[1]);return render()}
+      var had=all.some(function(e){return e.d===cur});if(had&&!confirm("Ce jour contient déjà des repas. Ajouter quand même ceux de la veille ?"))return;
+      lastQ=[];lastDel=[];src.forEach(function(e){var c=Object.assign({},e,{id:newId(),d:cur});delete c.t;all.push(c);lastQ.push(c.id)});if(!saveE(all)){qMsg("Stockage du navigateur indisponible.");return}render();qMsg(src.length+(src.length>1?" lignes copiées":" ligne copiée")+" de la veille.",true);return}
+    if(p[0]==="del"){var gone=ents().filter(function(e){return e.id===p[1]});saveE(ents().filter(function(e){return e.id!==p[1]}));lastQ=[];lastDel=gone;render();if(gone.length)qMsg("Supprimé : "+gone[0].n+".",true);return}
+    if(p[0]==="jour"){var M0=dayMarks();setMark(cur,M0[cur]===p[1]?"":p[1]);renderKeep();return refreshSoft()}
+    if(p[0]==="susok"||p[0]==="susfix"){saveE(ents().map(function(e){if(e.id!==p[1])return e;var i=e.ing[0],q=qMult(e.n);if(p[0]==="susok")return Object.assign({},e,{ok:1});var g=i.m==="u"?i.g*i.u[1]:i.g,x=Object.assign({},e,qScale(e,q*i.u[1]/g,qClean(e.n)),{ok:1});return x}));renderKeep();var ds0=document.querySelector(".nsus");if(ds0)ds0.open=true;return}
+    if(p[0]==="eau"){addWater(cur,+p[1]);return renderKeep()}
     if(p[0]==="rec"){var rr=recents()[+p[1]];if(!rr)return;var q=num(document.getElementById("nMult").value);if(q==null||q<=0)q=1;var sl2=document.getElementById("nSlot").value,all2=ents();
-      all2.push(withT({id:newId(),d:cur,s:sl2,n:rr.n+(q!==1?" ×"+nf(q,2):""),k:Math.round(rr.k*q),p:r1(rr.p*q),c:r1(rr.c*q),f:r1(rr.f*q),fi:r1((rr.fi||0)*q)}));if(!saveE(all2)){msg("Stockage du navigateur indisponible.");return}
+      all2.push(withT(Object.assign({id:newId(),d:cur,s:sl2},qScale(rr,q,Array.isArray(rr.ing)&&rr.ing.length===1?qClean(rr.n):qClean(rr.n)+(q*qMult(rr.n)!==1?" ×"+nf(q*qMult(rr.n),2):"")))));if(!saveE(all2)){msg("Stockage du navigateur indisponible.");return}
       render();msg("Ajouté : "+rr.n+" ("+sl2+").");return}
     if(a==="cadd"){compo.rows.push({k:"",g:""});return render()}
     if(p[0]==="cdel"){compo.rows.splice(+p[1],1);if(!compo.rows.length)compo.rows.push({k:"",g:""});return render()}
@@ -5339,7 +5408,7 @@ refreshAll();
     if(t.id==="nFavSel"&&t.value!=="")return fillFav(t.value);
     if(t.id==="nMult"){var s=document.getElementById("nFavSel");if(s&&s.value!=="")fillFav(s.value);return}
     if(t.id==="nCsv"&&t.files&&t.files[0]){var rd=new FileReader();rd.onload=function(){var r=importCsv(String(rd.result));render();msg(r)};rd.readAsText(t.files[0]);return}
-    var d=t.getAttribute&&t.getAttribute("data-t");if(d){var q=d.split("|"),T=targets(),v=num(t.value);if(v==null)return;T[q[0]][+q[1]]=v;if(T[q[0]][0]>T[q[0]][1])return;saveT(T);render()}}
+    var d=t.getAttribute&&t.getAttribute("data-t");if(d){var q=d.split("|"),T=targets(),v=num(t.value);if(v==null)return;T[q[0]][+q[1]]=v;if(q[0]==="k"&&v<K_MIN){t.value=targets().k[+q[1]];var w0=document.getElementById("nFloor");if(w0){w0.hidden=false;w0.textContent="Sous "+nf(K_MIN)+" kcal par jour, l’appli n’enregistre pas de cible : cela se décide avec un médecin ou un diététicien."}return}if(T[q[0]][0]>T[q[0]][1])return;saveT(T);render()}}
 
   var offHits=[];
   function offMsg(t){var e=document.getElementById("offMsg");if(e)e.textContent=t}
@@ -5361,7 +5430,7 @@ refreshAll();
 
 
   /* ---- Ajout rapide : une seule zone de recherche (récents, favoris, plats, repas types, aliments), quantité dans la phrase, repas choisi selon l'heure ---- */
-  var qHits=[],qOften=[],lastQ=[],slotSel="",QRANK={rec:0,fav:1,plat:2,mt:3,food:4};
+  var lastDel=[],qHits=[],qOften=[],lastQ=[],slotSel="",QRANK={rec:0,fav:1,plat:2,mt:3,food:4};
   function qNorm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/[’']/g," ").replace(/\s+/g," ").trim()}
   function qParse(s){var t=String(s||"").trim(),m=/^(\d+(?:[.,]\d+)?)\s*(?:(kg|ml|cl|g|l)(?![a-zà-ÿ]))?\s*(?:(?:de|du|des)\s+|d['’]\s*)?(.*)$/i.exec(t),m2;
     if(m)return{q:parseFloat(m[1].replace(",",".")),unit:(m[2]||"").toLowerCase(),text:m[3].trim()};
@@ -5372,14 +5441,15 @@ refreshAll();
     if(f.u)return{g:q*f.u[1],lab:nf(q,2)+" "+f.u[0]};return{g:q,lab:nf(q,0)+" g"}}
   function qFoodEntry(f,P){var x=qGrams(f,P),g=x.g,v=f.v;if(!(g>0)||g>5000)return null;
     return{lab:x.lab,e:{n:f.n,k:Math.round(v[0]*g/100),p:r1(v[1]*g/100),c:r1(v[2]*g/100),f:r1(v[3]*g/100),fi:r1((v[4]||0)*g/100),ing:[{k:f.key,n:f.n,g:r1(g),m:"",v:v.slice(),u:f.u?f.u.slice():null}]}}}
-  function qScale(e,q){var o={n:String(e.n).replace(/ ×[\d,.]+$/,"")+(q!==1?" ×"+nf(q,2):""),k:Math.round(e.k*q),p:r1(e.p*q),c:r1(e.c*q),f:r1(e.f*q),fi:r1((e.fi||0)*q)};
-    if(Array.isArray(e.ing)&&e.ing.length)o.ing=e.ing.map(function(i){return Object.assign({},i,{g:r1(i.g*q)})});return o}
+  function qScale(e,q,name){var o={n:name||e.n,k:Math.round(e.k*q),p:r1(e.p*q),c:r1(e.c*q),f:r1(e.f*q),fi:r1((e.fi||0)*q)};
+    if(Array.isArray(e.ing)&&e.ing.length)o.ing=e.ing.map(function(i){return Object.assign({},i,{g:i.m==="u"?Math.round(i.g*q*100)/100:r1(i.g*q)})});return o}
   function qSearch(text,P){P=P||qParse(text);var toks=qNorm(P.text).split(" ").filter(Boolean).map(function(t){return t.length>3?t.replace(/[sx]$/,""):t}),out=[],seen={};if(!toks.length)return out;
-    var q=P.q!=null&&!P.unit?P.q:1,add=function(src,name,mk){var nn=qNorm(name);if(seen[nn])return;for(var i=0;i<toks.length;i++)if(nn.indexOf(toks[i])<0)return;seen[nn]=1;var r=mk();if(r)out.push({src:src,name:name,rank:QRANK[src]*100+(nn.indexOf(toks[0])===0?0:30)+Math.min(nn.length,29),lab:r.lab,entries:r.entries})};
-    recents().forEach(function(e){add("rec",e.n,function(){var x=qScale(e,q);return{lab:q!==1?"×"+nf(q,2):"habituel",entries:[x]}})});
-    favs().forEach(function(e){add("fav",e.n,function(){return{lab:q!==1?"×"+nf(q,2):"favori",entries:[qScale(e,q)]}})});
-    platList().forEach(function(e){add("plat",e.n.replace(/ ×[\d,.]+$/,""),function(){return{lab:q!==1?"×"+nf(q,2):"plat",entries:[qScale(e,q)]}})});
-    mealTypes().forEach(function(m){add("mt",m.n,function(){return{lab:"repas type"+(q!==1?" ×"+nf(q,2):""),entries:m.items.map(function(it){return qScale(it,q)})}})});
+    var q=P.q!=null&&!P.unit?P.q:1,add=function(src,name,mk){var nn=qNorm(name);if(seen[nn])return;for(var i=0;i<toks.length;i++)if(nn.indexOf(toks[i])<0)return;var r=mk();if(!r)return;seen[nn]=1;out.push({src:src,name:name,rank:QRANK[src]*100+(nn.indexOf(toks[0])===0?0:30)+Math.min(nn.length,29),lab:r.lab,entries:r.entries})};
+    var old=function(e,lab){var x=qAgain(e,P);return x?{lab:lab&&P.q==null?lab+x.lab.replace("habituel",""):x.lab,entries:[x.e]}:null};
+    recents().forEach(function(e){add("rec",qClean(e.n),function(){return old(e)})});
+    favs().forEach(function(e){add("fav",qClean(e.n),function(){return old(e,"favori")})});
+    platList().forEach(function(e){add("plat",qClean(e.n),function(){return old(e,"plat")})});
+    mealTypes().forEach(function(m){add("mt",m.n,function(){return P.unit?null:{lab:"repas type"+(q!==1?" ×"+nf(q,2):""),entries:m.items.map(function(it){return qScale(it,q,qClean(it.n)+(q*qMult(it.n)!==1?" ×"+nf(q*qMult(it.n),2):""))})}})});
     foodList().forEach(function(f){add("food",f.n,function(){var r=qFoodEntry(f,P);return r?{lab:r.lab,entries:[r.e]}:null})});
     out.sort(function(a,b){return a.rank-b.rank});return out.slice(0,8)}
   function qTot(entries){return entries.reduce(function(t,e){t.k+=e.k;t.p+=e.p;return t},{k:0,p:0})}
@@ -5394,35 +5464,38 @@ refreshAll();
     if(qOften.length||(yv.length&&!have))h+='<div class="note" style="margin-top:8px">Souvent au '+esc(sl.toLowerCase())+' :</div><div class="chips">'+qOften.map(function(o,i){return'<button type="button" class="chip2" data-n="qo|'+i+'">+ '+esc(o.n)+'</button>'}).join("")+(yv.length&&!have?'<button type="button" class="chip2" data-n="qyest">↺ Refaire le '+esc(sl.toLowerCase())+' d’hier ('+nf(yv.reduce(function(a,e){return a+e.k},0))+' kcal)</button>':"")+'</div>';
     return h+'<div class="note" id="nQMsg" role="status" aria-live="polite"></div></div>'}
   function qMsg(t,undo){var e=document.getElementById("nQMsg");if(e)e.innerHTML=esc(t)+(undo?' <button type="button" class="btn-sm" data-n="qundo">Annuler</button>':"")}
-  function qCommit(entries,label){var all=ents(),t=entryTime(),ids=[],sl=curSlot();entries.forEach(function(e){var x=Object.assign({id:newId(),d:cur,s:sl},e);if(t)x.t=t;all.push(x);ids.push(x.id)});
+  function qCommit(entries,label){rollDay();lastDel=[];var all=ents(),t=entryTime(),ids=[],sl=curSlot();entries.forEach(function(e){var x=Object.assign({id:newId(),d:cur,s:sl},e);if(t)x.t=t;all.push(x);ids.push(x.id)});
     if(!saveE(all)){qMsg("Stockage du navigateur indisponible.");return}lastQ=ids;var tt=qTot(entries);render();qMsg("Ajouté au "+sl.toLowerCase()+" : "+label+" ("+nf(tt.k)+" kcal, "+nf(tt.p,1)+" g de protéines).",true);var i=document.getElementById("nQuick");if(i&&i.focus)i.focus()}
   function qShow(){var host=document.getElementById("nQuickRes"),v=(document.getElementById("nQuick")||{}).value||"";if(!host)return;qHits=v.trim()?qSearch(v):[];
     host.innerHTML=qHits.length?qHits.map(function(h,i){var t=qTot(h.entries);return'<button type="button" class="nq-hit" role="listitem" data-n="qa|'+i+'"><span><b>'+esc(h.name)+'</b> <span class="note">'+esc(h.lab)+'</span></span><span class="note">'+nf(t.k)+' kcal · P '+nf(t.p,1)+' g</span><span class="nq-plus" aria-hidden="true">+</span></button>'}).join(""):(v.trim()?'<p class="note">Rien de trouvé : utilise « Nouvel aliment » ou le calculateur de plat plus bas.</p>':"")}
   function qClick(a,p){
     if(p[0]==="slot"){var tx=(document.getElementById("nQuick")||{}).value||"";slotSel=SLOTS[+p[1]]||"";render();var q0=document.getElementById("nQuick");if(q0&&tx){q0.value=tx;qShow()}var bt=document.querySelector('[data-n="slot|'+p[1]+'"]');if(bt)bt.focus();return true}
-    if(p[0]==="qa"){var h=qHits[+p[1]];if(h)qCommit(h.entries,h.name+(h.entries.length===1&&h.lab&&!/^(habituel|favori|plat)$/.test(h.lab)?" · "+h.lab:""));return true}
-    if(p[0]==="qo"){var o=qOften[+p[1]];if(o&&o.last)qCommit([qScale(o.last,1)],o.n);return true}
+    if(p[0]==="qa"){var h=qHits[+p[1]];if(h)qCommit(h.entries,h.name+(h.entries.length===1&&h.lab&&!/^(habituel|favori|plat)$/.test(h.lab)?" · "+h.lab.replace(/^(habituel|favori|plat) · /,""):""));return true}
+    if(p[0]==="qo"){var o=qOften[+p[1]];if(o&&o.last)qCommit([qAgain(o.last,{q:null}).e],o.n);return true}
     if(a==="qyest"){var sl=curSlot(),src=ents().filter(function(e){return e.d===addDays(cur,-1)&&e.s===sl});if(src.length)qCommit(src.map(function(e){var c=Object.assign({},e);delete c.id;delete c.d;delete c.s;delete c.t;return c}),"repas d’hier");return true}
+    if(a==="qundo"&&lastDel.length){var back=lastDel;lastDel=[];saveE(ents().concat(back));render();qMsg(back.length>1?"Lignes remises.":"Ligne remise.");return true}
     if(a==="qundo"){var ids=lastQ;lastQ=[];if(ids.length){saveE(ents().filter(function(e){return ids.indexOf(e.id)<0}));render();qMsg("Ajout annulé.")}return true}
     return false}
   var box=document.getElementById("nutriBox");
   if(box){box.addEventListener("click",onClick);box.addEventListener("change",onChange);box.addEventListener("input",function(ev){onCompoField(ev.target)});box.addEventListener("input",function(ev){if(ev.target.id==="nQuick")qShow()});box.addEventListener("keydown",function(ev){if(ev.target.id==="nQuick"&&ev.key==="Enter"){ev.preventDefault();qShow();if(qHits[0])qCommit(qHits[0].entries,qHits[0].name)}});box.addEventListener("change",function(ev){if(ev.target.id==="nSlot"){slotSel=ev.target.value;render()}});box.addEventListener("submit",function(ev){ev.preventDefault();addFromForm()})}
 
   /* Texte pour le résumé destiné à l'IA */
-  App.nutriQ={parse:qParse,search:qSearch,autoSlot:autoSlot};
+  App.nutriQ={parse:qParse,search:qSearch,autoSlot:autoSlot,again:qAgain,suspects:suspects,adaptive:adaptive,rollDay:rollDay};
   App.nutriAiText=function(n){
     var all=ents();if(!all.length)return"";var T=targets(),ws=weeks().slice(0,n),m=byDay(all),o=[];
     o.push("Cibles : "+KEYS.map(function(k){return LAB[k].toLowerCase()+" "+T[k][0]+"–"+T[k][1]+UNIT[k].trim()}).join(", ")+". Saisie manuelle : un jour sans saisie est inconnu, pas zéro.");
     o.push("","| Semaine du | Jours saisis | kcal/j | Prot. | Gluc. | Lip. | Fibres | Jours prot. ≥ cible | Poids moyen |","|---|---|---|---|---|---|---|---|---|");
-    ws.forEach(function(x){o.push("| "+ds(x.w)+" | "+x.n+"/7 | "+nf(x.avg.k)+" | "+nf(x.avg.p)+" | "+nf(x.avg.c)+" | "+nf(x.avg.f)+" | "+nf(x.avg.fi)+" | "+x.pOk+"/"+x.n+" | "+(x.wt==null?"—":nf(x.wt,1))+" |")});
+    ws.filter(function(x){return x.n}).forEach(function(x){o.push("| "+ds(x.w)+" | "+x.n+"/7 | "+nf(x.avg.k)+" | "+nf(x.avg.p)+" | "+nf(x.avg.c)+" | "+nf(x.avg.f)+" | "+nf(x.avg.fi)+" | "+x.pOk+"/"+x.n+" | "+(x.wt==null?"—":nf(x.wt,1))+" |")});
     var days=Object.keys(m).sort().reverse().slice(0,7);o.push("","Derniers jours saisis :");
     days.forEach(function(d){var t=sum(m[d]);o.push("- "+ds(d)+" : "+nf(t.k)+" kcal, P "+nf(t.p)+" g, G "+nf(t.c)+" g, L "+nf(t.f)+" g, fibres "+nf(t.fi)+" g")});
     var mt=maintenance(weeks());if(mt)o.push("","Estimation grossière de l’apport d’entretien : ~"+nf(Math.round(mt.v/50)*50)+" kcal/jour ("+mt.n+" variations hebdomadaires).");
     return o.join("\n")};
   App.nutriTargets=function(){return targets()};
   App.nutriHasData=function(){return ents().length>0};
-  App.nutriWeekInfo=function(){var x=weeks()[0];if(!x||x.w!==weekStartIso(localDate()))return null;return{n:x.n,p:x.avg.p,pOk:x.pOk,t:targets().p}};
-  App.nutriDayData=function(d){var e=ents().filter(function(x){return x.d===d});return{entries:e,tot:sum(e)}};
+  App.nutriWeekInfo=function(w){w=w||weekStartIso(localDate());var x=weeks().filter(function(y){return y.w===w})[0];if(!x||!x.n)return null;return{n:x.n,p:x.avg.p,pOk:x.pOk,t:targets().p}};
+  App.nutriDayData=function(d){var e=ents().filter(function(x){return x.d===d});var t=sum(e);return{entries:e,tot:t,state:dayState(d,e.length?t:null,targets())}};
+  App.nutriFloor=FLOOR;
+  document.addEventListener("visibilitychange",function(){if(!document.hidden&&rollDay())render()});
 
   onRefresh(render);
   refreshAll();
@@ -5433,21 +5506,15 @@ refreshAll();
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "6.25" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "6.26" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
       if (lw) { o.weight.kg = lw[1]; o.weight.d = lw[0]; }
       if (tr) { o.weight.perWeek = tr.perWeek; if (tr.eta) o.weight.eta = tr.eta.toISOString().slice(0, 10); }
     } catch (e) { quiet(e); }
-    try { // trajectoire : rythme de perte sur 4 semaines, comparé à la cible 0,2 à 0,9 kg par semaine (au-delà, risque de perdre du muscle)
-      var tj = weightTrend(); if (tj) {
-        var pw = tj.perWeek, drop = 0; try { drop = (deloadStatus().flags.drop || []).length; } catch (e) { quiet(e); }
-        var st = tj.cur <= PROFILE.targetWeight ? "atteint" : pw > -0.15 ? "lent" : (pw < -0.9 || (pw < -0.7 && drop >= 2)) ? "rapide" : "ok", adv = "";
-        if (st === "lent") adv = "Perte trop lente (" + (pw >= 0 ? "+" : "−") + Math.abs(pw).toFixed(2).replace(".", ",") + " kg/sem) : retire environ 150 kcal par jour ou ajoute 2 000 pas par jour, puis juge sur 2 semaines.";
-        else if (st === "rapide") adv = "Perte rapide (−" + Math.abs(pw).toFixed(2).replace(".", ",") + " kg/sem)" + (drop >= 2 ? " avec des charges en baisse" : "") + " : remonte d’environ 150 kcal par jour pour protéger le muscle.";
-        o.traj = { st: st, perWeek: Math.round(pw * 100) / 100, left: Math.max(0, Math.round((tj.cur - PROFILE.targetWeight) * 10) / 10), eta: tj.eta ? tj.eta.toISOString().slice(0, 10) : "", advice: adv };
-      }
+    try { // trajectoire : même règle et même conseil que la page Nutrition
+      var tj = weightTrend(); if (tj) { var wa = weightAdvice(); o.traj = { st: wa.st, perWeek: Math.round(tj.perWeek * 100) / 100, left: Math.max(0, Math.round((tj.cur - PROFILE.targetWeight) * 10) / 10), eta: tj.eta ? tj.eta.toISOString().slice(0, 10) : "", advice: wa.st === "lent" || wa.st === "rapide" ? "Poids : " + wa.txt : "" }; }
     } catch (e) { quiet(e); }
     try {
       if (App.nutriDayData && App.nutriTargets) {
