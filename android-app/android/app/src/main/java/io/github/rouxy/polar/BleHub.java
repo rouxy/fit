@@ -52,12 +52,15 @@ public class BleHub {
 
     static void init(Context c) { app = c.getApplicationContext(); }
 
+    private static long signalAt;
+
     static void emit(String type, String address, String service, String ch, byte[] v) {
         Ev e = new Ev(); e.t = System.currentTimeMillis(); e.type = type; e.address = address; e.service = service; e.ch = ch; e.value = v == null ? "" : hex(v);
         synchronized (LOCK) {
             e.seq = nextSeq++; EVENTS.add(e);
             if (EVENTS.size() > MAX_EVENTS) { int drop = EVENTS.size() - MAX_EVENTS; EVENTS.subList(0, drop).clear(); firstSeq = EVENTS.get(0).seq; }
         }
+        if (e.t - signalAt > 900) { signalAt = e.t; NativeBlePlugin.signal(); } // page réveillée une fois par seconde au plus
     }
 
     /** PluginCall.getLong ne reconnaît pas les petits nombres (lus comme Integer) et rendait 0 : tout l'historique repartait vers la page à chaque appel. */

@@ -14,6 +14,13 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** Pont Bluetooth générique pour la page : connexion, lecture, écriture, abonnements, journal d'événements. */
 @CapacitorPlugin(name = "NativeBle")
 public class NativeBlePlugin extends Plugin {
+    static volatile NativeBlePlugin actif;
+
+    @Override public void load() { actif = this; }
+
+    /** Réveille la page : ses minuteries sont ralenties écran verrouillé. */
+    static void signal() { NativeBlePlugin p = actif; if (p != null) try { p.notifyListeners("ev", new JSObject()); } catch (Exception e) { /* page absente */ } }
+
 
     private BleHub.Done wrap(PluginCall call) {
         return new BleHub.Done() {

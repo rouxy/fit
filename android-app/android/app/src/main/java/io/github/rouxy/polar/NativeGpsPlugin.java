@@ -21,6 +21,17 @@ import com.getcapacitor.annotation.PermissionCallback;
     @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION })
 })
 public class NativeGpsPlugin extends Plugin {
+    static volatile NativeGpsPlugin inst;
+
+    @Override public void load() { inst = this; }
+
+    /** Réveille la page à chaque position : ses minuteries sont ralenties écran verrouillé. */
+    static void signal() { NativeGpsPlugin p = inst; if (p != null) try { p.notifyListeners("fix", new JSObject()); } catch (Exception e) { /* page absente */ } }
+
+    /** Ligne utile affichée dans la notification. */
+    @PluginMethod
+    public void info(PluginCall call) { GpsService.info = call.getString("text", ""); GpsService.refresh(); call.resolve(); }
+
 
     @PluginMethod
     public void start(PluginCall call) {
@@ -38,9 +49,10 @@ public class NativeGpsPlugin extends Plugin {
         try {
             LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
             if (lm == null || !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) { call.reject("gps-desactive"); return; }
-            GpsService.stopped = "";
+            GpsService.stopped = ""; long first = GpsService.first();
             ContextCompat.startForegroundService(ctx, new Intent(ctx, GpsService.class));
             JSObject r = GpsService.drain(Long.MAX_VALUE); // seul « next » nous intéresse
+            r.put("first", first); // positions déjà reçues et pas encore lues (page rechargée en pleine séance)
             call.resolve(r);
         } catch (Exception e) { call.reject("démarrage impossible : " + e.getMessage()); }
     }

@@ -147,13 +147,14 @@
 
 
   // ---- GPS natif : service au premier plan, points rejoués à la page avec leur heure (navigator.geolocation.watchPosition) ----
-  var NG = C.Plugins.NativeGps || C.registerPlugin("NativeGps"), gwatch = {}, gnext = 0, gseq = 0, gOn = false, gBusy = false, gStarting = false;
-  window.__nativeGps = true; window.__nativeV = 2; // 2 : le pont ne renvoie que les nouveautés
+  var NG = C.Plugins.NativeGps || C.registerPlugin("NativeGps"), gwatch = {}, gnext = 0, gseq = 0, gOn = false, gBusy = false, gStarting = false, gKept = false, gOrphan = 0;
+  window.__nativeGps = true; window.__nativeV = 3; // 2 : le pont ne renvoie que les nouveautés ; 3 : positions poussées à la page, GPS gardé si elle se recharge
   function gAny() { for (var k in gwatch) return true; return false; }
   function gFail(code, msg) { var cb = []; for (var k in gwatch) cb.push(gwatch[k]); gwatch = {}; gOn = false; cb.forEach(function (w) { try { if (w.err) w.err({ code: code, message: msg }); } catch (x) { console.error(x); } }); }
   function gStart() {
     if (gOn || gStarting) return; gStarting = true;
-    NG.start().then(function (r) { gseq = r.next || 0; gOn = true; gStarting = false; if (!gAny()) gStop(); }, function (e) {
+    try { FS.requestPermissions().catch(function () {}); } catch (x) { /* notification facultative */ }
+    NG.start().then(function (r) { gseq = gKept && r.first ? r.first : r.next || 0; gKept = false; clearTimeout(gOrphan); gOn = true; gStarting = false; if (!gAny()) gStop(); }, function (e) {
       gStarting = false; var m = e && e.message || String(e);
       if (/permission/i.test(m)) gFail(1, "permission refusée"); else if (/desactive/i.test(m)) gFail(2, "GPS désactivé dans les réglages du téléphone"); else gFail(2, m);
     });
@@ -167,14 +168,19 @@
         var pos = { coords: { latitude: f.lat, longitude: f.lon, altitude: f.alt, accuracy: f.acc === null ? 9999 : f.acc, altitudeAccuracy: null, heading: f.brg, speed: f.spd }, timestamp: f.t };
         fake = f.t; try { for (var k in gwatch) { try { gwatch[k].ok(pos); } catch (x) { console.error(x); } } } finally { fake = null; }
       });
-      gseq = r.next;
+      gseq = r.next; window.__gpsOff = !!r.off;
       if (r.stopped && gOn) gFail(2, r.stopped === "notification" ? "GPS arrêté depuis la notification" : "Le GPS n’a pas pu démarrer");
     }, function () {}).then(function () { gBusy = false; });
   }
   setInterval(gPump, 500);
   // GPS resté actif d'une page précédente, ou page quittée : personne ne lit plus les points, on l'arrête
-  NG.stop().catch(function () {});
-  window.addEventListener("pagehide", function () { if (gOn || gStarting) { gwatch = {}; gStop(); } });
+  // … sauf pendant une séance : la page a laissé un repère, le GPS continue et ses positions attendent la reprise (3 minutes au plus sans page pour les lire)
+  function gGarde() { try { var t = +localStorage.getItem("perflab-gps-garde"); return t > 0 && realNow() - t < 60000; } catch (x) { return false; } }
+  if (gGarde()) { gKept = true; gOrphan = setTimeout(function () { if (!gOn && !gStarting) { gKept = false; NG.stop().catch(function () {}); } }, 180000); } else NG.stop().catch(function () {});
+  window.addEventListener("pagehide", function () { if (gOn || gStarting) { gwatch = {}; if (gGarde()) gOn = false; else gStop(); } });
+  // une position ou une mesure vient d'arriver : on la lit tout de suite, sans attendre une minuterie ralentie écran verrouillé
+  try { if (NG.addListener) NG.addListener("fix", function () { gPump(); }); if (NB.addListener) NB.addListener("ev", function () { pump(); }); } catch (x) { /* ancienne application : minuteries seules */ }
+  window.__gpsInfo = function (t) { if (NG.info) NG.info({ text: String(t || "").slice(0, 120) }).catch(function () {}); };
   document.addEventListener("visibilitychange", function () { if (!document.hidden) gPump(); });
   var geoOrig = navigator.geolocation, gid = 0;
   var geo = {
@@ -1271,10 +1277,10 @@ body.e-run:not(.g-conn) header > .actions:not(:first-child), body.e-run #deviceN
 /* Séance en cours sur téléphone : barre de menu masquée (bouton ☰ pour la rappeler) */
 .nav-peek{display:none}
 @media (max-width:760px){
-  body.e-run:not(.nav-peek-on) nav[role=tablist], body.g-run:not(.nav-peek-on) nav[role=tablist]{display:none}
-  body.e-run, body.g-run{padding-bottom:20px}
-  body.e-run.nav-peek-on, body.g-run.nav-peek-on{padding-bottom:90px}
-  body.e-run .nav-peek, body.g-run .nav-peek{display:flex;align-items:center;justify-content:center;position:fixed;right:8px;top:8px;z-index:30;width:44px;height:44px;border-radius:50%;background:var(--c-162033);border:1px solid var(--c-334155);color:var(--c-f1f5f9);font-size:20px;padding:0;opacity:.85}
+  body.e-run:not(.nav-peek-on) nav[role=tablist], body.g-run:not(.nav-peek-on) nav[role=tablist], body.gps-run:not(.nav-peek-on) nav[role=tablist]{display:none}
+  body.e-run, body.g-run, body.gps-run{padding-bottom:20px} body.gps-run #gearLink{visibility:hidden}
+  body.e-run.nav-peek-on, body.g-run.nav-peek-on, body.gps-run.nav-peek-on{padding-bottom:90px}
+  body.e-run .nav-peek, body.g-run .nav-peek, body.gps-run .nav-peek{display:flex;align-items:center;justify-content:center;position:fixed;right:8px;top:8px;z-index:30;width:44px;height:44px;border-radius:50%;background:var(--c-162033);border:1px solid var(--c-334155);color:var(--c-f1f5f9);font-size:20px;padding:0;opacity:.85}
   
 }
 
@@ -1456,11 +1462,6 @@ header .toolbar .more .menu{left:0;right:auto;top:50px;max-width:calc(100vw - 28
 .pc-hud { margin: 10px 0 0; line-height: 1.5 }
 .pc-big { font-size: 26px; font-weight: 800; line-height: 1.2 }
 .pc-turn { font-size: 18px; font-weight: 700; margin-top: 4px }
-#gpsCard.gps-plein { position: fixed; inset: 0; z-index: 5000; margin: 0; border-radius: 0; display: flex; flex-direction: column; overflow: auto; padding: 10px; background: var(--c-1e293b) }
-#gpsCard.gps-plein #gpsMap { flex: 1 1 auto; height: auto !important; min-height: 55vh }
-#gpsCard.gps-plein .pc-big { font-size: 34px }
-#gpsCard.gps-plein .pc-turn { font-size: 24px }
-body.gps-plein-on { overflow: hidden }
 
 .salle { position: fixed; inset: 0; z-index: 6000; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 14px 16px 0; text-align: center; background: var(--c-0f172a, #0b1220); border-top: 10px solid var(--zc, #8a96a8); color: #f8fafc }
 .salle-hr b { font-size: clamp(110px, 38vw, 220px); line-height: 1; font-weight: 800; color: var(--zc); font-variant-numeric: tabular-nums }
@@ -1480,10 +1481,6 @@ body.salle-on { overflow: hidden }
 
 .pc-row { display: flex; align-items: center; gap: 14px }
 .pc-arrow { flex: none; color: var(--c-a3e635, #a3e635) }
-#gpsCard.gps-plein > * { order: 2 }
-#gpsCard.gps-plein #gpsMap { order: 1 }
-#gpsCard.gps-plein > .section-head, #gpsCard.gps-plein #pNote, #gpsCard.gps-plein #gpsHL { display: none }
-#gpsCard.gps-plein .figs { margin: 6px 0 }
 
 .diag-v{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;margin:8px 0;border:1px solid var(--line,#334155)}
 .diag-v b{font-size:1.05rem}.diag-v span{font-size:.9rem;opacity:.9}
@@ -1532,9 +1529,8 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 .mt-head { margin: 12px 0 2px; color: var(--c-94a3b8) } .mt-main { font-size: 18px; font-weight: 700; margin: 0 0 6px } .mt-best { border-left: 3px solid #a3e635; padding-left: 10px; margin: 10px 0 }
 .mt-strip { display: flex; gap: 4px; overflow-x: auto; margin: 10px 0 4px; padding-bottom: 4px } .mt-col { flex: 1 0 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px } .mt-col small { font-size: 12px; white-space: nowrap }
 .mt-bar { height: 64px; width: 22px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--c-64748b) } .mt-bar i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: #38bdf8 } .mt-bar .mt-k0 { background: var(--c-64748b) } .mt-bar .mt-k2 { background: #2563eb } .mt-bar .mt-k3 { background: #c026d3 }
-#gpsCard.gps-plein #mtHud { order: 2 }
 .st-ok { color: var(--c-34d399) } .st-mid { color: var(--c-fbbf24) } .st-bad { color: var(--c-f87171) }
-.pc-prof { display: block; width: 100%; height: 58px; margin-top: 10px } .pp-all { fill: var(--c-475569); opacity: 0.55 } .pp-done { fill: #7c3aed; opacity: 0.8 } .pp-me { fill: #a3e635; stroke: #1b1b18; stroke-width: 2 } .pp-ghost { fill: #fff; stroke: #7c3aed; stroke-width: 3 } .pp-lab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px }
+.pc-prof { display: block; width: 100%; height: 58px; margin-top: 10px } .pp-all { fill: var(--c-475569); opacity: 0.55 } .pp-done { fill: #8b5cf6; opacity: 0.9 } .pp-me { fill: #a3e635; stroke: #1b1b18; stroke-width: 2 } .pp-ghost { fill: #fff; stroke: #7c3aed; stroke-width: 3 } .pp-lab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px }
 .sp-recent,.sp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sp-recent{margin-bottom:12px}#spGroups h3{margin:16px 0 8px;font-size:14px;color:var(--c-94a3b8)}
 .sp-tile{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;min-height:52px;border-radius:14px;padding:8px 12px;font-size:15px;line-height:1.2}.sp-tile svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--mark);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sp-tile[aria-pressed=true]{outline:2px solid var(--mark);outline-offset:-1px;font-weight:700}.sp-go{width:100%;min-height:58px;font-size:18px;border-radius:14px;margin:4px 0 8px}
@@ -1557,6 +1553,29 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 .g-startbar .btn-main,#echoCfgCard #echoGo{font-weight:700}:root[data-style="air"]:root .g-startbar .btn-main,:root[data-style="air"]:root #echoGo{font-weight:400}
 .notice.recup{display:block}.notice.recup p{margin:6px 0 10px}.notice.recup #recupMsg:empty{display:none}
 @media(max-width:760px){body.barre-on #subTabs{gap:5px}body.barre-on #subTabs button{padding-left:8px;padding-right:8px;flex:1 0 auto;font-size:14px}}
+.pc-warn{color:var(--c-fcd34d)}[data-pc="go"]{margin:6px 0}
+
+/* Écran de marche */
+#marche{--ma:#a6e22e;--mon:#1b1c18;--mpan:var(--c-1e293b);--mp2:var(--c-162033);--mbo:1px solid var(--c-475569);--mr:14px;position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;background:var(--c-0f172a);color:var(--c-f1f5f9);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+:root[data-style="air"] #marche{--mbo:3px solid var(--edge);--mr:20px}:root[data-theme="light"] #marche{--ma:#0b7f72;--mon:#fff}:root[data-style="air"][data-theme="light"] #marche{--ma:#62c843;--mon:#2b1a33}body.marche-on{overflow:hidden}html:has(body.marche-on){overflow:hidden}body.marche-on>.wrap>header,body.marche-on header .menu,body.marche-on #subTabs{display:none}
+#marche [hidden]{display:none!important}#marche b{font-variant-numeric:tabular-nums}
+.mr-ban{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:96px;box-sizing:border-box;background:var(--mpan)}.mr-ban svg{display:block;width:66px;height:66px;min-height:0;flex:none}.mr-ban b{display:block;font-size:31px;line-height:1.06;font-weight:800}.mr-ban span{display:block;font-size:17px;line-height:1.25;margin-top:3px}:root[data-style="air"]:root .mr-ban b{font-family:var(--ft);font-weight:400}
+.mr-ban.v{background:var(--ma);color:var(--mon)}.mr-ban.h{background:#ff9bbd;color:#1b1c18}.mr-ban.w{background:#ffc64d;color:#1b1c18}
+.mr-map{position:relative;flex:1 1 0;min-height:120px}.mr-map .carte-box{height:100%;border-radius:0}.mr-fab{position:absolute;right:12px;bottom:30px;z-index:900;width:58px;height:58px;padding:0;display:grid;place-items:center;background:var(--mpan);color:var(--c-f1f5f9);border:var(--mbo);border-radius:var(--mr)}.mr-fab .ico.ico{width:28px;height:28px}
+.mr-chip{position:absolute;left:12px;top:12px;z-index:900;padding:7px 12px;background:var(--mpan);border:var(--mbo);border-radius:var(--mr);pointer-events:none}.mr-chip b{display:block;font-size:19px}.mr-chip small{font-size:14px}
+#marche .leaflet-top.leaflet-left{top:auto;bottom:26px;left:0}#marche .leaflet-bar a{width:50px;height:50px;line-height:50px;font-size:24px}#marche .leaflet-control-layers-toggle{width:52px;height:52px;background-size:28px}#marche .leaflet-control-layers-expanded{font-size:16px;padding:10px 14px}#marche .leaflet-control-layers-expanded label{padding:8px 0}#marche .leaflet-bottom.leaflet-left{display:none}#marche .carte-note{bottom:auto;top:84px;left:70px;right:76px}
+.carte-nuit .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92)}.mr-fl{background:none;border:0}.mr-fl svg{display:block;min-height:0}
+.mr-figs{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px;padding:8px 16px 2px;background:var(--mpan)}.mr-figs b{display:block;font-size:31px;line-height:1.15}.mr-figs div:first-child b{font-size:46px;line-height:1;letter-spacing:-.02em}.mr-figs span{font-size:14px;color:var(--c-94a3b8)}
+.mr-prof{padding:0 16px 6px;background:var(--mpan)}.mr-prof p{margin:2px 0;font-size:16px;font-weight:600}.mr-prof p:empty{display:none}.mr-prof .mr-tot{font-size:14px;font-weight:500;color:var(--c-94a3b8)}.mr-prof .mr-nuit{color:var(--c-fcd34d)}.mr-prof .pc-prof{margin-top:2px;height:auto}.mr-prof .pp-lab{display:none}
+.mr-bt{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:10px;padding:10px 16px 14px}#marche .mr-bt button,#marche .mr-feuille>button{min-height:62px;font-size:18px;font-weight:700;border:var(--mbo);border-radius:var(--mr);background:var(--mp2);color:var(--c-f1f5f9);box-shadow:none}#marche .mr-bt button.m{background:var(--ma);color:var(--mon)}
+.mr-sheet{position:absolute;inset:0;z-index:950;display:flex;align-items:flex-end;background:rgba(0,0,0,.55)}.mr-feuille{width:100%;max-height:92%;overflow:auto;box-sizing:border-box;display:grid;gap:10px;padding:16px;background:var(--c-0f172a);border-radius:20px 20px 0 0}.mr-feuille h3,.mr-feuille p{margin:0;font-size:18px}#marche .mr-feuille>button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:8px 16px;text-align:left}.mr-feuille span{font-size:14px;font-weight:500;opacity:.85}#marche .mr-feuille>button.fin{border-color:#ff6b9d}#marche #mrFerme{align-items:center;background:transparent}
+.mr-verrou{position:absolute;inset:0;z-index:960;display:flex;align-items:flex-end;padding:14px 16px;box-sizing:border-box;touch-action:none;background:transparent}#marche #mrOuvre{position:relative;overflow:hidden;width:100%;min-height:62px;border:var(--mbo);border-radius:var(--mr);background:var(--c-f1f5f9);color:var(--c-0f172a);font-size:18px;font-weight:800;touch-action:none}#mrOuvre span{position:relative}#mrOuvre i{position:absolute;inset:0;background:var(--ma);transform:scaleX(0);transform-origin:left}#mrOuvre.tenu i{transform:scaleX(1);transition:transform var(--tenu) linear}
+#marche #mrFin{position:relative;overflow:hidden}#mrFin.tenu{background:linear-gradient(#ff6b9d,#ff6b9d) left/100% no-repeat!important;color:#1b1c18!important;transition:background-size var(--tenu) linear}
+#secours{position:fixed;inset:0;z-index:5200;overflow:auto;box-sizing:border-box;padding:calc(20px + env(safe-area-inset-top,0px)) 20px 24px;background:#fff;color:#14161c;font-size:17px;line-height:1.4}#secours h2{margin:0 0 6px;font-size:26px;color:#14161c}#secours h2::before{display:none!important}#secours .sc-pos{margin:0 0 8px;font-size:clamp(40px,13vw,58px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}#secours .muted{color:#4b5160}
+#secours a,#secours button{display:flex;align-items:center;justify-content:center;min-height:60px;box-sizing:border-box;width:100%;padding:8px 14px;border:3px solid #14161c;border-radius:16px;background:#fff;color:#14161c;font-size:18px;font-weight:700;text-align:center;text-decoration:none;box-shadow:none}#secours p{margin:10px 0}#secours .sc-112{min-height:76px;background:#c8102e;border-color:#c8102e;color:#fff;font-size:24px}.sc-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.prep{list-style:none;margin:12px 0;padding:4px 14px;border:1px solid var(--c-334155);border-radius:14px}.prep li{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;font-size:16px;line-height:1.3}.prep li+li{border-top:1px solid var(--c-334155)}.prep li::before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--c-94a3b8)}.prep li.ok::before{background:#62c843}.prep li.no::before{border-radius:2px;transform:rotate(45deg);background:#fd971f}.prep span{flex:1;min-width:0;overflow-wrap:anywhere}.prep button{flex:none;min-height:44px;padding:4px 12px;font-size:14px}
+@media(max-height:700px){.mr-ban{min-height:78px;padding:6px 14px}.mr-ban svg{width:54px;height:54px}.mr-ban b{font-size:26px}#marche .mr-bt button{min-height:54px}.mr-figs div:first-child b{font-size:38px}.mr-figs b{font-size:26px}}
+@media(orientation:landscape) and (max-height:520px){#marche{display:grid;grid-template:auto auto 1fr auto/1fr 300px}.mr-map{grid-area:1/1/5/2}.mr-ban{grid-area:1/2}.mr-figs{grid-area:2/2}.mr-prof{grid-area:3/2;overflow:hidden}.mr-bt{grid-area:4/2;padding:8px 10px;gap:6px}}
 
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
@@ -1670,8 +1689,8 @@ button>.ico.ico,.btn-sm>.ico.ico{width:20px;height:20px}.fs-btn{display:grid;pla
 body.barre-on .sidebar,body.barre-on nav[role=tablist]#mainNav,body.barre-on .sbrand,body.barre-on .sfoot{display:none!important}
 body.barre-on #modeSw,body.barre-on #homeLink{display:none!important}
 body.barre-on #gearLink{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-left:auto;border:1px solid var(--line,var(--c-475569));border-radius:50%;color:inherit}#gearLink svg{min-height:0!important;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-body.e-run:not(.nav-peek-on) #barre,body.g-run:not(.nav-peek-on) #barre{display:none}
-body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}body.barre-on.e-run,body.barre-on.g-run{padding-bottom:20px}
+body.e-run:not(.nav-peek-on) #barre,body.g-run:not(.nav-peek-on) #barre,body.gps-run:not(.nav-peek-on) #barre{display:none}
+body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}body.barre-on.e-run,body.barre-on.g-run,body.barre-on.gps-run:not(.nav-peek-on){padding-bottom:20px}
 }
 @media (max-height:520px) and (pointer:coarse) and (min-width:761px){body.barre-on{padding-left:14px!important;padding-right:14px!important}#barre{height:50px;padding:3px 6px}#barre a{flex-direction:row;gap:8px;min-height:44px}}
 :root[data-style="air"] #barre{border-top:3px solid var(--edge);background:var(--sidebar)}:root[data-style="air"] #barre a{color:var(--ink);font-weight:700}:root[data-style="air"] #barre a[aria-current]{background:var(--inv);color:var(--invt)}:root[data-style="air"] #gearLink{border:2px solid var(--edge);border-radius:12px;background:var(--panel2)}:root[data-style="air"][data-theme="light"] #gearLink{background:#fff}
@@ -1790,7 +1809,8 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
     </div>
     <div class="card" id="spSetup">
       <div class="section-head"><h2 id="spName"></h2><button class="btn-sm btn-outline" id="btnBig">Grand affichage</button></div>
-      <button class="btn-main sp-go" id="spGo"></button><p class="muted" id="spState" role="status"></p>
+      <button class="btn-main sp-go" id="spGo"></button><button class="btn-outline sp-go" id="spSans" hidden>Partir sans capteur</button><p class="muted" id="spState" role="status"></p>
+      <div id="prep" hidden></div>
       <div id="spOut">
       <label class="check"><input type="checkbox" id="sGps"> GPS de cet appareil (téléphone, en extérieur)</label>
       <details id="rnBox"><summary>Trouver une rando</summary>
@@ -1799,10 +1819,11 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
         <p class="muted">Les services reçoivent une position arrondie à environ 1 km. Sources : portails Geotrek des parcs et départements partenaires, et © les contributeurs d’OpenStreetMap (ODbL). Relief : IGN. Une fiche ne dit rien des fermetures ni de l’état du sentier : renseigne-toi avant de partir.</p>
       </details>
       <details id="pcWrap"><summary>Parcours ou fantôme</summary>
-      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" title="Envoie le tracé à l’IGN pour obtenir l’altitude du terrain" hidden>Ajouter le relief (IGN)</button></div>
+      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" title="Envoie le tracé à l’IGN pour obtenir l’altitude du terrain" hidden>Ajouter le relief (IGN)</button><button class="btn-sm btn-outline" id="pcCarte" hidden>Carte du parcours hors ligne</button></div>
       <label class="check"><input type="checkbox" id="pcTurns" checked> Indications de virage (voix, son ou vibration selon « Alertes »)</label>
       <label class="check"><input type="checkbox" id="pcTalk" checked> Annonce à chaque kilomètre : fantôme et heure d’arrivée (si « Alertes » = voix)</label>
-      <p class="muted" id="pcInfo"></p>
+      <label class="check"><input type="checkbox" id="pcTotal"> Fantôme en temps total, pauses comprises (sinon, les arrêts de plus d’une minute ne comptent ni pour toi ni pour lui)</label>
+      <p class="muted" id="pcInfo"></p><p class="muted" id="pcCarteMsg" role="status"></p>
       </details>
       <div id="spMt">
       <details id="mtBox"><summary>Météo de la sortie</summary>
@@ -1854,7 +1875,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
     <div class="notice info" id="profileHint" hidden><span>Les zones utilisent des valeurs par défaut (40 ans, repos 60 bpm). Renseigne ton profil pour qu’elles te correspondent.</span><button class="btn-sm btn-outline" id="goProfile">Régler mon profil</button></div>
     <div class="card g-hrcard" id="liveHero"></div>
     <div hidden><span id="hrVal">--</span><span id="zoneLabel"></span><div id="liveHrDial"></div><span id="avgVal">--</span><span id="sessTime"></span><span id="minVal">--</span><span id="maxVal">--</span><span id="batVal">--</span><div class="progress"><div id="batBar"></div></div></div>
-    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit" id="pUnit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><div id="mtHud" class="pc-hud" hidden></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="rdBtn" aria-pressed="false">Radar de pluie</button><button class="btn-sm btn-outline" id="rdPlay" hidden>↻ Rejouer la dernière heure</button><button class="btn-sm btn-outline" id="gpsFull"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3.5h6.5V10M20.5 3.5 13.5 10.5M10 20.5H3.5V14M3.5 20.5l7-7"/></svg> Plein écran</button></div></div>
+    <div class="card" id="gpsCard" hidden><div class="section-head"><h2>GPS</h2></div><div class="figs"><div><span class="kpi mid" id="pDist">--</span></div><div><span class="kpi mid" id="pPace">--</span> <span class="unit" id="pUnit">min/km</span></div><div><span class="kpi mid" id="pAcc">--</span> <span class="unit">m, précision</span></div></div><div id="pcHud" class="pc-hud" hidden aria-live="polite"></div><div id="mtHud" class="pc-hud" hidden></div><p class="muted" id="pNote"></p><div class="carte-box" id="gpsMap" style="height:260px;margin-top:10px"></div><div id="gpsHL"></div><div class="actions" style="margin-top:8px"><button class="btn-sm btn-outline" id="gpsRecenter">Recentrer sur moi</button><button class="btn-sm btn-outline" id="rdBtn" aria-pressed="false">Radar de pluie</button><button class="btn-sm btn-outline" id="rdPlay" hidden>↻ Rejouer la dernière heure</button><button class="btn-sm btn-outline" id="gpsFull"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3.5h6.5V10M20.5 3.5 13.5 10.5M10 20.5H3.5V14M3.5 20.5l7-7"/></svg> Écran de marche</button><button class="btn-sm btn-outline" id="btnSos">Secours : ma position</button></div></div>
     <div class="card" id="gaitCard" hidden><div class="section-head"><h2>Marche et course, d’après le Polar</h2><button class="btn-sm btn-outline" id="gCalib" hidden>Étalonner</button></div>
       <div class="figs"><div><span class="kpi mid" id="gMode">--</span></div><div><span class="kpi mid" id="gSteps">--</span> <span class="unit">pas</span></div><div><span class="kpi mid" id="gCad">--</span> <span class="unit">pas/min</span></div><div><span class="kpi mid" id="gPace">--</span> <span class="unit">min/km, estimé</span></div><div><span class="kpi mid" id="gDist">--</span> <span class="unit">estimés</span></div></div><p class="muted" id="gNote"></p></div>
     <div class="card" id="bikeCard" hidden><div class="section-head"><h2>Vélo · Echo Bike</h2></div><div class="figs"><div><span class="kpi mid" id="bkPow">--</span> <span class="unit">W</span></div><div><span class="kpi mid" id="bkCad">--</span> <span class="unit">tr/min</span></div><div><span class="kpi mid" id="bkSpd">--</span> <span class="unit">km/h</span></div><div><span class="kpi mid" id="bkDist">--</span> <span class="unit">km</span></div><div><span class="kpi mid" id="bkKcal">--</span> <span class="unit">kcal</span></div></div><p class="muted" id="bkNote"></p></div>
@@ -1947,7 +1968,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
       <div class="inner" id="rLiftBox"><h3>Séries</h3><div id="rSets"></div><p class="muted" id="rLiftInfo" style="margin:8px 0"></p>
         <div class="actions"><button class="btn-sm btn-outline" id="rDetect">Détecter les séries</button><button class="btn-sm btn-outline" id="rAddSet">Ajouter une série</button><label class="muted">Ressenti de la séance <select id="rRpe"><option value="">–</option><option value="1">1, très facile</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option value="10">10, maximal</option></select></label></div>
         <p class="muted" style="margin-top:8px">Fatigue : allongement des dernières répétitions par rapport aux premières.</p></div>
-      <div class="inner" id="rGpsBox"><h3>Parcours, coloré par zone de FC</h3><div class="carte-box" id="rMap" role="img" aria-label="Carte du parcours"></div><p class="muted" style="margin:6px 0 0">Fond : Plan IGN. Touche le tracé pour placer la lecture à cet endroit.</p>
+      <div class="inner" id="rGpsBox"><h3>Parcours et relief, colorés par zone de FC</h3><div class="carte-box" id="rMap" role="img" aria-label="Carte du parcours"></div><p class="muted" style="margin:6px 0 0">Fond : Plan IGN. Touche le tracé ou le relief pour placer la lecture à cet endroit. Violet : FC non mesurée.</p><svg class="carte-profil" id="rProf" role="img" aria-label="Relief du parcours, coloré par zone de FC" style="margin-top:10px" hidden></svg>
         <div class="stream-grid" style="margin-top:12px"><dl id="rGpsInfo" style="align-content:start"></dl><div class="scroll"><table id="rSplits"></table></div></div></div>
       <div class="inner" id="rGaitBox"><h3>Marche et course, d’après le Polar</h3><div id="rGait"></div>
         <div class="actions" id="rCalibRow" style="margin-top:10px"><label>Distance réelle (m) <input type="number" id="rMeters" min="50" max="100000"></label><button class="btn-sm btn-outline" id="rCalib">Étalonner avec cette distance</button><button class="btn-sm btn-main" id="rCalibGps">Étalonner avec le GPS</button><span class="muted" id="rCalibDone" role="status"></span></div></div>
@@ -2029,7 +2050,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.2.1";
+var APP_VERSION = "7.4";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -3694,12 +3715,19 @@ function carteHorsLigneUI(carte, host) {
   draw();
 }
 
+async function tuileAgrandie(fond, c) {
+  for (var k = 1; k <= 5 && c.z - k >= 8; k++) {
+    var n = Math.pow(2, k), b = await TuilesCache.get(cleTuile(fond, c.z - k, Math.floor(c.x / n), Math.floor(c.y / n))); if (!b) continue;
+    var im = await createImageBitmap(b), w = im.width / n, cv = document.createElement("canvas"); cv.width = cv.height = 256; var x = cv.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, (c.x % n) * w, (c.y % n) * w, w, w, 0, 0, 256, 256); return new Promise(function (ok) { cv.toBlob(ok); });
+  } return null;
+}
 // Couche : lit d'abord le cache, sinon charge la tuile normalement (sans CORS, donc sans bloquer l'affichage)
 var CoucheTuiles = typeof Leaf !== "undefined" && Leaf.TileLayer ? Leaf.TileLayer.extend({
   createTile: function (c, done) {
     var img = document.createElement("img"), self = this; img.alt = ""; img.setAttribute("role", "presentation");
     img.onload = function () { if (img._blob) { URL.revokeObjectURL(img._blob); img._blob = null; } done(null, img); };
-    img.onerror = function (e) { done(e, img); };
+    // sans réseau au-delà du zoom enregistré : on agrandit le morceau utile d'une tuile plus large
+    var large = false; img.onerror = function (e) { if (img._blob) { URL.revokeObjectURL(img._blob); img._blob = null; } if (large) return done(e, img); large = true; tuileAgrandie(self.options.fond, c).then(function (b) { if (!b) return done(e, img); img._blob = URL.createObjectURL(b); img.src = img._blob; }, function () { done(e, img); }); };
     TuilesCache.get(cleTuile(self.options.fond, c.z, c.x, c.y)).then(function (b) { if (b) { img._blob = URL.createObjectURL(b); img.src = img._blob; } else img.src = self.getTileUrl(c); });
     return img;
   }
@@ -3727,7 +3755,7 @@ function Carte(el, opts) {
     });
     self.map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     Leaf.control.scale({ metric: true, imperial: false }).addTo(self.map);
-    self.map.on("dragstart", function () { self.follow = false; });
+    self.map.on("dragstart drag zoomstart", function () { if (self.follow === false) self.dragAt = Date.now(); }); self.map.on("dragstart", function () { self.follow = false; self.dragAt = Date.now(); });
     self.group = Leaf.layerGroup().addTo(self.map);
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(function () { if (el.clientWidth) { self.map.invalidateSize(); if (self.bounds && !self.moved) self.fit(); } }).observe(el);
     self.map.on("dragstart zoomstart", function () { if (self.bounds && !self.fitting) self.moved = true; });
@@ -3785,6 +3813,7 @@ Carte.prototype.liveDraw = function () {
   // le tracé est découpé : seul le dernier morceau est redessiné, la carte reste fluide après des heures
   var L = this.liveLine.getLatLngs(); if (L.length > 300) { this.liveLine = Leaf.polyline([L[L.length - 1]], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine); L = this.liveLine.getLatLngs(); }
   this.liveLine.setLatLngs(L.concat(P)); this.liveDot.setLatLng(ll); if (typeof acc === "number") { this.liveAcc.setLatLng(ll); this.liveAcc.setRadius(Math.max(3, acc)); }
+  if (this.follow === false && Date.now() - (this.dragAt || 0) > 15000) this.follow = true; // carte déplacée à la main : elle revient sur toi après 15 s
   if (this.follow !== false) this.map.panTo(ll, { animate: P.length < 3 });
 };
 Carte.prototype.liveReset = function () { if (!this.ok) return; (this.liveGaps || []).concat(this.liveParts || []).forEach(function (l) { this.map.removeLayer(l); }, this); this.liveGaps = []; this.liveParts = []; this.liveLast = null; this.livePend = []; this.liveDrawn = false; ["liveLine", "liveDot", "liveAcc"].forEach(function (k) { if (this[k]) { this.map.removeLayer(this[k]); this[k] = null; } }, this); };
@@ -4699,12 +4728,17 @@ function haversine(la1, lo1, la2, lo2) { var r = Math.PI / 180, a = Math.sin((la
 var MAX_SPEED = { velo: 28, course: 10, ski: 20, marche: 4, rando: 4 }; // m/s, au-delà : saut GPS
 
 // Accumule les positions. La même logique sert en direct et en relecture.
-function Track(activity) { this.sport = activity; this.max = MAX_SPEED[activity] || 14; this.p = []; this.dist = 0; this.gapS = 0; this.rejected = 0; this.v = null; this.up = 0; this.ref = null; this.alts = []; this.anchor = 0; }
+function Track(activity) { this.sport = activity; this.max = MAX_SPEED[activity] || 14; this.p = []; this.dist = 0; this.gapS = 0; this.rejected = 0; this.v = null; this.up = 0; this.ref = null; this.alts = []; this.altOk = null; this.anchor = 0; this.coarse = false; }
 // fix : { t (s), lat, lon, alt, acc, spd (m/s), dist (cumul fourni par la montre) } ; null si absent
 Track.prototype.add = function (f, climb) {
   var l = this.p[this.p.length - 1];
-  if (f.acc !== null && f.acc > 30) { this.rejected++; return false; }
   if (l && f.t <= l.t) return false;
+  // précision de 30 à 50 m : la position ne bouge pas le tracé, mais la vitesse Doppler reste bonne et continue de compter la distance
+  this.coarse = f.acc !== null && f.acc > 30;
+  if (this.coarse) {
+    if (f.acc > 50 || !l || f.spd === null || l.spd === null || f.t - l.t > 10) { this.rejected++; return false; }
+    var mv = (f.spd + l.spd) / 2, ad = mv < 0.4 ? 0 : mv * (f.t - l.t); this.dist += ad; this.p.push({ t: f.t, lat: l.lat, lon: l.lon, alt: null, d: this.dist, v: ad / (f.t - l.t), gap: false, raw: null, spd: f.spd, coarse: true }); this.anchor = this.p.length - 1; return true;
+  }
   var q = { t: f.t, lat: f.lat, lon: f.lon, alt: f.alt, d: 0, v: NaN, gap: false, raw: f.dist, spd: f.spd };
   if (!l) this.v = Math.pow(f.acc || 5, 2);
   else {
@@ -4729,9 +4763,13 @@ Track.prototype.add = function (f, climb) {
     this.dist += step; if (q.gap) this.gapS += dt; else if (f.dist !== null || (f.spd !== null && l.spd !== null)) q.v = step / dt;
   }
   q.d = this.dist; this.p.push(q);
-  if (f.alt !== null) { // dénivelé : altitude médiane sur 9 points, avec un seuil contre le bruit
-    this.alts.push(f.alt); if (this.alts.length > 9) this.alts.shift();
-    var m = median(this.alts); if (this.ref === null || m < this.ref) this.ref = m; else if (m - this.ref >= (climb || 5)) { this.up += m - this.ref; this.ref = m; }
+  // au démarrage, l'altitude du téléphone peut être fausse de 150 m : on attend 10 mesures de suite dans 10 m
+  if (f.alt !== null && f.acc !== null && this.altOk !== true) {
+    var W = this.altOk = this.altOk || []; W.push(f.alt); if (W.length > 10) W.shift(); q.alt = null; if (W.length < 10 || Math.max.apply(null, W) - Math.min.apply(null, W) > 10) return true; this.altOk = true; q.alt = f.alt;
+  }
+  if (f.alt !== null) { // dénivelé : altitude médiane sur 30 s (9 points au moins), avec un seuil contre le bruit
+    this.alts.push([f.t, f.alt]); while (this.alts.length > 9 && f.t - this.alts[0][0] > 30) this.alts.shift();
+    var m = median(this.alts.map(function (x) { return x[1]; })); if (this.ref === null || m < this.ref) this.ref = m; else if (m - this.ref >= (climb || 5)) { this.up += m - this.ref; this.ref = m; }
   }
   return true;
 };
@@ -4743,7 +4781,7 @@ Track.prototype.pace = function (now) { // vitesse moyenne sur 10 s (jusqu'à 30
 function gpsFix(st, i) { var g = function (c, k) { var v = st.cols[c][i]; return v === NA ? null : v / k; }; return { t: st.t[i], lat: st.cols[0][i] / 1e7, lon: st.cols[1][i] / 1e7, alt: g(2, 10), acc: g(3, 10), spd: g(4, 1000), dist: g(5, 10) }; }
 function trackOf(S) {
   var st = S.streams.gps; if (!st) return null;
-  var T = new Track(S.meta.activity), climb = S.meta.gpsSrc === "montre" ? 3 : 8;
+  var T = new Track(S.meta.activity), climb = S.meta.gpsSrc === "montre" ? 3 : 5;
   for (var i = 0; i < st.t.length; i++) T.add(gpsFix(st, i), climb);
   if (T.p.length < 5) return null;
   var n = Math.floor(T.p[T.p.length - 1].t) + 1, v = new Float64Array(n).fill(NaN), d = new Float64Array(n).fill(NaN), k = 0;
@@ -4840,13 +4878,29 @@ function routeBuild(points, name, src) {
   points.forEach(function (p) {
     if (!isFinite(p.lat) || !isFinite(p.lon)) return;
     if (last) { var st = haversine(last.lat, last.lon, p.lat, p.lon); if (st < 3) return; d += st; }
-    last = { lat: p.lat, lon: p.lon, d: d, t: hasT ? Math.max(0, (p.ms - t0) / 1000) : null, alt: typeof p.alt === "number" && isFinite(p.alt) ? p.alt : null }; pts.push(last);
+    last = { lat: p.lat, lon: p.lon, d: d, t: hasT ? Math.max(0, (p.ms - t0) / 1000) : null, alt: typeof p.alt === "number" && isFinite(p.alt) ? p.alt : null, odo: p.odo, stop: p.stop }; pts.push(last);
   });
   if (pts.length > 2500) { var k = Math.ceil(pts.length / 2500); pts = pts.filter(function (q, i) { return i % k === 0 || i === pts.length - 1; }); }
   if (hasT) { var tm = 0; pts = pts.filter(function (q) { if (q.t < tm) return false; tm = q.t; return true; }); } // le temps ne recule jamais
+  if (hasT) { var w = pts.every(function (q) { return typeof q.stop === "number"; }) ? pts.map(function (q) { return q.stop; }) : stopsOf(pts); pts.forEach(function (q, i) { q.tt = q.t; q.t = q.t - w[i]; }); } // t : temps de marche ; tt : temps total
   var r = { name: name || "Parcours", src: src || "", hasTime: hasT && pts.length > 1 && pts[pts.length - 1].t > 0, total: pts.length ? pts[pts.length - 1].d : 0, dur: pts.length && hasT ? pts[pts.length - 1].t : 0, pts: pts, turns: [] };
   r.turns = routeTurns(r); r.prof = routeProfile(r); return r;
 }
+// Arrêts de plus de 60 s. odo : distance comptée avec la vitesse du GPS, plus sûre que la position, qui dérive de dizaines de mètres à l'arrêt ; sinon, rester dans 12 m.
+function Stops() { this.a = null; this.total = 0; this.now = 0; }
+Stops.prototype.add = function (t, lat, lon, odo) { // secondes d'arrêt, arrêt en cours compris
+  if (typeof this.h === "number") return this.total + Math.max(0, t - this.h);
+  var od = typeof odo === "number"; if (!this.a) this.a = { t: t, lat: lat, lon: lon, odo: odo }; var g = od ? odo - this.a.odo : haversine(this.a.lat, this.a.lon, lat, lon), dt = t - this.a.t;
+  if (g > (od ? 8 : 12)) { if (dt > 60) this.total += Math.max(0, dt - g / 1.2); this.a = { t: t, lat: lat, lon: lon, odo: odo }; this.now = 0; } else this.now = dt > 60 ? dt : 0; return this.total + this.now;
+};
+// Pause demandée : tout le temps compte comme arrêt, même si tu piétines
+Stops.prototype.hold = function (t) { this.total += this.now; this.now = 0; this.h = t; };
+Stops.prototype.release = function (t) { if (this.h === undefined || this.h === null) return; this.total += Math.max(0, t - this.h); this.h = null; this.a = null; };
+function stopsOf(P) {
+  var S = new Stops(), out = [], i0 = 0; P.forEach(function (q, i) { var was = S.total, a = S.a; S.add(q.t, q.lat, q.lon, q.odo); if (S.total > was) for (var k = i0; k < i; k++) out[k] = was + Math.min(S.total - was, Math.max(0, P[k].t - a.t)); if (S.a !== a) i0 = i; out.push(S.total); }); return out;
+}
+// Chrono du fantôme : temps de marche (par défaut) ou temps total, pauses comprises
+function routeClock(r, total) { if (!r.hasTime) return r; r.pts.forEach(function (q) { if (q.tm === undefined) q.tm = q.t; q.t = total ? q.tt : q.tm; }); r.dur = r.pts[r.pts.length - 1].t; r.durT = r.pts[r.pts.length - 1].tt; return r; }
 // Distance d'un point à un segment (plan local en mètres) : { dist, f (0..1) }
 function segProj(la, lo, a, b) {
   var c = Math.cos(la * Math.PI / 180), X = function (p) { return (p.lon - lo) * 111320 * c; }, Y = function (p) { return (p.lat - la) * 110574; };
@@ -4894,13 +4948,15 @@ function routeTurns(r) {
   for (i = 0; i <= N; i++) { var a = turn(i, 2, 8), b = turn(i, 2, 2); raw.push({ d: i * st, a: Math.abs(a) >= 50 && Math.abs(b) >= 0.7 * Math.abs(a) && Math.sign(a) === Math.sign(b) ? a : 0 }); }
   for (k = 0; k < raw.length;) {
     if (!raw[k].a) { k++; continue; } var best = raw[k], j = k; while (j < raw.length && raw[j].a && Math.sign(raw[j].a) === Math.sign(raw[k].a)) { if (Math.abs(raw[j].a) > Math.abs(best.a)) best = raw[j]; j++; }
-    out.push({ d: best.d, deg: Math.round(best.a), dir: best.a > 0 ? "droite" : "gauche" }); k = Math.max(j, k + 1);
+    var back = [60, 100, 140].filter(function (x) { return best.d - x >= 0 && best.d + x <= r.total; }), same = back.length && back.every(function (x) { var A = routeAtDist(r, best.d - x), m = Infinity; for (var z = -30; z <= 30; z += 5) { var B = routeAtDist(r, best.d + x + z); m = Math.min(m, haversine(A.lat, A.lon, B.lat, B.lon)); } return m < 12; }); // le sommet est situé à une quinzaine de mètres près
+    // vrai demi-tour : on revient sur ses pas ; une épingle de sentier s'écarte de la branche montante
+    out.push({ d: best.d, deg: Math.round(best.a), dir: best.a > 0 ? "droite" : "gauche", u: Math.abs(best.a) >= 135 && !!same }); k = Math.max(j, k + 1);
   }
   return out.filter(function (t, x) { return x === 0 || t.d - out[x - 1].d >= 25; });
 }
-function turnWords(t) { var a = Math.abs(t.deg); return a >= 135 ? "faire demi-tour" : a >= 70 ? "tourner à " + t.dir : "légèrement à " + t.dir; }
+function turnWords(t) { var a = Math.abs(t.deg); return t.u ? "faire demi-tour" : a >= 135 ? "épingle à " + t.dir : a >= 70 ? "tourner à " + t.dir : "légèrement à " + t.dir; }
 function routeNextTurn(r, s, dir) { // dir = -1 : parcours suivi à l'envers, les virages changent de côté
-  var i; if (dir === -1) { for (i = r.turns.length - 1; i >= 0; i--) if (r.turns[i].d < s + 5) { var t = r.turns[i]; return { turn: { d: t.d, deg: -t.deg, dir: t.dir === "droite" ? "gauche" : "droite" }, inM: s - t.d }; } return null; }
+  var i; if (dir === -1) { for (i = r.turns.length - 1; i >= 0; i--) if (r.turns[i].d < s + 5) { var t = r.turns[i]; return { turn: { d: t.d, deg: -t.deg, dir: t.dir === "droite" ? "gauche" : "droite", u: t.u }, inM: s - t.d }; } return null; }
   for (i = 0; i < r.turns.length; i++) if (r.turns[i].d > s - 5) return { turn: r.turns[i], inM: r.turns[i].d - s }; return null; }
 // Tronçons du parcours à portée (lim m) d'une position : un candidat par passage (boucle, croisement, aller-retour)
 function routeCands(r, lat, lon, lim) {
@@ -4911,26 +4967,30 @@ function routeCands(r, lat, lon, lim) {
 }
 // Suivi sur le parcours : plusieurs hypothèses (position, sens) gardées en parallèle ; la bonne est celle qui explique la distance réellement marchée.
 // Permet de partir de n'importe où, dans les deux sens, de faire demi-tour et de quitter puis reprendre le parcours.
-function RouteTracker(r) { this.r = r; this.H = null; this.cur = null; this.walk = 0; this.offD = 0; this.offN = 0; this.offT = null; this.out = false; this.alt = 0; this.off = null; this.lim = 40; }
+function RouteTracker(r) { this.r = r; this.H = null; this.cur = null; this.walk = 0; this.offD = 0; this.offN = 0; this.offT = null; this.out = false; this.alt = 0; this.off = null; this.lim = 40; this.t1 = 0;
+  // boucle : départ et arrivée voisins ; mod : sans tronc commun, la fin et le début se touchent vraiment (distance comptée modulo la longueur)
+  var P = r.pts, a = P[0], b = P[P.length - 1]; this.loop = P.length > 2 && r.total > 400 && haversine(a.lat, a.lon, b.lat, b.lon) < 60;
+  var a1 = this.loop && routeAtDist(r, 120), b1 = this.loop && routeAtDist(r, r.total - 120); this.mod = this.loop && haversine(a1.lat, a1.lon, b1.lat, b1.lon) > 40; }
 // fix : { t, lat, lon, acc } ; d : distance marchée depuis l'appel précédent (m). Renvoie { s, dir, off, on, sure, turned, left, back }
 RouteTracker.prototype.step = function (f, d) {
   var me = this, acc = Math.max(5, Math.min(30, f.acc || 8)), lim = Math.max(40, 25 + 2 * acc), C = routeCands(this.r, f.lat, f.lon, lim), ev = { left: false, back: false, turned: false }, tot = this.r.total; d = Math.max(0, d || 0);
-  if (!C.near) return null; this.lim = lim; this.off = C.near.off; this.walk += d;
+  if (!C.near) return null; var D = function (x) { x = Math.abs(x); return me.mod ? Math.min(x, Math.abs(tot - x)) : x; }; this.lim = lim; this.off = C.near.off; this.walk += d;
   if (!C.list.length) { // trop loin du tracé : il faut 3 positions de suite et 8 s avant de prévenir
     this.offD += d; this.offN++; if (this.offT === null) this.offT = f.t; if (!this.out && this.cur && this.offN >= 3 && f.t - this.offT >= 8) { this.out = true; ev.left = true; }
     return this.res(ev);
   }
   if (this.out) { if (C.near.off > 0.6 * lim) { this.offD += d; return this.res(ev); } this.out = false; ev.back = true; }
+  if (!this.H) { this.walk = 0; this.t1 = f.t; } // la marche d'approche ne compte pas comme distance suivie
   var slack = this.offD, N = []; this.offD = 0; this.offN = 0; this.offT = null;
   var sg = Math.max(8, acc);
   C.list.forEach(function (run) {
     [1, -1].forEach(function (dir) {
-      if (!me.H) { N.push({ s: run.b.s, dir: dir, c: (dir < 0 ? 2 : 0) + (dir > 0 && run.b.s < 60 ? -1 : 0) }); return; }
+      if (!me.H) { N.push({ s: run.b.s, dir: dir, c: (dir < 0 ? 8 : 0) + (dir > 0 && run.b.s < 60 ? -1 : 0) }); return; }
       var best = null;
       me.H.forEach(function (h) {
         var exp = h.s + (slack ? 0 : dir * d), tol = slack ? slack + 50 : 15 + 0.3 * d, c = null, v = Infinity;
-        run.seg.forEach(function (x) { var u = 0.5 * Math.pow(x.off / sg, 2) + 0.5 * Math.pow((x.s - exp) / tol, 2); if (u < v) { v = u; c = x; } }); // point du tronçon qui concilie la mesure et la progression attendue
-        var k = h.c + Math.min(20, Math.abs(c.s - exp) / (slack ? slack + 50 : 10 + 0.3 * d)) + Math.min(2, 0.12 * Math.pow(c.off / sg, 2)) + (h.dir === dir ? 0 : 4.5); // l'écart au tracé pèse peu : le bruit du GPS dure plusieurs positions
+        run.seg.forEach(function (x) { var u = 0.5 * Math.pow(x.off / sg, 2) + 0.5 * Math.pow((h.dir === dir ? D(x.s - exp) : x.s - exp) / tol, 2); if (u < v) { v = u; c = x; } }); // point du tronçon qui concilie la mesure et la progression attendue
+        var k = h.c + Math.min(20, (h.dir === dir ? D(c.s - exp) : Math.abs(c.s - exp)) / (slack ? slack + 50 : 10 + 0.3 * d)) + Math.min(2, 0.12 * Math.pow(c.off / sg, 2)) + (h.dir === dir ? 0 : 4.5); // l'écart au tracé pèse peu : le bruit du GPS dure plusieurs positions
         if (!best || k < best.c) best = { s: c.s, dir: dir, c: k };
       });
       N.push(best);
@@ -4938,11 +4998,11 @@ RouteTracker.prototype.step = function (f, d) {
   });
   N.sort(function (a, b) { return a.c - b.c; }); var m = N[0].c; this.H = N.filter(function (h) { h.c -= m; return h.c < 30; }).slice(0, 24);
   var top = this.H[0], cur = this.cur;
-  if (!cur) { var riv = this.H.filter(function (h) { return h.dir !== top.dir || Math.abs(h.s - top.s) > 60; })[0]; if (this.walk >= 30 && (!riv || riv.c >= 1.5)) { this.cur = { s: top.s, dir: top.dir }; this.ext = top.s; this.H = this.H.filter(function (h) { return Math.abs(h.s - top.s) < 60; }); } // la branche jumelle d'un aller-retour n'est plus envisagée qu'au prix d'un saut
+  if (!cur) { var riv = this.H.filter(function (h) { return h.dir !== top.dir || D(h.s - top.s) > 60; })[0]; if (this.walk >= 30 && (!riv || riv.c >= 1.5)) { this.cur = { s: top.s, dir: top.dir }; this.ext = top.s; this.H = this.H.filter(function (h) { return Math.abs(h.s - top.s) < 60 || h.dir === top.dir && D(h.s - top.s) < 60; }); } // la branche jumelle d'un aller-retour n'est plus envisagée qu'au prix d'un saut
     return this.res(ev, top); }
   // l'hypothèse affichée ne change de sens ou d'endroit que si une autre est nettement meilleure trois fois de suite
-  var same = this.H.filter(function (h) { return h.dir === cur.dir && Math.abs(h.s - cur.s) <= 60 + 1.6 * d + slack; })[0];
-  if (same && (same === top || same.c < 3.5 || ++this.alt < 3)) { if (same === top || same.c < 3.5) this.alt = 0; cur.s = same.s; }
+  var same = this.H.filter(function (h) { return h.dir === cur.dir && D(h.s - cur.s) <= 60 + 1.6 * d + slack; })[0];
+  if (same && (same === top || same.c < 3.5 || ++this.alt < 3)) { if (same === top || same.c < 3.5) this.alt = 0; if (this.mod && Math.abs(same.s - cur.s) > tot / 2) { ev.wrap = true; this.ext = same.s; } cur.s = same.s; }
   else { // demi-tour prévu par le parcours (aller-retour) : même point, mais sur la branche retour ; on continue dans le même sens
     var x = this.ext, tw = top.dir === cur.dir ? null : this.H.filter(function (h) { return h.dir === cur.dir && Math.abs(Math.abs(h.s - x) - Math.abs(x - top.s)) <= 40 && (h.s - x) * cur.dir > 0 && (x - top.s) * cur.dir > 0; })[0];
     if (tw) { tw.c = 0; this.H = this.H.filter(function (h) { return h === tw || Math.abs(h.s - tw.s) < 60; }); } var nw = tw || top;
@@ -4966,10 +5026,10 @@ function routePointsOf(text) {
   if (pts.length < 5) throw new Error("moins de 5 positions dans ce fichier");
   var nm = all(doc, "name")[0]; return { points: pts, name: nm ? nm.textContent.trim().slice(0, 60) : "" };
 }
-function routeToStore(r) { return { name: r.name, src: r.src, ign: r.ign ? 1 : 0, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round(q.t * 10) / 10].concat(q.alt === null ? [] : [Math.round(q.alt * 10) / 10]); }) }; }
+function routeToStore(r) { return { name: r.name, src: r.src, ign: r.ign ? 1 : 0, s: r.hasTime ? r.pts.map(function (q) { return Math.round(10 * (q.tt - (q.tm === undefined ? q.t : q.tm))) / 10; }) : undefined, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round((q.tt === undefined ? q.t : q.tt) * 10) / 10].concat(q.alt === null ? [] : [Math.round(q.alt * 10) / 10]); }) }; }
 function routeFromStore(o) {
   if (!o || !Array.isArray(o.p) || o.p.length < 2) return null;
-  var hasT = o.p.every(function (q) { return q[2] !== null && isFinite(q[2]); }), pts = o.p.map(function (q) { return { lat: q[0], lon: q[1], ms: hasT ? q[2] * 1000 : NaN, alt: q[3] }; });
+  var hasT = o.p.every(function (q) { return q[2] !== null && isFinite(q[2]); }), pts = o.p.map(function (q, i) { return { stop: Array.isArray(o.s) && o.s.length === o.p.length && o.s[i] >= 0 ? o.s[i] : undefined, lat: q[0], lon: q[1], ms: hasT ? q[2] * 1000 : NaN, alt: q[3] }; });
   var r = routeBuild(pts, o.name, o.src); r.ign = !!o.ign; return r;
 }
 // ---- Relief ----
@@ -6784,7 +6844,9 @@ function record(k, ts, rows) {
   for (var i = 0; i < rows.length; i++) { b.t.push(ts[i]); for (var c = 0; c < b.cols.length; c++) b.cols[c].push(rows[i][c]); }
   rec.meta.counts[k] = (rec.meta.counts[k] || 0) + rows.length;
 }
+function gpsGarde(on) { try { if (on) localStorage.setItem("perflab-gps-garde", String(Date.now())); else localStorage.removeItem("perflab-gps-garde"); } catch (e) { quiet(e); } } // l'application garde le GPS en marche si la page se recharge pendant une séance
 function flush(R) {
+  if (gps.on && R === rec) gpsGarde(true);
   return R.queue(async function () {
     var buf = R.buf; R.buf = {};
     var chunks = Object.keys(buf).map(function (k) { return { sid: R.meta.id, stream: k, seq: R.seq++, t: Float64Array.from(buf[k].t), cols: buf[k].cols.map(function (c) { return Int32Array.from(c); }) }; });
@@ -6811,13 +6873,22 @@ async function recStart(activity) {
   meta.activity = activity; meta.markers = live.markers;
   meta.simulated = state === "demo"; meta.device = state === "demo" ? "démo" : [state === "connected" && ble.device && ble.device.name, watch.state === "connected" && watch.device && watch.device.name, bike.state === "connected" && bike.device && (bike.device.name || "vélo")].filter(Boolean).join(" + "); meta.clockOffset = null;
   rec = { meta: meta, buf: {}, seq: 0, queue: Queue() };
-  rec.timer = setInterval(function () { if (rec) flush(rec).catch(function () {}); }, 5000);
+  rec.timer = setInterval(function () { if (rec) flush(rec).catch(function () {}); }, 5000); recTab(meta.id);
   renderHeader();
   lockScreen(); if (activity === "muscu") liftBegin();
   await prepareStreams(activity);
 }
+// Terminer demande deux appuis, espacés d'au moins une demi-seconde : un appui accidentel dans la poche ne doit pas finir la sortie
+var recArm = 0;
+function recWords() { return Date.now() - recArm < 4000 ? "Encore un appui pour terminer" : "■ Arrêter · " + clock((Date.now() - rec.meta.startMs) / 1000); }
+function recAsk() {
+  var n = Date.now(), a = n - recArm; if (n - rec.meta.startMs < 20000 || (a > 500 && a < 4000)) { recArm = 0; return recStop(); } if (a <= 500) return;
+  recArm = n; $("btnRec").innerHTML = recWords(); setTimeout(function () { if (rec) $("btnRec").innerHTML = recWords(); }, 4100);
+}
+function recTab(id) { try { if (id === undefined) return sessionStorage.getItem("perflab-rec"); if (id) sessionStorage.setItem("perflab-rec", id); else sessionStorage.removeItem("perflab-rec"); } catch (e) { return null; } } // séance ouverte par cet onglet : après un rechargement, on sait tout de suite qu'elle est interrompue
 async function recStop() {
-  var R = rec; if (!R) return; stopIntervals(); liftEnd(); rec = null; renderLift();
+  var R = rec; if (!R) return; recTab(""); gpsGarde(false);
+  if (gps.readMax > 20000 && typeof Journal !== "undefined") Journal.add("gps", "plus long silence de la page pendant la séance : " + Math.round(gps.readMax / 1000) + " s"); gps.readMax = gps.readAt = 0; stopIntervals(); liftEnd(); rec = null; renderLift();
   clearInterval(R.timer); if (R.lock) R.lock.release().catch(function () {});
   R.meta.durationS = (Date.now() - R.meta.startMs) / 1000; R.meta.status = "terminée";
   renderHeader();
@@ -6949,7 +7020,7 @@ function renderHeader() {
   $("btnConnect").hidden = state !== "disconnected"; $("btnDemo").hidden = state !== "disconnected" || watch.state !== "off" || gps.on || !!rec; $("btnWatch").hidden = state === "connecting";
   $("btnDisconnect").hidden = state === "disconnected" || state === "connecting";
   $("btnRec").disabled = !ready() && !rec; $("btnEnd").disabled = !ready();
-  $("btnRec").innerHTML = rec ? "■ Arrêter" : '<span class="rec-dot"></span>Enregistrer'; $("btnRec").className = rec ? "btn-danger" : "btn-rec";
+  $("btnRec").innerHTML = rec ? recWords() : '<span class="rec-dot"></span>Enregistrer'; $("btnRec").className = rec ? "btn-danger" : "btn-rec";
   $("recInfo").hidden = !rec;
   if (state === "disconnected") { $("deviceName").textContent = "Aucun capteur connecté"; $("batVal").textContent = "--"; $("batBar").style.width = "0"; $("batBadge").hidden = true; }
 }
@@ -7018,7 +7089,7 @@ function drawPpi(w) {
 }
 
 // ---- Séances ----
-function interrupted(m) { return m.status === "en cours" && !(rec && rec.meta.id === m.id) && Date.now() - m.updatedMs > 15000; }
+function interrupted(m) { return m.status === "en cours" && !(rec && rec.meta.id === m.id) && (Date.now() - m.updatedMs > 15000 || recTab() === m.id); }
 async function renderSessions() {
   try { if (typeof pcFillList === "function" && $("pcSel")) pcFillList(); } catch (e) { quiet(e); }
   var l = await Store.list(), box = $("sessions");
@@ -7241,7 +7312,7 @@ function init() {
   resetLive(); renderHeader(); renderStreams(); fillProfile();
   document.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { setTab(b.dataset.tab); }; });
   $("btnConnect").onclick = connect; $("btnDemo").onclick = startDemo; $("btnDisconnect").onclick = disconnect; $("errorClose").onclick = clearError;
-  $("btnRec").onclick = function () { return hrv ? hrvCancel() : rec ? recStop() : recStart(); }; $("btnEnd").onclick = markEnd;
+  $("btnRec").onclick = function () { return hrv ? hrvCancel() : rec ? recAsk() : recStart(); }; $("btnEnd").onclick = markEnd;
   $("btnReset").onclick = function () { if (rec) return showError("Arrête d’abord l’enregistrement."); resetLive(); };
   Object.keys(streams).forEach(function (k) { $("btn_" + k).onclick = function () { toggleStream(k); }; });
   $("btnSample").onclick = async function () { this.disabled = true; try { await sampleSession(); } catch (e) { showError(e.message); } this.disabled = false; };
@@ -7267,17 +7338,36 @@ function init() {
 (function () { var b = document.getElementById("navPeek"); if (!b) return; b.addEventListener("click", function () { var on = document.body.classList.toggle("nav-peek-on"); b.setAttribute("aria-expanded", on ? "true" : "false"); }); document.getElementById("navPeek").parentNode.querySelectorAll("nav button").forEach(function (x) { x.addEventListener("click", function () { document.body.classList.remove("nav-peek-on"); b.setAttribute("aria-expanded", "false"); }); }); })();
 
 // ================= Séance interrompue : l'enregistrement est écrit toutes les 5 s, donc rien n'est perdu si l'application se ferme. On le dit, et on le récupère =================
-function recupListe(l) { return l.filter(function (m) { return interrupted(m) && !m.simulated && m.activity !== "hrv" && m.durationS >= 60 && Object.keys(m.counts || {}).length; }); }
+function recupListe(l) { return l.filter(function (m) { return interrupted(m) && !m.simulated && m.activity !== "hrv" && (m.durationS >= 60 || recTab() === m.id) && Object.keys(m.counts || {}).length; }); }
+var recLast = null; // séance terminée il y a peu : un arrêt par erreur se rattrape
 async function recupShow() {
-  var box = $("recup"); if (!box) return; var l = rec ? [] : recupListe(await Store.list()), m = l[0]; box.hidden = !m; if (!m) { box.textContent = ""; return; }
-  var d = new Date(m.startMs);
-  box.innerHTML = "<b>Séance interrompue retrouvée</b><p>" + esc(m.name) + " · " + clock(m.durationS) + (new Date().toDateString() === d.toDateString() ? " · aujourd’hui" : "") + ". Les mesures ont été gardées jusqu’à la coupure.</p>" +
-    '<div class="actions"><button type="button" class="btn-main" id="recupOk">Récupérer la séance</button><button type="button" class="btn-outline" id="recupList">Voir l’historique</button></div><p class="muted" id="recupMsg" role="status"></p>';
+  var box = $("recup"); if (!box) return; var l = rec ? [] : recupListe(await Store.list()), m = l[0], fin = !m && !rec && recLast && Date.now() - recLast.at < 18e5 ? recLast.m : null; if (rec) m = fin = null; box.hidden = !m && !fin; if (box.hidden) { box.textContent = ""; return; }
+  var x = m || fin, d = new Date(x.startMs), frais = Date.now() - x.updatedMs < 6 * 36e5;
+  box.innerHTML = "<b>" + (m ? "Séance interrompue retrouvée" : "Séance terminée") + "</b><p>" + esc(x.name) + " · " + clock(x.durationS) + (new Date().toDateString() === d.toDateString() ? " · aujourd’hui" : "") + (m ? ". Les mesures ont été gardées jusqu’à la coupure.</p>" : ". Arrêtée par erreur ? Tu peux la reprendre pendant 30 minutes.</p>") +
+    '<div class="actions">' + (frais ? '<button type="button" class="' + (m ? "btn-main" : "btn-outline") + '" id="recupGo">Reprendre la séance</button>' : "") + (m ? '<button type="button" class="' + (frais ? "btn-outline" : "btn-main") + '" id="recupOk">La terminer</button><button type="button" class="btn-outline" id="recupList">Voir l’historique</button>' : '<button type="button" class="btn-outline" id="recupNon">Fermer</button>') + '</div><p class="muted" id="recupMsg" role="status"></p>';
+  if (frais) $("recupGo").onclick = async function () { this.disabled = true; $("recupMsg").textContent = "Reprise en cours…"; try { await recResume(x.id); } catch (e) { $("recupMsg").textContent = "Reprise impossible : " + e.message + "."; this.disabled = false; } };
+  if (!m) { $("recupNon").onclick = function () { recLast = null; $("recup").hidden = true; }; return; }
   $("recupOk").onclick = async function () {
     this.disabled = true; $("recupMsg").textContent = "Récupération en cours…";
     try { await recupFaire(m.id); await openReplay(m.id); $("recup").hidden = true; } catch (e) { $("recupMsg").textContent = "Récupération impossible : " + e.message + ". La séance reste dans l’historique."; this.disabled = false; }
   };
   $("recupList").onclick = function () { setTab("sessions"); };
+}
+// Reprend la même séance : mêmes mesures, même trace, même place sur le parcours ; la coupure reste un trou
+async function recResume(id) {
+  if (rec) throw new Error("un enregistrement est déjà en cours"); var C = await Store.chunks(id), m = (await Store.list()).filter(function (q) { return q.id === id; })[0]; if (!m) throw new Error("séance introuvable");
+  var S = assemble(structuredClone(m), C), seq = C.reduce(function (a, c) { return Math.max(a, c.seq + 1); }, 0), hr = S.streams.hr, g = S.streams.gps;
+  clearError(); unlockAudio(); zoneAlert.reset(); resetLive(); live.startMs = m.startMs; live.track = new Track(m.activity); live.markers = (m.markers || []).filter(function (k) { return k.label !== "fin_effort"; }); live.markers.push({ t: (Date.now() - m.startMs) / 1000, label: "reprise" });
+  if (hr) { live.hrT = Array.from(hr.t); live.hr = Array.from(hr.cols[0]); }
+  m.status = "en cours"; m.markers = live.markers; m.updatedMs = Date.now(); delete m.summary; delete m.recovered; rec = { meta: m, buf: {}, seq: seq, queue: Queue() }; recTab(id); recLast = null;
+  rec.timer = setInterval(function () { if (rec) flush(rec).catch(function () {}); }, 5000); if (SPORTS[m.activity] && setup.activity !== m.activity) { sportLoad(setup, m.activity); saveSetup(); renderChoix(); }
+  if (g) {
+    if (!gps.on) gps.auto = gpsStart(); else gpsRestart(); gps.lastMs = m.startMs + g.t[g.t.length - 1] * 1000; pc.mute = pc.quiet = true;
+    try { for (var i = 0; i < g.t.length; i++) { var f = gpsFix(g, i); if (live.track.add(f, 5) && liveCarte && liveCarte.ok && !(f.acc > 30)) liveCarte.live(f.lat, f.lon, f.acc); try { pcFix(f); } catch (e) { quiet(e); } } } finally { pc.mute = pc.quiet = false; }
+    if (liveCarte && liveCarte.ok) { liveCarte.liveDraw(); liveCarte.liveLastT = 0; }
+  }
+  renderHeader(); lockScreen(); $("recup").hidden = true; setTab("live"); pcHud(); if (gps.on) mrOpen(); await prepareStreams(m.activity); await flush(rec).catch(function () {});
+  if (typeof Journal !== "undefined") Journal.add("séance", "séance reprise après " + clock((Date.now() - m.startMs) / 1000)); if (state !== "connected" && hr) showError("Séance reprise. Reconnecte le capteur pour retrouver la FC.");
 }
 // La séance devient une séance normale ; ses positions GPS sont réécrites une seule fois chacune
 async function recupFaire(id) {
@@ -7290,9 +7380,13 @@ async function recupFaire(id) {
 }
 // Application Android d'avant la V7.2.1 : elle ralentit peu à peu pendant une longue séance. La page ne peut pas corriger cette partie elle-même.
 function appAncienne() {
-  var b = $("appVieille"); if (!b) return; b.hidden = !(window.__nativeGps && !(window.__nativeV >= 2)); if (b.hidden) return;
+  var b = $("appVieille"); if (!b) return; b.hidden = !(window.__nativeGps && !(window.__nativeV >= 3)); if (b.hidden) return;
+  if (window.__nativeV === 2) { b.innerHTML = "<b>Nouvelle application disponible</b><p>Elle garde le GPS en marche si la page se recharge, parle à temps écran verrouillé et tient les longues sorties. Installe-la par-dessus, sans désinstaller : tes données restent.</p>"; return; }
   b.innerHTML = "<b>Nouvelle application à installer</b><p>Cette version de l’application ralentit pendant les longues séances et peut se fermer. Installe la nouvelle par-dessus, sans désinstaller : tes données restent. D’ici là, évite les sorties de plus de 10 minutes avec le capteur.</p>";
 }
+(function () { // arrêt d'une séance dehors : proposition de reprise
+  var _rs = recStop; recStop = async function () { var R = rec; await _rs(); if (R && !rec && !R.meta.simulated && R.meta.counts.gps > 30 && R.meta.durationS > 60) { recLast = { m: R.meta, at: Date.now() }; recupShow().catch(quiet); } };
+})();
 
 // ================= 6. SPORT, FORME, SAUVEGARDE =================
 var setup = { activity: "course", zone: 0, cap: 0, alert: "son", extras: true, nqGyro: false, warm: 10, work: 60, rest: 60, reps: 8, cool: 5, position: "assis", hrvDur: 180, gps: false, hide: 200, keep: false, flow: "", by: {}, recent: [] };
@@ -7321,7 +7415,7 @@ var zoneAlert = new ZoneAlert(), zoneMsg = "";
 function checkZone(hr, now) {
   var cap = setup.cap >= 60 ? setup.cap : 0;
   if (!(hr > 0 && hr < 250) || hrv || !ready() || (!setup.zone && !cap)) return;
-  if (runPaused()) return; if (document.body.classList.contains("g-run")) return; // séance guidée : pas d’alerte de zone (une zone réglée pour la course sonnait toutes les 20 s)
+  if (runPaused() || mr.pause) return; if (document.body.classList.contains("g-run")) return; // séance guidée : pas d’alerte de zone (une zone réglée pour la course sonnait toutes les 20 s)
   var ph = iv ? iv.phases[iv.i] : null, aim = !ph || ph.kind === "effort" ? setup.zone : 0, z = zoneRange(aim, zoneBounds(profile));
   var k = zoneAlert.step(now / 1000, hr, z[0], z[1], cap, !!iv);
   if (k) announce(k);
@@ -7949,7 +8043,7 @@ function gpsStart() {
   if (gps.on) return true;
   if (state === "demo") { showError("Le GPS ne s’utilise pas en mode démo."); return false; }
   if (!window.isSecureContext || !navigator.geolocation) { showError("GPS indisponible : la page doit être ouverte en HTTPS dans Chrome."); return false; }
-  gps.on = true; gps.acc = null; gps.last = 0; gps.lastMs = Date.now() - 30000; if (liveCarte) liveCarte.liveReset(); pcReset();
+  gps.on = true; window.__gpsOff = false; gps.acc = null; gps.last = 0; gps.lastMs = Date.now() - 30000; if (liveCarte) liveCarte.liveReset(); pcReset();
   gps.id = navigator.geolocation.watchPosition(onFix, function (e) {
     if (e.code === 1) { gpsStop(); showError(window.__nativeGps ? "Accès à la position refusé. Autorise la position pour l’appli dans les réglages du téléphone, puis réessaie." : "Accès à la position refusé. Autorise-le dans les réglages du site, puis réessaie."); }
     else if (window.__nativeGps && e.code === 2) { gpsStop(); showError((e.message || "GPS indisponible") + "."); }
@@ -7964,19 +8058,20 @@ function gpsStop() {
 function onFix(p) {
   var now = Date.now(), ms = Math.abs(p.timestamp - now) < 15000 ? p.timestamp : now, c = p.coords, num = function (v) { return typeof v === "number" && isFinite(v) ? v : null; };
   // Une position n'est lue qu'une fois, et jamais une position d'avant le départ : l'application Android (avant la V7.2.1) renvoyait tout l'historique à chaque lecture
-  if (ms <= gps.lastMs) return; gps.lastMs = ms;
+  if (ms <= gps.lastMs) return; gps.lastMs = ms; if (rec && window.__nativeGps) { var rn = performance.now(); if (gps.readAt) gps.readMax = Math.max(gps.readMax || 0, rn - gps.readAt); gps.readAt = rn; } // plus long silence de la page, écran verrouillé compris
   gps.acc = num(c.accuracy); gps.last = now; dirty = true;
   var f = { t: (ms - live.startMs) / 1000, lat: c.latitude, lon: c.longitude, alt: num(c.altitude), acc: gps.acc, spd: num(c.speed), dist: null }; if (f.t < 0) return;
-  live.track.add(f, 8); liveMapFix(f); try { pcFix(f); } catch (e) { quiet(e); } try { mtTick(f); } catch (e) { quiet(e); }
+  live.track.add(f, 5); liveMapFix(f); try { pcFix(f); } catch (e) { quiet(e); } try { mtTick(f); } catch (e) { quiet(e); } try { mrTick(); } catch (e) { quiet(e); }
   if (rec) { rec.meta.gpsSrc = "telephone"; var I = function (v, k) { return v === null ? NA : Math.round(v * k); }; record("gps", [ms], [[Math.round(f.lat * 1e7), Math.round(f.lon * 1e7), I(f.alt, 10), I(f.acc, 10), I(f.spd, 1000), NA]]); }
 }
 // Nouvel enregistrement : la trace, le parcours et le fantôme repartent de zéro, même si le GPS tournait déjà
 function gpsRestart() { if (!gps.on) return; if (liveCarte) liveCarte.liveReset(); pcReset(); }
 function renderGps() {
-  $("gpsCard").hidden = !gps.on && !(live.track.p.length > 1) && (!sportOf(rec ? rec.meta.activity : setup.activity).gps || (!pc.route && !mt.radar)); if ($("gpsCard").hidden) { if ($("gpsCard").classList.contains("gps-plein")) pcFull(false); return; }
+  document.body.classList.toggle("gps-run", !!(rec && gps.on));
+  $("gpsCard").hidden = !gps.on && !(live.track.p.length > 1) && (!sportOf(rec ? rec.meta.activity : setup.activity).gps || (!pc.route && !mt.radar)); if ($("gpsCard").hidden) { if (!rec) mrClose(); return; }
   var T = live.track, v = gps.on ? T.pace((Date.now() - live.startMs) / 1000) : null, fresh = gps.on && Date.now() - gps.last < 10000;
   ensureLiveCarte(); $("pDist").textContent = km(T.dist); $("pPace").textContent = v === null ? "--" : v < 0.5 ? "à l’arrêt" : sportOf(live.track.sport).kmh ? fr(v * 3.6, 1) : paceText(v).replace(" /km", ""); $("pUnit").textContent = sportOf(live.track.sport).kmh ? "km/h" : "min/km"; $("pAcc").textContent = fresh && gps.acc !== null ? "± " + fr(gps.acc) : "--";
-  $("pNote").textContent = !gps.on ? "GPS arrêté." : !fresh ? "Recherche des satellites… Reste à ciel ouvert." : gps.acc > 30 ? "Signal trop imprécis : distance en pause." : (window.__nativeGps ? "GPS de l’appli : le suivi continue écran verrouillé." : "Garde l’écran allumé et cette page au premier plan : sinon le suivi s’arrête.");
+  $("pNote").textContent = !gps.on ? "GPS arrêté." : !fresh ? "Recherche des satellites… Reste à ciel ouvert." : gps.acc > 50 ? "Signal trop imprécis : distance en pause." : gps.acc > 30 ? "Signal moyen : la distance est comptée avec la vitesse, le tracé attend une meilleure position." : (window.__nativeGps ? "GPS de l’appli : le suivi continue écran verrouillé." : "Garde l’écran allumé et cette page au premier plan : sinon le suivi s’arrête.");
 }
 // Allure affichée en grand : GPS, sinon montre, sinon estimation du Polar
 function bestPace() {
@@ -8057,10 +8152,17 @@ function renderMap() {
   var keep = hideEnds(T.p, document.body.classList.contains("printing") ? setup.hide : 0), P = T.p, b = replay.r.bounds;
   if (!rCarte || rCarte.el !== box) { rCarte = new Carte(box); rCarte.onPick(function (i) { seek(P[i].t); }); }
   if (!rCarte.ok) return;
-  rCarte.trace(P, function (i) { var hr = S.hr1[Math.floor(P[i].t)]; return hr > 0 ? ZONES[zoneIndex(hr, b)].color : C.hr; }, function (i) { return !keep[i]; });
-  moveMapDot();
+  rCarte.trace(P, function (i) { var hr = S.hr1[Math.floor(P[i].t)]; return hr > 0 ? ZONES[zoneIndex(hr, b)].color : SANS_FC; }, function (i) { return !keep[i]; });
+  renderRelief(); moveMapDot();
 }
-function moveMapDot() { var T = replay.S.track; if (!T || !rCarte || !rCarte.ok) return; var t = T.p, a = 0, b = t.length - 1; while (a < b) { var m = a + b >> 1; if (t[m].t < replay.t) a = m + 1; else b = m; } rCarte.cursor(a); }
+// Relief de la séance, mêmes couleurs que le tracé ; altitude médiane sur 15 points contre les sauts du GPS
+var rProf = null, SANS_FC = "#8b5cf6"; // violet : FC non mesurée (le rose de la zone 5 servait aussi à ça)
+function renderRelief() {
+  var S = replay.S, P = S.track.p, b = replay.r.bounds, e = $("rProf"), A = P.map(function (p) { return p.alt; }).filter(function (v) { return v !== null; }); rProf = null; e.toggleAttribute("hidden", A.length < 20); if (A.length < 20) { e.innerHTML = ""; return; }
+  var Q = P.map(function (p, i) { var w = []; for (var k = Math.max(0, i - 7); k <= Math.min(P.length - 1, i + 7); k++) if (P[k].alt !== null) w.push(P[k].alt); return { lat: p.lat, lon: p.lon, alt: w.length ? median(w) : null }; });
+  rProf = carteProfil(e, Q, P.map(function (p) { return p.d; }), function (i) { seek(P[i].t); }, function (i) { var hr = S.hr1[Math.floor(P[i].t)]; return hr > 0 ? ZONES[zoneIndex(hr, b)].color : SANS_FC; });
+}
+function moveMapDot() { var T = replay.S.track; if (!T || !rCarte || !rCarte.ok) return; var t = T.p, a = 0, b = t.length - 1; while (a < b) { var m = a + b >> 1; if (t[m].t < replay.t) a = m + 1; else b = m; } rCarte.cursor(a); if (rProf) rProf.cursor(a); }
 // Carte en direct pendant l'enregistrement GPS du téléphone
 function ensureLiveCarte() {
   if ($("gpsCard").hidden) return false;
@@ -8068,6 +8170,7 @@ function ensureLiveCarte() {
   return true;
 }
 function liveMapFix(f) {
+  if (typeof f.acc === "number" && f.acc > 30) return;
   if (!ensureLiveCarte()) return;
   if (!liveCarte.ok || (typeof f.acc === "number" && f.acc > 50)) return;
   if (liveCarte.fresh) { liveCarte.fresh = false; liveCarte.resize(); }
@@ -8093,18 +8196,19 @@ function initGps() {
 // ================= 9 bis. PARCOURS EN DIRECT : séance précédente (fantôme), itinéraire à suivre, indications, plein écran =================
 // Le parcours choisi reste dans cet appareil (jamais synchronisé : il contient des positions).
 var pc = { route: null, turns: true, line: null, layer: null, ghostDot: null }; pcReset();
-function pcLoad() { try { var o = JSON.parse(sget("polar-parcours") || "null"); pc.route = routeFromStore(o); } catch (e) { pc.route = null; quiet(e); } pc.turns = sget("polar-parcours-virages") !== "0"; }
+function pcLoad() { try { var o = JSON.parse(sget("polar-parcours") || "null"); pc.total = sget("polar-fantome-total") === "1"; pc.route = routeFromStore(o); if (pc.route) routeClock(pc.route, pc.total); } catch (e) { pc.route = null; quiet(e); } pc.turns = sget("polar-parcours-virages") !== "0"; }
 function pcSave() { if (pc.route) sset("polar-parcours", JSON.stringify(routeToStore(pc.route))); else try { localStorage.removeItem("polar-parcours"); } catch (e) { quiet(e); } }
-function pcReset() { Object.assign(pc, { trk: null, s: 0, dir: 1, sure: false, on: true, weak: false, done: false, g0: null, gBase: 0, from: 0, lastD: 0, off: null, t0: null, delta: null, gap: null, said: -1, saidNow: false, km: 0, eta: null, arrow: null }); }
+function pcReset() { Object.assign(pc, { trk: null, s: 0, dir: 1, sure: false, on: true, weak: false, done: false, g0: null, gBase: 0, from: 0, lastD: 0, off: null, t0: null, delta: null, gap: null, said: -1, saidNow: false, km: 0, eta: null, arrow: null, bins: {}, stops: null, stopS: 0, offH: [], warn: null }); }
+function pcRoute(r) { pc.route = r; if (r) routeClock(r, pc.total); pcReset(); if (gps.on) { pcInfo(); pcDraw(); pcHud(); } } // sans l'enregistrer comme parcours choisi
 function pcSet(r) {
-  pc.route = r; pcReset(); pcSave(); mtRoute(); if (r && !setup.gps) { setup.gps = true; $("sGps").checked = true; sportPref(setup.activity).gps = true; saveSetup(); }
+  pcRoute(r); pcSave(); mtRoute(); if (r && !setup.gps) { setup.gps = true; $("sGps").checked = true; sportPref(setup.activity).gps = true; saveSetup(); }
   pcInfo(); pcDraw(); renderGps(); pcHud();
 }
 function pcInfo() {
   var r = pc.route, e = $("pcInfo"); if (!e) return;
-  e.textContent = !r ? "Aucun parcours : l’enregistrement GPS se fait librement." : r.name + " · " + km(r.total) + (r.hasTime ? " · fantôme actif : tu verras ton avance ou ton retard (" + clock(r.dur) + " à l’époque)." : " · à suivre, sans chrono de référence.") + (r.turns.length ? " " + r.turns.length + " virage(s) repéré(s)." : "") + (r.prof ? " Montée totale : environ " + fr(profUp(r, 0, r.total)) + " m (" + (r.ign ? "altitudes IGN" : "altitudes de l’enregistrement ; une montre mal étalonnée au départ peut se tromper") + ")." : " Relief inconnu.") + (r.hasTime && !(setup.cap >= 60) ? " Conseil : règle un « Plafond FC » pour ne pas courir après le fantôme les jours faciles." : "");
+  e.textContent = !r ? "Aucun parcours : l’enregistrement GPS se fait librement." : r.name + " · " + km(r.total) + (r.hasTime ? " · fantôme actif : tu verras ton avance ou ton retard (" + clock(r.dur) + (pc.total ? " au total" : " de marche" + (r.durT - r.dur > 60 ? ", plus " + clock(r.durT - r.dur) + " de pause non comptée" : "")) + ")." : " · à suivre, sans chrono de référence.") + (r.turns.length ? " " + r.turns.length + " virage(s) repéré(s)." : "") + (r.prof ? " Montée totale : environ " + fr(profUp(r, 0, r.total)) + " m (" + (r.ign ? "altitudes IGN" : "altitudes de l’enregistrement ; une montre mal étalonnée au départ peut se tromper") + ")." : " Relief inconnu.") + (r.hasTime && !(setup.cap >= 60) ? " Conseil : règle un « Plafond FC » pour ne pas courir après le fantôme les jours faciles." : "");
   $("pcAlt").hidden = !r || !!r.ign; $("pcAlt").textContent = r && r.prof ? "Corriger le relief (IGN)" : "Ajouter le relief (IGN)"
-  $("pcClear").hidden = !r;
+  $("pcClear").hidden = $("pcCarte").hidden = !r; if (pc.carteFor !== r) { pc.carteFor = r; $("pcCarteMsg").textContent = ""; }
 }
 // Sorties Garmin avec trace (celles des cartes du Suivi) : lues dans le stockage de la page Suivi, si elle est sur la même origine
 var pcG = { key: "", list: [], tr: null }, pcT = "";
@@ -8133,7 +8237,7 @@ async function pcFillList() {
 }
 async function pcFromSession(id) {
   var S = await loadSession(id), T = trackOf(S); if (!T || T.p.length < 5) throw new Error("cette séance n’a pas de trace GPS exploitable");
-  var t0 = S.meta.startMs + T.p[0].t * 1000, r = routeBuild(T.p.map(function (p) { return { lat: p.lat, lon: p.lon, alt: p.alt, ms: S.meta.startMs + p.t * 1000 }; }), S.meta.name + " · " + frDate(S.meta.startMs).slice(0, 10), "séance:" + id);
+  var t0 = S.meta.startMs + T.p[0].t * 1000, r = routeBuild(T.p.map(function (p) { return { lat: p.lat, lon: p.lon, alt: p.alt, ms: S.meta.startMs + p.t * 1000, odo: p.d }; }), S.meta.name + " · " + frDate(S.meta.startMs).slice(0, 10), "séance:" + id);
   if (!r.total) throw new Error("trace trop courte"); return r;
 }
 // ---- Carte ----
@@ -8149,27 +8253,32 @@ function pcDraw() {
   if (!gps.on) { c.bounds = Leaf.latLngBounds(ll); c.moved = false; c.fresh = false; c.resize(); }
 }
 // ---- Calcul à chaque position ----
+// Retard (s) entre la position et l'instant réel : l'application rejoue les positions reçues écran verrouillé
+function pcLate(f) { return window.__nativeGps ? (performance.timeOrigin + performance.now() - live.startMs) / 1000 - f.t : 0; }
 function pcSay(words, buzz, notes) { // voix, sinon vibration et bip
+  if (pc.mute) return;
   if (setup.alert === "voix") return say(words); try { if (navigator.vibrate) navigator.vibrate(buzz); } catch (e) { quiet(e); } if (setup.alert === "son") beep(notes || SOUNDS.tick); }
 function pcLeft() { var r = pc.route; return pc.dir < 0 ? pc.s : Math.max(0, r.total - pc.s); }
 function pcFix(f) {
   var r = pc.route; if (!r || typeof f.lat !== "number" || pc.done) return;
   var T = live.track; if (f.acc > 50) { pc.weak = true; return; } pc.weak = false; // position trop vague : on ne conclut rien
-  if (!pc.trk) pc.trk = new RouteTracker(r);
+  if (!pc.trk) pc.trk = new RouteTracker(r); if (!pc.quiet) pc.mute = pcLate(f) > 10; // une indication périmée trompe plus qu'elle n'aide : on se tait, la suivante sera juste
   var lp = T.p[T.p.length - 1], pp = T.p[T.p.length - 2], s0 = pc.s, q = pc.trk.step(f, T.dist - (pc.lastD || 0)); if (!q) return;
   pc.off = q.off; pc.on = q.on; pc.sure = q.sure; var onRoute = q.on && q.off <= pc.trk.lim;
   // Trou de GPS (écran verrouillé) : le compteur n'a ajouté que la ligne droite entre les deux points. Sur le parcours, on connaît la distance réellement suivie : on complète (jamais plus que 3,5 m/s).
   if (q.sure && onRoute && s0 > 0 && !q.turned && !q.moved && lp && pp && lp.gap && lp.t === f.t) { var rs = Math.abs(q.s - s0), gs = lp.d - pp.d; if (rs > gs + 20 && rs < (lp.t - pp.t) * 3.5) { T.dist += rs - gs; lp.d += rs - gs; } }
   pc.lastD = T.dist;
+  if (q.wrap) { pc.trk.walk = 0; if (pc.g0 !== null && pc.dir > 0) { pc.gBase = 0; pc.g0 = 0; pc.t0 = f.t; pc.stops = null; pc.stopS = 0; } pc.from = pc.dir > 0 ? 0 : r.total; pc.s = s0 = q.s; pc.said = -1; } // passage de la fin au début de la boucle : le tour commence ici
   if (q.sure) {
     if (q.turned && Math.abs(q.s - q.top) > 150) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, s0) - routeTimeAt(r, pc.g0)); pc.g0 = q.s; } pc.from = q.s; pc.said = -1; } // même chemin, mais sur une autre partie du parcours et dans l'autre sens
     else if (q.turned) { if (pc.g0 !== null) { pc.gBase += Math.abs(routeTimeAt(r, q.top) - routeTimeAt(r, pc.g0)); pc.g0 = q.top; } pc.said = -1; }
     else if (q.moved && pc.g0 !== null && Math.abs(q.s - s0) > 150) { pc.gBase += Math.abs(routeTimeAt(r, s0) - routeTimeAt(r, pc.g0)); pc.g0 = q.s; } // même endroit sur l'autre branche d'un aller-retour : l'écart ne doit pas bouger // demi-tour : le fantôme repart du point le plus loin atteint
-    pc.s = q.s; pc.dir = q.dir;
-    if (pc.t0 === null) { pc.t0 = Math.max(0, f.t - pcWalkS(T)); pc.from = Math.max(0, Math.min(r.total, q.s - q.dir * pc.trk.walk)); if (pc.from < 15) pc.from = 0; if (r.hasTime) pc.g0 = pc.from; } // chrono calé sur le moment où tu as commencé à avancer, et sur l'endroit d'où tu es parti
+    pcBins(s0, q.s, f.t, onRoute && !q.turned && !q.moved && pc.t0 !== null); pc.s = q.s; pc.dir = q.dir;
+    if (pc.t0 === null) { pc.t0 = Math.max(0, pc.trk.t1, f.t - pcWalkS(T)); pc.from = Math.max(0, Math.min(r.total, q.s - q.dir * pc.trk.walk)); if (pc.from < 15) pc.from = 0; if (r.hasTime) pc.g0 = pc.from; } // chrono calé sur le moment où tu as commencé à avancer, et sur l'endroit d'où tu es parti
   }
+  if (pc.t0 !== null) { if (!pc.stops) { pc.stops = new Stops(); if (mr.pause) pc.stops.hold(f.t); } pc.stopS = pc.total ? 0 : pc.stops.add(f.t, f.lat, f.lon, f.spd === null ? undefined : T.dist); }
   if (r.hasTime && pc.g0 !== null && onRoute) {
-    var el = f.t - pc.t0, ref = pc.gBase + Math.abs(routeTimeAt(r, pc.s) - routeTimeAt(r, pc.g0)); pc.delta = el - ref; // delta > 0 : en retard
+    var el = f.t - pc.t0 - pc.stopS, ref = pc.gBase + Math.abs(routeTimeAt(r, pc.s) - routeTimeAt(r, pc.g0)); pc.delta = el - ref; // delta > 0 : en retard
     var tg0 = routeTimeAt(r, pc.g0) + pc.dir * (el - pc.gBase), dRef = routeDistAtTime(r, Math.max(0, tg0)); pc.gap = dRef === null ? null : (dRef - pc.s) * pc.dir; // gap > 0 : fantôme devant
     if (pc.ghostDot && dRef !== null) { var g = routeAtDist(r, dRef); if (g) pc.ghostDot.setLatLng([g.lat, g.lon]); }
     // couleur : vert quand on gagne du temps sur le fantôme, orange quand on en perd
@@ -8181,14 +8290,20 @@ function pcFix(f) {
   if (q.sure && k >= 0 && P[k] !== me && haversine(P[k].lat, P[k].lon, me.lat, me.lon) >= 8) {
     var tg = onRoute ? routeAtDist(r, Math.max(0, Math.min(r.total, pc.s + 25 * pc.dir))) : routeAtDist(r, routeProject(r, f.lat, f.lon, null).s); pc.arrow = tg ? angDiff(bearing(P[k], me), bearing(me, tg)) : null;
   }
+  // mauvais chemin qui s'écarte doucement : signalé à l'écran avant l'alerte vocale, si l'écart grandit depuis 15 s et que le cap diffère
+  pc.offH.push([f.t, q.off]); while (pc.offH.length > 1 && f.t - pc.offH[0][0] > 16) pc.offH.shift(); pc.warn = null; var ecarte = false;
+  if (q.sure && onRoute && f.acc <= 15 && q.off > Math.max(20, 2.5 * f.acc) && f.t - pc.offH[0][0] >= 12 && q.off - pc.offH[0][1] >= Math.max(10, f.acc) && P.length > 15) {
+    var b1 = bearing(P[Math.max(0, P.length - 15)], me), r1 = routeAtDist(r, Math.max(0, Math.min(r.total, pc.s - 15 * pc.dir))), r2 = routeAtDist(r, Math.max(0, Math.min(r.total, pc.s + 15 * pc.dir))); ecarte = Math.abs(angDiff(bearing(r1, r2), b1)) > 20;
+  }
+  if (!ecarte) pc.offT = null; else { if (pc.offT === null || pc.offT === undefined) pc.offT = f.t; if (f.t - pc.offT >= 5) pc.warn = Math.round(q.off); } // 5 s de suite : un sursaut du GPS ne suffit pas
   // indications : annonce une vingtaine de secondes avant le virage, rappel sur place
   var nx = pc.turns && q.sure && onRoute ? routeNextTurn(r, pc.s, pc.dir) : null, far = Math.max(40, Math.min(90, 22 * (T.pace(f.t) || 1.5)));
-  if (nx && nx.inM <= far && pc.said !== nx.turn.d) { pc.said = nx.turn.d; pc.saidNow = nx.inM <= 15; pcSay("Dans " + Math.max(10, Math.round(nx.inM / 10) * 10) + " mètres, " + turnWords(nx.turn), nx.turn.dir === "droite" ? [200] : [120, 80, 120]); }
-  else if (nx && nx.inM <= 12 && pc.said === nx.turn.d && !pc.saidNow && Math.abs(nx.turn.deg) >= 60) { pc.saidNow = true; pcSay("Maintenant, " + turnWords(nx.turn), nx.turn.dir === "droite" ? [400] : [200, 80, 200]); }
+  if (nx && nx.inM <= far && pc.said !== nx.turn.d) { pc.said = nx.turn.d; pc.saidNow = nx.inM <= 15; pcSay("Dans " + Math.max(10, Math.round(nx.inM / 10) * 10) + " mètres, " + pcTurnWords(nx.turn), nx.turn.dir === "droite" ? [200] : [120, 80, 120]); }
+  else if (nx && nx.inM <= 12 && pc.said === nx.turn.d && !pc.saidNow && Math.abs(nx.turn.deg) >= 60) { pc.saidNow = true; pcSay("Maintenant, " + pcTurnWords(nx.turn), nx.turn.dir === "droite" ? [400] : [200, 80, 200]); }
   if (q.left) pcSay("Tu t’écartes du parcours", [300, 150, 300], SOUNDS.bas); else if (q.back) pcSay("De retour sur le parcours", [100], SOUNDS.dans); else if (q.turned) pcSay("Demi-tour pris en compte", [100, 60, 100]);
-  if (q.sure && onRoute) { var es = routeEta(r, pc.from, pc.s, pc.dir, f.t - pc.t0, setup.activity === "course", MT_PACE[setup.activity] || 1.4); pc.eta = isFinite(es) ? live.startMs + (f.t + es) * 1000 : null; }
+  if (q.sure && onRoute) { var es = routeEta(r, pc.from, pc.s, pc.dir, f.t - pc.t0 - pc.stopS, setup.activity === "course", MT_PACE[setup.activity] || 1.4); pc.eta = isFinite(es) ? live.startMs + (f.t + es) * 1000 : null; }
   pcKm();
-  if (q.sure && onRoute && pcLeft() <= 15 && pc.trk.walk > 100 && pc.trk.walk >= 0.5 * (pc.dir > 0 ? r.total - pc.from : pc.from)) { pc.done = true; pcSay("Arrivée" + (pc.delta === null ? "" : ". " + pcGhostWords()), [300, 100, 300, 100, 300], SOUNDS.fin); }
+  if (q.sure && onRoute && pcLeft() <= 15 && pc.trk.walk > 100 && pc.trk.walk >= 0.5 * (pc.dir > 0 ? r.total - pc.from : pc.from) && (!pc.trk.loop || pc.trk.walk >= 0.5 * r.total)) { pc.done = true; pcSay("Arrivée" + (pc.delta === null ? "" : ". " + pcGhostWords()), [300, 100, 300, 100, 300], SOUNDS.fin); }
   pcHud();
 }
 function pcCapOver() { return setup.cap >= 60 && lastCur >= setup.cap && Date.now() - hrSeen < 10000; }
@@ -8200,11 +8315,23 @@ function pcClimb() { // montée en cours, ou qui commence dans moins de 300 m
   var r = pc.route, key = pc.dir; if (!r.prof) return null; if (!r.climbs) r.climbs = {}; var L = r.climbs[key] = r.climbs[key] || routeClimbs(r, key);
   for (var i = 0; i < L.length; i++) { var c = L[i], a = (pc.s - c.from) * pc.dir, b = (c.to - pc.s) * pc.dir; if (b > 20 && a > -300) return { in: Math.max(0, -a), left: Math.min(b, c.len), up: Math.max(0, profAt(r, c.to) - profAt(r, a > 0 ? pc.s : c.from)), pct: c.pct }; } return null;
 }
-function pcProfile() { // profil : parcouru en clair, position et fantôme
+// Tronçons de 20 m réellement parcourus, avec l'instant du passage (le dernier compte) : la zone de FC est lue au moment du dessin
+function pcBins(s0, s1, t, link) { var a = Math.floor(s1 / 20), b = link && Math.abs(s1 - s0) < 150 ? Math.floor(s0 / 20) : a; for (var i = Math.min(a, b); i <= Math.max(a, b); i++) pc.bins[i] = t; }
+function pcZoneAt(t, b) { // zone de la mesure la plus proche, à moins de 10 s ; -1 sans mesure
+  var T = live.hrT || [], lo = 0, hi = T.length; while (lo < hi) { var m = lo + hi >> 1; if (T[m] < t) lo = m + 1; else hi = m; }
+  var k = lo > 0 && (lo >= T.length || t - T[lo - 1] <= T[lo] - t) ? lo - 1 : lo; return k < T.length && Math.abs(T[k] - t) <= 10 && live.hr[k] > 0 ? zoneIndex(live.hr[k], b) : -1;
+}
+function pcZones(X, H, path) { // le relief parcouru, aux couleurs des zones de FC ; violet quand la FC manquait
+  var b = zoneBounds(profile), R = {}, h = "", any = false, run = null, end = function () { if (run) (R[run.z] = R[run.z] || []).push('<rect x="' + X(run.a * 20) + '" y="0" width="' + Math.max(0.6, X((run.b + 1) * 20) - X(run.a * 20)).toFixed(1) + '" height="' + H + '"/>'); run = null; };
+  Object.keys(pc.bins).map(Number).sort(function (x, y) { return x - y; }).forEach(function (i) { var z = pcZoneAt(pc.bins[i], b); if (run && run.z === z && i === run.b + 1) run.b = i; else { end(); run = { a: i, b: i, z: z }; } }); end();
+  Object.keys(R).forEach(function (z) { var n = z < 0 ? "x" : z; if (z >= 0) any = true; h += '<clipPath id="ppz' + n + '">' + R[z].join("") + '</clipPath><path d="' + path + '" class="pp-done"' + (z < 0 ? "" : ' style="fill:' + ZONES[z].color + '"') + ' clip-path="url(#ppz' + n + ')"/>'; });
+  return { h: h, any: any };
+}
+function pcProfile() { // profil : parcouru en couleur, position et fantôme
   var r = pc.route, A = r.prof; if (!A) return ""; var W = 320, H = 58, mn = Math.min.apply(null, A), mx = Math.max(mn + 20, Math.max.apply(null, A)), n = A.length - 1, X = function (s) { return (W * Math.max(0, Math.min(1, s / (n * 20)))).toFixed(1); }, Y = function (a) { return (H - 12 - (H - 18) * (a - mn) / (mx - mn)).toFixed(1); };
   if (!r.svg) r.svg = "M0 " + H + " " + A.map(function (a, i) { return "L" + X(i * 20) + " " + Y(a); }).join(" ") + " L" + W + " " + H + " Z";
-  var go = pc.sure, x = X(pc.s), rtl = pc.dir < 0, g = go && pc.gap !== null && !pc.done ? Math.max(0, Math.min(r.total, pc.s + pc.dir * pc.gap)) : null;
-  return '<svg class="pc-prof" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Profil d’altitude, de ' + Math.round(mn) + " à " + Math.round(mx) + ' m"><path d="' + r.svg + '" class="pp-all"/>' + (go ? '<clipPath id="ppc"><rect x="' + (rtl ? x : 0) + '" y="0" width="' + (rtl ? W - x : x) + '" height="' + H + '"/></clipPath><path d="' + r.svg + '" class="pp-done" clip-path="url(#ppc)"/>' : "") + (g !== null ? '<circle cx="' + X(g) + '" cy="' + Y(profAt(r, g)) + '" r="4.5" class="pp-ghost"/>' : "") + (go ? '<circle cx="' + x + '" cy="' + Y(profAt(r, pc.s)) + '" r="5.5" class="pp-me"/>' : "") + "</svg><div class=\"muted pp-lab\"><span>" + Math.round(mn) + "–" + Math.round(mx) + " m</span><span>" + (go ? "reste " + fr(profUp(r, pc.s, pc.dir > 0 ? r.total : 0)) + " m de montée" : fr(profUp(r, 0, r.total)) + " m de montée") + "</span></div>";
+  var go = pc.sure, x = X(pc.s), Z = go ? pcZones(X, H, r.svg) : { h: "", any: false }, g = go && pc.gap !== null && !pc.done ? Math.max(0, Math.min(r.total, pc.s + pc.dir * pc.gap)) : null;
+  return '<svg class="pc-prof" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Profil d’altitude, de ' + Math.round(mn) + " à " + Math.round(mx) + ' m"><path d="' + r.svg + '" class="pp-all"/>' + Z.h + (g !== null ? '<circle cx="' + X(g) + '" cy="' + Y(profAt(r, g)) + '" r="4.5" class="pp-ghost"/>' : "") + (go ? '<circle cx="' + x + '" cy="' + Y(profAt(r, pc.s)) + '" r="5.5" class="pp-me"/>' : "") + "</svg><div class=\"muted pp-lab\"><span>" + Math.round(mn) + "–" + Math.round(mx) + " m</span><span>" + (go ? "reste " + fr(profUp(r, pc.s, pc.dir > 0 ? r.total : 0)) + " m de montée" : fr(profUp(r, 0, r.total)) + " m de montée") + "</span></div>" + (Z.any ? '<div class="muted pp-lab"><span>Couleur : ta zone de FC à chaque endroit</span></div>' : "");
 }
 // Relief manquant (itinéraire sans altitude) : altitudes du terrain demandées à l'IGN, sur appui
 async function pcIgn() {
@@ -8220,12 +8347,14 @@ function pcWalkS(T) { var P = T.p, n = P.length; if (n < 2) return 0; var k = 0;
 function pcGhostWords() { var a = Math.abs(Math.round(pc.delta)), m = Math.floor(a / 60), t = (m ? m + " minute" + (m > 1 ? "s " : " ") : "") + (a % 60 || !m ? a % 60 + " seconde" + (a % 60 > 1 ? "s" : "") : ""); return a <= 2 ? "Au niveau du fantôme" : t.trim() + (pc.delta > 0 ? " de retard" : " d’avance"); }
 function pcDeltaText(s) { var a = Math.abs(Math.round(s)); return Math.floor(a / 60) + ":" + ("0" + (a % 60)).slice(-2); }
 var pcHudAt = 0, pcHudT = null;
+// Virage suivi d'un autre à moins de 40 m : une seule phrase
+function pcTurnWords(t) { var r = pc.route, n = r && r.turns.filter(function (x) { var g = (x.d - t.d) * pc.dir; return g > 0 && g <= 40; }).sort(function (a, b) { return Math.abs(a.d - t.d) - Math.abs(b.d - t.d); })[0]; return turnWords(t) + (n ? ", puis à " + (pc.dir < 0 ? (n.dir === "droite" ? "gauche" : "droite") : n.dir) : ""); }
 function pcHud() {
   // positions rattrapées d'un coup au réveil de l'écran : l'affichage suit à 5 fois par seconde, pas à chaque position
   if (window.__nativeGps) { var nw = performance.now(); if (nw - pcHudAt < 200) { if (!pcHudT) pcHudT = setTimeout(function () { pcHudT = null; pcHudAt = 0; pcHud(); }, 210); return; } pcHudAt = nw; }
   var e = $("pcHud"); if (!e) return; var r = pc.route; e.hidden = !r; if (!r) return;
   var h = "", go = pc.off !== null, late = pc.delta > 2, early = pc.delta < -2, away = go && pc.sure && !pc.on;
-  if (pc.done) h += '<div class="pc-big st-ok">Arrivée</div>';
+  if (pc.done) h += '<div class="pc-big st-ok">Arrivée</div><button type="button" class="btn-sm btn-outline" data-pc="go">Continuer le guidage</button>';
   else if (go && !pc.sure) h += '<div class="pc-big">' + (pc.off > 60 ? "Parcours à " + km(pc.off) : "Je te situe sur le parcours…") + '</div><div class="muted">' + (pc.off > 60 ? "Rejoins-le où tu veux : le suivi commencera à cet endroit." : "Avance d’une trentaine de mètres, dans le sens que tu veux.") + "</div>";
   if (r.hasTime) {
     if (pc.delta === null) { if (!go) h += '<div class="pc-big">Fantôme prêt</div><div class="muted">Pars d’où tu veux : il partira du même endroit que toi.</div>'; }
@@ -8234,8 +8363,9 @@ function pcHud() {
   }
   if (go && pc.sure && !pc.done) {
     h += '<div class="' + (away ? "st-bad" : "") + '">' + (away ? "Hors parcours : " + km(pc.off) + " du tracé" : pc.dir < 0 ? "Sens inverse" : "Sur le parcours") + " · reste " + km(pcLeft()) + (pc.dir < 0 ? " jusqu’au départ" : "") + "</div>";
-    var nx = pc.turns && !away ? routeNextTurn(r, pc.s, pc.dir) : null; if (nx && nx.inM < 400) h += '<div class="pc-turn">' + (nx.turn.dir === "droite" ? "↱" : "↰") + " Dans " + km(Math.max(0, Math.round(nx.inM / 10) * 10)) + " : " + esc(turnWords(nx.turn)) + "</div>";
+    var nx = pc.turns && !away ? routeNextTurn(r, pc.s, pc.dir) : null; if (nx && nx.inM < 400) h += '<div class="pc-turn">' + (nx.turn.dir === "droite" ? "↱" : "↰") + " Dans " + km(Math.max(0, Math.round(nx.inM / 10) * 10)) + " : " + esc(pcTurnWords(nx.turn)) + "</div>";
   } else if (!go) h += '<div class="muted">' + esc(r.name) + " · " + km(r.total) + (gps.on ? " · en attente d’une position" : "") + "</div>";
+  if (pc.warn && go && pc.sure && !pc.done && !away) h = '<div class="pc-big pc-warn">Vérifie le chemin</div><div>Tu t’éloignes du tracé : ' + pc.warn + " m</div>" + h;
   if (go && pc.sure && !pc.done && !away) {
     var cl = pcClimb(); if (cl) h += "<div>" + (cl.in > 0 ? "↗ Montée dans " + km(Math.round(cl.in / 10) * 10) + " : " : "↗ Montée : encore ") + fr(cl.up) + " m sur " + km(Math.round(cl.left / 10) * 10) + " (" + fr(cl.pct) + " %)</div>";
     if (pc.eta) h += "<div>Arrivée" + (pc.dir < 0 ? " au départ" : "") + " vers " + mtHour(pc.eta / 1000) + "</div>";
@@ -8245,16 +8375,20 @@ function pcHud() {
   if (pc.arrow !== null && pc.arrow !== undefined && go && pc.sure && !pc.done) h = '<div class="pc-row"><svg class="pc-arrow" viewBox="-30 -30 60 60" width="64" height="64" role="img" aria-label="Direction à suivre"><g transform="rotate(' + Math.round(pc.arrow) + ')"><path d="M0 -24 L16 14 L0 6 L-16 14 Z" fill="currentColor"/></g></svg><div>' + h + "</div></div>";
   e.innerHTML = h + pcProfile();
 }
-// ---- Plein écran ----
-function pcFull(on) {
-  var c = $("gpsCard"); if (on === undefined) on = !c.classList.contains("gps-plein");
-  c.classList.toggle("gps-plein", on); document.body.classList.toggle("gps-plein-on", on); $("gpsFull").innerHTML = Ico.svg(on ? "x" : "big") + (on ? " Quitter le plein écran" : " Plein écran");
-  try { if (on && c.requestFullscreen) c.requestFullscreen().then(function () { pc.fs = true; }).catch(function () {}); else if (!on && document.fullscreenElement) document.exitFullscreen(); } catch (e) { quiet(e); }
-  setTimeout(function () { if (liveCarte) liveCarte.resize(); }, 120);
+// Carte du parcours hors ligne : les tuiles des zooms 12 à 16 autour du tracé (250 m de chaque côté)
+function pcTuiles(r) {
+  var S = {}, out = []; for (var s = 0; s <= r.total + 100; s += 100) { var q = routeAtDist(r, Math.min(s, r.total)), dy = 250 / 110574, dx = 250 / (111320 * Math.cos(q.lat * Math.PI / 180)); tuilesPour({ s: q.lat - dy, n: q.lat + dy, w: q.lon - dx, e: q.lon + dx }, 12, 16).forEach(function (t) { var k = t.join("/"); if (!S[k]) { S[k] = 1; out.push(t); } }); } return out.sort(function (a, b) { return a[0] - b[0]; });
+}
+async function pcCarte() {
+  var r = pc.route, b = $("pcCarte"), m = $("pcCarteMsg"); if (!r || b.disabled) return; var f = carteFondChoisi(), L = pcTuiles(r); if (!f.hors) f = CARTE_FOND; b.disabled = true;
+  try { var x = await telechargerTuiles(L, function (n, t) { m.textContent = "Carte : " + n + " / " + t; }, null, f); m.textContent = x.echecs ? "Carte incomplète : " + (x.ok + x.deja) + " tuiles sur " + L.length + ". Réessaie avec du réseau." : "Carte prête hors ligne (" + f.nom + ", " + L.length + " tuiles)."; }
+  catch (e) { m.textContent = "Carte non téléchargée : " + e.message + "."; } b.disabled = false;
 }
 function initParcours() {
+  $("pcCarte").onclick = pcCarte; $("pcTotal").onchange = function () { pc.total = this.checked; sset("polar-fantome-total", this.checked ? "1" : "0"); if (pc.route) routeClock(pc.route, pc.total); pcInfo(); pcHud(); };
+  $("pcHud").addEventListener("click", function (e) { if (e.target.closest('[data-pc="go"]')) { pcReset(); pcHud(); } });
   pc.talk = sget("polar-annonce-km") !== "0"; $("pcTalk").checked = pc.talk; $("pcTalk").onchange = function () { pc.talk = this.checked; sset("polar-annonce-km", this.checked ? "1" : "0"); }; $("pcAlt").onclick = pcIgn;
-  pcLoad(); pcInfo(); $("pcTurns").checked = pc.turns;
+  pcLoad(); pcInfo(); $("pcTurns").checked = pc.turns; $("pcTotal").checked = pc.total;
   $("pcSel").onchange = async function () {
     var v = this.value; clearError();
     if (!v) { pcSet(null); return; } if (v === "_cur") return;
@@ -8268,8 +8402,7 @@ function initParcours() {
   };
   $("pcClear").onclick = function () { pcSet(null); $("pcSel").value = ""; pcFillList(); };
   $("pcTurns").onchange = function () { pc.turns = this.checked; sset("polar-parcours-virages", this.checked ? "1" : "0"); pcHud(); };
-  $("gpsFull").onclick = function () { pcFull(); };
-  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && $("gpsCard").classList.contains("gps-plein") && pc.fs) { pc.fs = false; pcFull(false); } });
+  initMarche();
   renderGps(); pcHud();
 }
 
@@ -8443,6 +8576,155 @@ function initRandos() {
   var keep = function () { var o = { rnLoop: $("rnLoop").checked ? 1 : 0 }; S.forEach(function (i) { o[i] = $(i).value; }); jset("polar-randos", o); if (rn.all.length && rn.at) { var f = rnForm(); if (f.km <= rn.f.km) { f.km = Math.min(f.km, rn.f.km); rn.f = f; rnShow(); rnSay(rn.list.length + " rando" + (rn.list.length > 1 ? "s" : "") + " parmi celles déjà trouvées. Relance la recherche pour en voir d’autres."); } } };
   S.concat("rnLoop").forEach(function (i) { $(i).onchange = keep; }); $("rnWhere").onchange = function () { $("rnPlaceL").hidden = this.value !== "place"; }; $("rnGo").onclick = function () { rn.more = 12; rnGo(); }; $("rnPlace").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); $("rnGo").click(); } };
   $("rnOut").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; if (b.id === "rnMore") { rn.more = (rn.more || 12) + 12; rnShow(); } else if (b.dataset.rn) rnOpen(b.dataset.rn); else if (b.dataset.rnUse) rnUse(b.dataset.rnUse); else if (b.dataset.rnGpx) { var x = rn.list.filter(function (q) { return q.k === b.dataset.rnGpx; })[0]; if (x) download(new Blob([rnGpx(x.name, x.pts)], { type: "application/gpx+xml" }), x.name.replace(/[^\p{L}\p{N} _-]+/gu, " ").trim().slice(0, 60) + ".gpx"); } };
+}
+
+// ================= 9 quater. ÉCRAN DE MARCHE : une consigne en haut, la carte, trois chiffres, trois gros boutons =================
+// Tout ce que l'écran promet reste vrai sans réseau : position, soleil et retour sont calculés sur le téléphone.
+var mr = { el: null, map: null, lock: false, pause: 0, pauseD: 0, at: 0, sun: null, nuit: "", cours: null };
+var MR_ICO = {
+  haut: '<path d="M36 8 56 32H43V64H29V32H16Z" fill="currentColor"/>', tourne: '<g fill="none" stroke="currentColor" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"><path d="M22 64V34Q22 26 30 26H54"/><path d="M44 12 58 26 44 40"/></g>',
+  epingle: '<g fill="none" stroke="currentColor" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"><path d="M20 64V28Q20 12 34 12T48 28V46"/><path d="M34 36 48 50 62 36"/></g>',
+  pause: '<path d="M20 14h12v44H20zM40 14h12v44H40z" fill="currentColor"/>', sat: '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><circle cx="36" cy="36" r="8"/><path d="M14 36a22 22 0 0 1 22-22M36 58a22 22 0 0 0 22-22"/></g>',
+  fin: '<path d="M18 62V10M18 12h34l-8 12 8 12H18" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>', coeur: '<path d="M36 60C10 42 12 20 26 18q7 0 10 8 3-8 10-8c14 2 16 24-10 42z" fill="currentColor"/>'
+};
+// ---- Soleil : heures calculées sur l'appareil (formule astronomique courante, à une ou deux minutes près, sans tenir compte des montagnes) ----
+function soleil(ms, lat, lon) {
+  var r = Math.PI / 180, n = Math.round(ms / 864e5 + 2440587.5 - 2451545 + 0.0008 + lon / 360), J = n - lon / 360, M = (357.5291 + 0.98560028 * J) % 360, C = 1.9148 * Math.sin(M * r) + 0.02 * Math.sin(2 * M * r) + 0.0003 * Math.sin(3 * M * r), L = (M + C + 282.9372) % 360;
+  var T = 2451545 + J + 0.0053 * Math.sin(M * r) - 0.0069 * Math.sin(2 * L * r), D = Math.asin(Math.sin(L * r) * Math.sin(23.44 * r)), w = (Math.sin(-0.833 * r) - Math.sin(lat * r) * Math.sin(D)) / (Math.cos(lat * r) * Math.cos(D)); if (Math.abs(w) > 1) return null;
+  var h = Math.acos(w) / r / 360, k = function (j) { return Math.round((j - 2440587.5) * 864e5); }; return { lever: k(T - h), coucher: k(T + h) };
+}
+function mrHeure(ms) { return mtHour(ms / 1000); }
+function mrPos() { var T = live.track, p = T && T.p[T.p.length - 1]; return p ? { lat: p.lat, lon: p.lon, alt: p.alt, t: live.startMs + p.t * 1000, acc: gps.acc } : mr.ici || null; }
+function mrSun() { var p = mrPos() || (pc.route ? pc.route.pts[0] : null), n = Date.now(); if (!p) return null; if (!mr.sun || Math.abs(n - mr.sun.at) > 6e5) mr.sun = { at: n, v: soleil(n, p.lat, p.lon) }; return mr.sun.v; }
+// Nuit : prévient une fois, à temps pour agir. Avec un parcours, l'arrivée prévue ; sans parcours, le temps déjà marché vaut pour le retour.
+function mrNuit() {
+  var s = mrSun(), n = Date.now(), T = live.track; if (!s || n > s.coucher + 36e5 || n < s.lever) return ""; if (n > s.coucher) return "Il fait nuit";
+  if (pc.route && pc.eta && pc.sure && !pc.done) { if (pc.eta <= s.coucher) return ""; if (mr.nuit !== "eta") { mr.nuit = "eta"; pcSay("Arrivée prévue après la tombée de la nuit", [200, 100, 200]); } return "Nuit à " + mrHeure(s.coucher) + ", avant l’arrivée"; }
+  if (pc.route || T.dist < 1000) return ""; var el = (T.p[T.p.length - 1].t - T.p[0].t - (pc.stopS || 0)) * 1000, last = s.coucher - el - 6e5;
+  if (n >= last) { if (mr.nuit !== "retour") { mr.nuit = "retour"; pcSay("Pour rentrer avant la nuit, fais demi-tour maintenant", [300, 150, 300]); } return "Demi-tour maintenant pour rentrer avant la nuit (" + mrHeure(s.coucher) + ")"; }
+  return last - n < 36e5 ? "Demi-tour avant " + mrHeure(last) + " pour rentrer de jour" : "";
+}
+// ---- Consigne unique ----
+function mrTurnText(t, m) { var a = Math.abs(t.deg), d = km(Math.max(0, Math.round(m / 10) * 10)); return (t.u ? "Demi-tour" : a >= 135 ? "Épingle à " + t.dir : a >= 70 ? "À " + t.dir : "Légèrement à " + t.dir) + ", " + d; }
+function mrBan() { // { c : classe, i : dessin, rot, mir, t : titre, s : détail }
+  var r = pc.route, fresh = Date.now() - gps.last < 15000, v = live.track.pace((Date.now() - live.startMs) / 1000);
+  if (mr.pause) return { i: "pause", t: "En pause", s: "depuis " + clock((Date.now() - mr.pause) / 1000) + " · reprend si tu marches" };
+  if (window.__gpsOff) return { c: "h", i: "sat", t: "GPS coupé", s: "Réactive la position dans les réglages du téléphone" };
+  if (!fresh) return { i: "sat", t: gps.last ? "GPS perdu" : "GPS en attente", s: gps.last ? "depuis " + clock((Date.now() - gps.last) / 1000) : "Reste à ciel ouvert" };
+  if (r && pc.sure && !pc.on && !pc.done) return { c: "h", i: "haut", rot: pc.arrow || 0, t: "Hors parcours", s: "tracé à " + km(pc.off) + (pc.arrow === null || Math.abs(pc.arrow) < 25 ? "" : Math.abs(pc.arrow) > 150 ? ", derrière toi" : pc.arrow > 0 ? ", sur ta droite" : ", sur ta gauche") };
+  if (pcCapOver()) return { c: "w", i: "coeur", t: "Ralentis", s: "FC " + lastCur + ", plafond " + setup.cap };
+  if (!r) return { i: "haut", rot: mr.cours || 0, t: v === null || v < 0.5 ? "À l’arrêt" : sportOf(live.track.sport).kmh ? fr(v * 3.6, 1) + " km/h" : paceText(v), s: "sortie libre" };
+  if (pc.done) return { c: "v", i: "fin", t: "Arrivée", s: r.src === "retour" ? "tu es revenu au départ" : pc.delta === null ? "parcours terminé" : pcGhostWords().toLowerCase() };
+  if (!pc.sure && r.src === "retour") return { i: "haut", rot: 180, t: "Fais demi-tour", s: "et reprends ta trace" };
+  if (pc.off === null || !pc.sure) return { i: "haut", rot: pc.arrow || 0, t: pc.off > 60 ? "Rejoins le tracé" : "Je te situe…", s: pc.off > 60 ? "à " + km(pc.off) + ", où tu veux" : "avance d’une trentaine de mètres" };
+  if (pc.warn) return { c: "w", i: "haut", rot: pc.arrow || 0, t: "Vérifie le chemin", s: "tu t’éloignes du tracé : " + pc.warn + " m" };
+  var nx = pc.turns ? routeNextTurn(r, pc.s, pc.dir) : null, a = nx && Math.abs(nx.turn.deg);
+  if (nx && nx.inM <= 90) { var suite = pcTurnWords(nx.turn).split(", puis ")[1]; return { c: "v", i: a >= 135 ? "epingle" : a >= 70 ? "tourne" : "haut", mir: nx.turn.dir === "gauche" && a >= 70, rot: a < 70 ? nx.turn.deg : 0, t: mrTurnText(nx.turn, nx.inM), s: suite ? "puis " + suite : "suis le tracé" }; }
+  return { i: "haut", rot: pc.arrow || 0, t: "Suis le tracé", s: nx ? "prochain virage dans " + km(Math.round(nx.inM / 10) * 10) : pc.dir < 0 ? "sens inverse" : "plus de virage marqué" };
+}
+function mrIco(b) { return '<svg viewBox="0 0 72 72" aria-hidden="true"><g transform="' + (b.mir ? "translate(72 0) scale(-1 1) " : "") + "rotate(" + Math.round(b.rot || 0) + ' 36 36)">' + MR_ICO[b.i] + "</g></svg>"; }
+function mrSet(id, v, html) { var e = $(id); if (!e) return; if (e._v !== v) { e._v = v; if (html) e.innerHTML = v; else e.textContent = v; } }
+function mrDraw(force) {
+  if (!mr.el) return; var n = performance.now(); if (!force && n - mr.at < 450) return; mr.at = n;
+  var b = mrBan(), r = pc.route, T = live.track, go = r && pc.sure && !pc.done, hr = lastCur !== null && Date.now() - hrSeen < 10000 ? lastCur : null, z = hr === null ? 0 : zoneIndex(hr, zoneBounds(profile)), el = (Date.now() - live.startMs) / 1000;
+  $("mrBan").className = "mr-ban" + (b.c ? " " + b.c : ""); mrSet("mrIco", mrIco(b), true); mrSet("mrT", b.t); mrSet("mrS", b.s);
+  mrSet("mrHr", hr === null ? "--" : String(hr)); $("mrHr").style.color = hr === null ? "" : ZONES[z].color; mrSet("mrHrU", hr === null ? "pas de FC" : z ? "bpm · zone " + z : "bpm");
+  mrSet("mrKm", fr((go ? pcLeft() : T.dist) / 1000, 1)); mrSet("mrKmU", go ? pc.dir < 0 ? "km au départ" : "km restants" : "km faits"); mrSet("mrEta", go && pc.eta ? mrHeure(pc.eta).replace(" h ", ":") : clock(el)); mrSet("mrEtaU", go && pc.eta ? "arrivée prévue" : "durée");
+  var g = ""; if (r && r.hasTime && pc.delta !== null) g = mr.pause ? "<b>en pause</b><small>fantôme à l’arrêt</small>" : "<b>" + (Math.abs(pc.delta) <= 2 ? "à égalité" : pcDeltaText(pc.delta) + (pc.delta > 0 ? " de retard" : " d’avance")) + "</b>" + (pc.gap === null ? "" : "<small>fantôme " + km(Math.abs(pc.gap)) + (pc.gap >= 0 ? " devant" : " derrière") + "</small>"); $("mrGhost").hidden = !g; mrSet("mrGhost", g, true);
+  var cl = go && pc.on ? pcClimb() : null, nu = mrNuit(); mrSet("mrCl", cl ? (cl.in > 0 ? "Montée dans " + km(Math.round(cl.in / 10) * 10) + " : " : "Encore ") + fr(cl.up) + " m de montée sur " + km(Math.round(cl.left / 10) * 10) : ""); mrSet("mrNuit", nu);
+  mrSet("mrTot", go ? km(T.dist) + " faits · " + clock(el) + " · " + fr(T.up) + " m de montée" : fr(T.up) + " m de montée" + (nu ? "" : mrSun() && Date.now() < mrSun().coucher ? " · nuit à " + mrHeure(mrSun().coucher) : ""));
+  mrSet("mrProf", r ? pcProfile() : "", true); mrSet("mrPause", mr.pause ? "Reprendre" : "Pause"); mrFleche();
+  $("mrMap").classList.toggle("carte-nuit", mr.carte === "sombre" || (mr.carte !== "claire" && !!mrSun() && (Date.now() > mrSun().coucher || Date.now() < mrSun().lever)));
+  mrNotif(b, go, hr);
+}
+// Position fléchée : cap de tes derniers mètres ; un simple point à l'arrêt
+function mrFleche() {
+  var c = liveCarte, P = live.track.p, me = P[P.length - 1]; if (!c || !c.ok || !me || !c.liveDot) return; var k = P.length - 2; while (k > 0 && me.t - P[k].t < 30 && haversine(P[k].lat, P[k].lon, me.lat, me.lon) < 8) k--;
+  mr.cours = k >= 0 && haversine(P[k].lat, P[k].lon, me.lat, me.lon) >= 8 ? bearing(P[k], me) : null; var ll = c.liveDot.getLatLng();
+  if (!mr.fl) { mr.fl = Leaf.marker(ll, { interactive: false, keyboard: false, zIndexOffset: 900, icon: Leaf.divIcon({ className: "mr-fl", iconSize: [40, 40], html: '<svg viewBox="-20 -20 40 40" width="40" height="40"><circle r="16" fill="#0369a1" stroke="#fff" stroke-width="3"/><path d="M0-10 7 8 0 4-7 8Z" fill="#fff"/></svg>' }) }); }
+  if (!c.map.hasLayer(mr.fl)) mr.fl.addTo(c.map); mr.fl.setLatLng(ll); var e = mr.fl.getElement(), s = e && e.querySelector("path"); if (s) { s.style.display = mr.cours === null ? "none" : ""; if (mr.cours !== null) s.setAttribute("transform", "rotate(" + Math.round(mr.cours) + ")"); }
+}
+// Ligne utile dans la notification de l'application (écran verrouillé), au plus toutes les 5 s
+function mrNotif(b, go, hr) { if (!window.__gpsInfo) return; var n = performance.now(); if (n - (mr.nAt || -9e9) < 5000) return; mr.nAt = n; window.__gpsInfo(b.t + (go ? " · reste " + km(pcLeft()) : " · " + km(live.track.dist)) + (hr === null ? "" : " · FC " + hr)); }
+// ---- Ouvrir, fermer, verrouiller ----
+function mrOpen() {
+  if (mr.el || !ensureLiveCarte()) return; var d = mr.el = document.createElement("div"); d.id = "marche"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Écran de marche");
+  d.innerHTML = '<div class="mr-ban" id="mrBan" aria-live="polite"><div id="mrIco"></div><div><b id="mrT"></b><span id="mrS"></span></div></div><div class="mr-map" id="mrMap"><div class="mr-chip" id="mrGhost" hidden></div><button type="button" class="mr-fab" id="mrMoi" aria-label="Recentrer sur moi"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>' +
+    '<div class="mr-figs"><div><b id="mrHr">--</b><span id="mrHrU"></span></div><div><b id="mrKm">--</b><span id="mrKmU"></span></div><div><b id="mrEta">--</b><span id="mrEtaU"></span></div></div><div class="mr-prof"><p id="mrNuit" class="mr-nuit"></p><p id="mrCl"></p><div id="mrProf"></div><p id="mrTot" class="mr-tot"></p></div>' +
+    '<div class="mr-bt"><button type="button" id="mrLock">Verrou</button><button type="button" id="mrPause" class="m">Pause</button><button type="button" id="mrPlus">Plus</button></div><div class="mr-sheet" id="mrSheet" hidden></div><div class="mr-verrou" id="mrVerrou" hidden><button type="button" id="mrOuvre"><i></i><span>Maintiens pour déverrouiller</span></button></div>';
+  document.body.appendChild(d); document.body.classList.add("marche-on"); var m = $("gpsMap"); mr.map = { p: m.parentNode, n: m.nextSibling, h: m.style.cssText }; m.style.cssText = "height:100%;margin:0"; $("mrMap").insertBefore(m, $("mrMap").firstChild);
+  $("mrMoi").onclick = function () { $("gpsRecenter").onclick(); }; $("mrLock").onclick = function () { mrVerrou(true); }; $("mrPause").onclick = function () { mrPause(); }; $("mrPlus").onclick = mrPlus; mrTenir($("mrOuvre"), 1200, function () { mrVerrou(false); });
+  if (liveCarte.ok) { liveCarte.follow = true; setTimeout(function () { if (!mr.el) return; liveCarte.map.invalidateSize(); if (liveCarte.liveDot) liveCarte.map.setView(liveCarte.liveDot.getLatLng(), Math.max(16, liveCarte.map.getZoom()), { animate: false }); else if (liveCarte.bounds) liveCarte.fit(); mrDraw(true); }, 60); }
+  mrDraw(true); mr.timer = setInterval(function () { mrDraw(); }, 1000);
+}
+function mrClose() {
+  if (!mr.el) return; clearInterval(mr.timer); var m = $("gpsMap"); m.style.cssText = mr.map.h; mr.map.p.insertBefore(m, mr.map.n); if (mr.fl) { mr.fl.remove(); mr.fl = null; } mr.el.remove(); mr.el = null; mr.lock = false; document.body.classList.remove("marche-on"); if (liveCarte && liveCarte.ok) setTimeout(function () { liveCarte.map.invalidateSize(); }, 60);
+}
+function mrBack() { if (!mr.el) return false; if (mr.lock) return true; if (!$("mrSheet").hidden) { $("mrSheet").hidden = true; return true; } mrClose(); return true; } // bouton retour du téléphone
+function mrVerrou(on) { mr.lock = on; $("mrVerrou").hidden = !on; $("mrSheet").hidden = true; if (navigator.vibrate) navigator.vibrate(60); }
+// Appui maintenu : la barre se remplit, relâcher annule
+function mrTenir(b, ms, fn) {
+  var t = null, stop = function () { clearTimeout(t); t = null; b.classList.remove("tenu"); }; b.style.setProperty("--tenu", ms + "ms");
+  b.addEventListener("pointerdown", function (e) { e.preventDefault(); stop(); b.classList.add("tenu"); t = setTimeout(function () { stop(); fn(); }, ms); }); ["pointerup", "pointerleave", "pointercancel"].forEach(function (k) { b.addEventListener(k, stop); });
+  b.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); fn(); } }); b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+}
+// ---- Pause : le fantôme s'arrête aussi, les alertes de zone se taisent ; l'enregistrement continue ----
+function mrPause(on) {
+  if (on === undefined) on = !mr.pause; if (!!mr.pause === on) return; var t = (Date.now() - live.startMs) / 1000; live.markers.push({ t: t, label: on ? "pause" : "reprise" });
+  if (on) { mr.pause = Date.now(); mr.pauseD = live.track.dist; if (pc.stops) pc.stops.hold(t); } else { mr.pause = 0; if (pc.stops) pc.stops.release(t); } zoneAlert.reset(); mrDraw(true);
+}
+function mrTick() { if (mr.pause && live.track.dist - mr.pauseD > 40) { mrPause(false); pcSay("Reprise", [100]); } if (!mr.el) mrNuit(); mrDraw(); }
+// ---- Plus ----
+function mrBtn(id, t, s, c) { return '<button type="button" id="' + id + '" class="' + (c || "") + '"><b>' + t + "</b>" + (s ? "<span>" + s + "</span>" : "") + "</button>"; }
+function mrFeuille(h) { var s = $("mrSheet"); s.innerHTML = '<div class="mr-feuille">' + h + '<button type="button" id="mrFerme">Fermer</button></div>'; s.hidden = false; $("mrFerme").onclick = function () { s.hidden = true; }; s.onclick = function (e) { if (e.target === s) s.hidden = true; }; return s; }
+function mrPlus() {
+  mrFeuille(mrBtn("mrRet", "Retour au départ", "par ta propre trace, " + km(live.track.dist)) + mrBtn("mrSos", "Secours", "ta position, appel au 112") + mrBtn("mrRd", mt.radar ? "Masquer le radar de pluie" : "Radar de pluie", "demande le réseau") + mrBtn("mrNt", "Carte : " + ({ claire: "claire", sombre: "sombre" }[mr.carte] || "automatique"), "sombre la nuit en automatique") + mrBtn("mrQuit", "Quitter cet écran", "la séance continue") + mrBtn("mrFin", "Terminer la séance", "maintiens 1,5 s", "fin"));
+  $("mrRet").onclick = mrRetour; $("mrSos").onclick = function () { secours(); }; $("mrRd").onclick = function () { $("rdBtn").click(); $("mrSheet").hidden = true; }; $("mrQuit").onclick = mrClose;
+  $("mrNt").onclick = function () { mr.carte = { claire: "sombre", sombre: "" }[mr.carte] === undefined ? "claire" : mr.carte === "claire" ? "sombre" : ""; sset("polar-carte-nuit", mr.carte); mrDraw(true); mrPlus(); }; mrTenir($("mrFin"), 1500, function () { mrClose(); recStop().catch(function (e) { showError(e.message); }); });
+}
+// ---- Retour au départ : ta trace à l'envers, avec le même guidage ; le parcours choisi est retrouvé après la séance ----
+function retourRoute() { var P = live.track.p.filter(function (p) { return !p.coarse; }); if (P.length < 10 || live.track.dist < 60) return null; var r = routeBuild(P.slice().reverse().map(function (p) { return { lat: p.lat, lon: p.lon, alt: p.alt, ms: NaN }; }), "Retour au départ", "retour"); return r.total >= 50 ? r : null; }
+function mrRetour() {
+  var r = retourRoute(), a = pc.route, fin = a && a.src !== "retour" && pc.sure && !pc.done && pc.trk && pc.trk.loop ? pcLeft() : null; if (!r) { mrFeuille("<p>Pas encore assez de trace pour te ramener : il faut une centaine de mètres.</p>"); return; }
+  var up = r.prof ? ", " + fr(profUp(r, 0, r.total)) + " m de montée" : ""; mrFeuille("<h3>Retour au départ</h3>" + mrBtn("mrR1", "Par ta trace", km(r.total) + up) + (fin !== null ? mrBtn("mrR2", "Finir la boucle", km(fin)) : ""));
+  $("mrR1").onclick = function () { pcRoute(r); $("mrSheet").hidden = true; mrDraw(true); pcSay("Retour au départ", [100, 60, 100]); }; if (fin !== null) $("mrR2").onclick = function () { $("mrSheet").hidden = true; };
+}
+// ---- Secours : tout s'affiche sans réseau ; rien n'est envoyé sans ton geste ----
+function secoursTexte(p) { return "Je suis ici : " + p.lat.toFixed(5) + ", " + p.lon.toFixed(5) + " (précision " + (p.acc ? Math.round(p.acc) + " m" : "inconnue") + (p.alt !== null && p.alt !== undefined ? ", altitude environ " + Math.round(p.alt) + " m" : "") + "), à " + mrHeure(p.t) + ". https://www.openstreetmap.org/?mlat=" + p.lat.toFixed(5) + "&mlon=" + p.lon.toFixed(5) + "#map=16/" + p.lat.toFixed(5) + "/" + p.lon.toFixed(5); }
+function secours() {
+  var b = $("secours"); if (!b) { b = document.createElement("div"); b.id = "secours"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Secours"); document.body.appendChild(b); }
+  var draw = function () {
+    if (!b.isConnected) return; var p = mrPos(), age = p ? Math.max(0, Math.round((Date.now() - p.t) / 1000)) : 0;
+    b.innerHTML = "<h2>Secours</h2>" + (p ? '<p class="sc-pos">' + p.lat.toFixed(5) + "<br>" + p.lon.toFixed(5) + '</p><p>Latitude, puis longitude. Précision ' + (p.acc ? Math.round(p.acc) + " m" : "inconnue") + (p.alt !== null && p.alt !== undefined ? " · altitude environ " + Math.round(p.alt) + " m" : "") + " · position d’il y a " + (age < 60 ? age + " s" : clock(age)) + ".</p>" : "<p>" + (b.err ? esc(b.err) : "Recherche de ta position…") + "</p>") +
+      '<a class="sc-112" href="tel:112">Appeler le 112</a><p>Par la voix : lis les deux nombres ci-dessus, dis ce qui s’est passé et combien vous êtes.</p>' + (p ? '<div class="sc-act"><a href="sms:?body=' + encodeURIComponent(secoursTexte(p)) + '">SMS à un proche</a><button type="button" id="scPart">' + (navigator.share ? "Partager" : "Copier") + " ma position</button></div>" : "") + '<p class="muted">L’application n’envoie rien toute seule et ne surveille pas ta sortie. Le 112 passe par n’importe quel réseau mobile disponible.</p><button type="button" id="scFerme">Fermer</button>';
+    if (p) $("scPart").onclick = function () { var t = secoursTexte(p), e = this; (navigator.share ? navigator.share({ text: t }) : navigator.clipboard.writeText(t).then(function () { e.textContent = "Position copiée"; })).catch(function () {}); }; $("scFerme").onclick = function () { clearInterval(b.timer); b.remove(); };
+  };
+  draw(); clearInterval(b.timer); b.timer = setInterval(function () { if (!b.isConnected) clearInterval(b.timer); else draw(); }, 5000);
+  if (!gps.on && navigator.geolocation) navigator.geolocation.getCurrentPosition(function (q) { var c = q.coords; mr.ici = { lat: c.latitude, lon: c.longitude, alt: c.altitude, acc: c.accuracy, t: q.timestamp || Date.now() }; if (!live.track.p.length) draw(); }, function (e) { b.err = e && e.code === 1 ? "Position refusée : autorise-la dans les réglages du téléphone." : "Position indisponible pour le moment."; draw(); }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
+}
+// ---- Avant de partir : ce qui compte, en quelques lignes ----
+var prep = { bat: null };
+async function prepCarte(r) { var L = pcTuiles(r), f = carteFondChoisi(), n = 0; if (!f.hors) f = CARTE_FOND; for (var i = 0; i < L.length; i++) if (await TuilesCache.get(cleTuile(f, L[i][0], L[i][1], L[i][2]))) n++; r.carteN = [n, L.length]; }
+function prepDraw() {
+  var h = $("prep"); if (!h) return; var s = sportOf(setup.activity), r = pc.route; h.hidden = !s.gps || !!rec || tab !== "free"; if (h.hidden) return;
+  var L = [], add = function (ok, t, b) { L.push('<li class="' + (ok === null ? "na" : ok ? "ok" : "no") + '"><span>' + t + "</span>" + (b ? '<button type="button" class="btn-sm btn-outline" data-prep="' + b[0] + '">' + b[1] + "</button>" : "") + "</li>"); }, v = MT_PACE[setup.activity] || 1.4, dur = r ? (r.hasTime ? r.dur : flatEq(r, 0, r.total, setup.activity === "course") / v) : 0, p = r ? r.pts[0] : mrPos(), sun = p ? soleil(Date.now(), p.lat, p.lon) : null;
+  add(r ? true : null, r ? "<b>" + esc(r.name) + "</b> · " + km(r.total) + (r.prof ? " · " + fr(profUp(r, 0, r.total)) + " m de montée" : "") : "Sortie libre, sans parcours", ["route", r ? "Changer" : "Choisir"]);
+  if (r && r.hasTime) add(true, "Fantôme : " + clock(r.dur) + (pc.total ? " au total" : " de marche"));
+  if (r) { var fin = Date.now() + dur * 1000; add(!sun || fin < sun.coucher, "Retour vers " + mrHeure(fin) + (sun ? Date.now() > sun.coucher ? " · il fait nuit : lampe" : fin > sun.coucher ? " · après la nuit (" + mrHeure(sun.coucher) + ") : lampe" : " · nuit à " + mrHeure(sun.coucher) : "")); } else if (sun && Date.now() < sun.coucher) add(sun.coucher - Date.now() > 72e5, "Nuit à " + mrHeure(sun.coucher));
+  var t = mt.trip && Date.now() / 1000 - mt.trip.at < 5400 ? mt.trip : null; add(t ? t.mm < 0.5 && t.gust < 60 : null, t ? (t.mm < 0.1 ? "Pas de pluie prévue" : fr(t.mm, 1) + " mm de pluie") + " · " + fr(t.temp) + " °C" + (t.gust >= 40 ? " · rafales " + fr(t.gust) + " km/h" : "") : "Météo non demandée", ["meteo", t ? "Revoir" : "Voir"]);
+  if (r) { var c = r.carteN; if (!c) { r.carteN = [0, 0]; prepCarte(r).then(prepDraw, quiet); } var ok = c && c[1] && c[0] >= c[1]; add(c && c[1] ? ok : null, ok ? "Carte prête hors ligne" : c && c[1] ? "Carte hors ligne : " + c[0] + " tuiles sur " + c[1] : "Carte hors ligne : vérification…", ok ? null : ["carte", "Préparer"]); }
+  add(state === "connected" ? true : null, state === "connected" ? "Capteur connecté" + ($("batVal").textContent !== "--" ? " · " + $("batVal").textContent : "") : "Capteur non connecté : pas de FC", state === "connected" ? null : ["capteur", "Connecter"]);
+  if (prep.bat !== null) add(prep.bat >= 40, "Téléphone à " + prep.bat + " %" + (prep.bat < 40 ? " : recharge avant une longue sortie" : ""));
+  add(null, "En cas de problème", ["sos", "Secours"]);
+  var H = '<ul class="prep">' + L.join("") + "</ul>"; if (h._v !== H) { h._v = H; h.innerHTML = H; }
+}
+function initMarche() {
+  mr.carte = sget("polar-carte-nuit") || ""; $("gpsFull").onclick = mrOpen; $("btnSos").onclick = secours; $("spSans").onclick = function () { if (gps.on || gpsStart()) sportStart().catch(function (e) { showError(e.message); }); };
+  $("prep").addEventListener("click", function (e) { var b = e.target.closest("[data-prep]"); if (!b) return; var k = b.dataset.prep, o = function (id) { var d = $(id); d.open = true; d.scrollIntoView({ block: "start", behavior: "smooth" }); }; if (k === "route") o("pcWrap"); else if (k === "meteo") { o("mtBox"); mtGo().then(prepDraw); } else if (k === "capteur") connect(); else if (k === "sos") secours(); else { b.disabled = true; b.textContent = "Téléchargement…"; o("pcWrap"); pcCarte().then(function () { if (pc.route) return prepCarte(pc.route); }).then(prepDraw, quiet); } });
+  if (navigator.getBattery) navigator.getBattery().then(function (b) { var f = function () { prep.bat = Math.round(b.level * 100); prepDraw(); }; f(); b.addEventListener("levelchange", f); }, quiet);
+  var _pi = pcInfo; pcInfo = function () { _pi(); prepDraw(); }; var _rc = renderChoix; renderChoix = function () { _rc(); prepDraw(); }; var _st = setTab; setTab = function (t) { _st(t); prepDraw(); }; var _rs = recStop;
+  recStop = async function () { mrPause(false); mrClose(); if (window.__gpsInfo) window.__gpsInfo(""); await _rs(); if (!rec) { mr.nuit = ""; if (pc.route && pc.route.src === "retour") { pcLoad(); pcReset(); pcInfo(); pcDraw(); pcHud(); } prepDraw(); } };
+  prepDraw();
 }
 
 // ================= 10. MUSCULATION : séance, repos, carnet =================
@@ -8661,7 +8943,7 @@ function startKeep() {
 function stopKeep() { if (keepNode) { try { keepNode.stop(); } catch (e) { /* déjà arrêté */ } keepNode = null; } }
 function hrWatchdog() {
   var now = Date.now();
-  if (rec && !recWas) { hrTipUntil = now + 12000; hrBanner("Enregistrement lancé : garde l’écran allumé et cette page au premier plan, sinon Android fige la mesure.", false); }
+  if (rec && !recWas) { hrTipUntil = now + 12000; hrBanner(window.__nativeGps ? "Enregistrement lancé. Il continue écran verrouillé ; ne ferme pas l’application." : "Enregistrement lancé : garde l’écran allumé et cette page au premier plan, sinon Android fige la mesure.", false); }
   if (!rec && recWas) { $("hrLost").hidden = true; $("hrLost").dataset.sticky = ""; hrLostOn = false; }
   recWas = !!rec;
   if (rec && setup.keep) startKeep(); else if (!rec || !setup.keep) stopKeep();
@@ -8734,8 +9016,7 @@ async function watchdogStep() {
   } finally { watchdog.busy = false; }
 }
 function recClockLabel() {
-  var b = $("btnRec"); if (!b || !rec) return; var t = clock((Date.now() - rec.meta.startMs) / 1000);
-  b.innerHTML = "■ Arrêter · " + t;
+  var b = $("btnRec"); if (!b || !rec) return; b.innerHTML = recWords();
 }
 setInterval(function () { try { watchdogStep(); recClockLabel(); } catch (e) { quiet(e); } }, 5000);
 setInterval(function () { try { recClockLabel(); } catch (e) { quiet(e); } }, 1000);
@@ -9336,7 +9617,7 @@ function renderChoix() {
 }
 function sportGo() { // gros bouton : connecter, démarrer, terminer
   var b = $("spGo"), ok = ready(), mus = setup.activity === "muscu"; if (!b) return;
-  b.hidden = mus && ok; var t = rec ? "■ Terminer" : ok ? "▶ Démarrer" : "Connecter le capteur", c = (rec ? "btn-danger" : "btn-main") + " sp-go"; if (b.textContent !== t) b.textContent = t; if (b.className !== c) b.className = c;
+  b.hidden = mus && ok; var t = rec ? "■ Terminer" : ok ? (sportOf(setup.activity).gps ? "▶ Partir" : "▶ Démarrer") : "Connecter le capteur", c = (rec ? "btn-danger" : "btn-main") + " sp-go"; if (b.textContent !== t) b.textContent = t; if (b.className !== c) b.className = c; $("spSans").hidden = rec || ok || !sportOf(setup.activity).gps;
   var m = rec ? sportOf(rec.meta.activity).n + " en cours" : ok ? "" : "La FC vient du capteur ou de la montre. Tu peux préparer la séance avant de le connecter."; if ($("spState").textContent !== m) $("spState").textContent = m;
 }
 function pickSport(id) {
@@ -9353,7 +9634,7 @@ async function sportStart() {
   if (rec) { if (confirm("Terminer la séance ?")) { await recStop(); renderChoix(); } return; }
   if (!ready()) return connect();
   unlockAudio(); await recStart(setup.activity === "jour" ? "autre" : setup.activity); if (!rec) return;
-  setup.recent = sportRecent(setup.recent, setup.activity); saveSetup(); renderChoix(); if (setup.activity !== "muscu") setTab("live");
+  setup.recent = sportRecent(setup.recent, setup.activity); saveSetup(); renderChoix(); if (setup.activity !== "muscu") setTab("live"); if (gps.on && setup.activity !== "jour") mrOpen();
 }
 (function () {
   var names = Object.keys(SPORTS).filter(function (k) { return !SPORTS[k].page; }), opt = function (k) { return '<option value="' + k + '">' + esc(SPORTS[k].n) + "</option>"; };
@@ -10484,7 +10765,7 @@ setTab("today");
     get: function () { return tab; }, set: function (t) { _st(t); }, ok: function (t) { return !!$("page-" + t) && tabOn(t); },
     busy: function () { return !!(rec || echo.run || (window.guided && window.guided.state().g)); },
     layer: function () {
-      if (salle.el) { salleClose(); return true; } if (arc.box) { arcClose(); return true; } if (ef.box) { ef.want = false; efClose(); return true; }
+      if ($("secours")) { clearInterval($("secours").timer); $("secours").remove(); return true; } if (mrBack()) return true; if (salle.el) { salleClose(); return true; } if (arc.box) { arcClose(); return true; } if (ef.box) { ef.want = false; efClose(); return true; }
       var m = document.querySelector("details.more[open]"); if (m) { m.open = false; return true; } return false;
     }
   });

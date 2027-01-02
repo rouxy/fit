@@ -22,6 +22,8 @@ public class BleService extends Service {
     private PowerManager.WakeLock wake;
     private long startMs;
 
+    private long wakeAt;
+
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
@@ -36,12 +38,12 @@ public class BleService extends Service {
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE); else startForeground(ID, n);
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
-        try { if (wake == null) { wake = ((PowerManager) getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "polar:ble"); wake.acquire(5 * 60 * 60 * 1000L); } } catch (Exception e) { /* sans verrou */ }
+        try { if (wake == null) { wake = ((PowerManager) getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "polar:ble"); wake.setReferenceCounted(false); wake.acquire(3 * 60 * 60 * 1000L); wakeAt = System.currentTimeMillis(); } } catch (Exception e) { /* sans verrou */ }
         BleHub.MAIN.removeCallbacks(tick); BleHub.MAIN.postDelayed(tick, 5000);
         return START_NOT_STICKY;
     }
 
-    private final Runnable tick = new Runnable() { @Override public void run() { refresh(); BleHub.MAIN.postDelayed(this, 5000); } };
+    private final Runnable tick = new Runnable() { @Override public void run() { try { if (wake != null && System.currentTimeMillis() - wakeAt > 60 * 60 * 1000L) { wake.acquire(3 * 60 * 60 * 1000L); wakeAt = System.currentTimeMillis(); } } catch (Exception e) { /* sans verrou */ } refresh(); BleHub.MAIN.postDelayed(this, 5000); } };
 
     private Notification build() {
         Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);

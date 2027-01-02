@@ -144,13 +144,14 @@
 
 
   // ---- GPS natif : service au premier plan, points rejoués à la page avec leur heure (navigator.geolocation.watchPosition) ----
-  var NG = C.Plugins.NativeGps || C.registerPlugin("NativeGps"), gwatch = {}, gnext = 0, gseq = 0, gOn = false, gBusy = false, gStarting = false;
-  window.__nativeGps = true; window.__nativeV = 2; // 2 : le pont ne renvoie que les nouveautés
+  var NG = C.Plugins.NativeGps || C.registerPlugin("NativeGps"), gwatch = {}, gnext = 0, gseq = 0, gOn = false, gBusy = false, gStarting = false, gKept = false, gOrphan = 0;
+  window.__nativeGps = true; window.__nativeV = 3; // 2 : le pont ne renvoie que les nouveautés ; 3 : positions poussées à la page, GPS gardé si elle se recharge
   function gAny() { for (var k in gwatch) return true; return false; }
   function gFail(code, msg) { var cb = []; for (var k in gwatch) cb.push(gwatch[k]); gwatch = {}; gOn = false; cb.forEach(function (w) { try { if (w.err) w.err({ code: code, message: msg }); } catch (x) { console.error(x); } }); }
   function gStart() {
     if (gOn || gStarting) return; gStarting = true;
-    NG.start().then(function (r) { gseq = r.next || 0; gOn = true; gStarting = false; if (!gAny()) gStop(); }, function (e) {
+    try { FS.requestPermissions().catch(function () {}); } catch (x) { /* notification facultative */ }
+    NG.start().then(function (r) { gseq = gKept && r.first ? r.first : r.next || 0; gKept = false; clearTimeout(gOrphan); gOn = true; gStarting = false; if (!gAny()) gStop(); }, function (e) {
       gStarting = false; var m = e && e.message || String(e);
       if (/permission/i.test(m)) gFail(1, "permission refusée"); else if (/desactive/i.test(m)) gFail(2, "GPS désactivé dans les réglages du téléphone"); else gFail(2, m);
     });
@@ -164,14 +165,19 @@
         var pos = { coords: { latitude: f.lat, longitude: f.lon, altitude: f.alt, accuracy: f.acc === null ? 9999 : f.acc, altitudeAccuracy: null, heading: f.brg, speed: f.spd }, timestamp: f.t };
         fake = f.t; try { for (var k in gwatch) { try { gwatch[k].ok(pos); } catch (x) { console.error(x); } } } finally { fake = null; }
       });
-      gseq = r.next;
+      gseq = r.next; window.__gpsOff = !!r.off;
       if (r.stopped && gOn) gFail(2, r.stopped === "notification" ? "GPS arrêté depuis la notification" : "Le GPS n’a pas pu démarrer");
     }, function () {}).then(function () { gBusy = false; });
   }
   setInterval(gPump, 500);
   // GPS resté actif d'une page précédente, ou page quittée : personne ne lit plus les points, on l'arrête
-  NG.stop().catch(function () {});
-  window.addEventListener("pagehide", function () { if (gOn || gStarting) { gwatch = {}; gStop(); } });
+  // … sauf pendant une séance : la page a laissé un repère, le GPS continue et ses positions attendent la reprise (3 minutes au plus sans page pour les lire)
+  function gGarde() { try { var t = +localStorage.getItem("perflab-gps-garde"); return t > 0 && realNow() - t < 60000; } catch (x) { return false; } }
+  if (gGarde()) { gKept = true; gOrphan = setTimeout(function () { if (!gOn && !gStarting) { gKept = false; NG.stop().catch(function () {}); } }, 180000); } else NG.stop().catch(function () {});
+  window.addEventListener("pagehide", function () { if (gOn || gStarting) { gwatch = {}; if (gGarde()) gOn = false; else gStop(); } });
+  // une position ou une mesure vient d'arriver : on la lit tout de suite, sans attendre une minuterie ralentie écran verrouillé
+  try { if (NG.addListener) NG.addListener("fix", function () { gPump(); }); if (NB.addListener) NB.addListener("ev", function () { pump(); }); } catch (x) { /* ancienne application : minuteries seules */ }
+  window.__gpsInfo = function (t) { if (NG.info) NG.info({ text: String(t || "").slice(0, 120) }).catch(function () {}); };
   document.addEventListener("visibilitychange", function () { if (!document.hidden) gPump(); });
   var geoOrig = navigator.geolocation, gid = 0;
   var geo = {
