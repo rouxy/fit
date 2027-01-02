@@ -222,7 +222,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
   function dayText(d) {
     if (d.dl) return d.dl === 1 ? "Allègement en cours : −1 série, charges −10 %." : ""; if (d.off) return "Adaptation du jour désactivée dans Live.";
     var t = d.lvl === "low" ? "Récupération incomplète : −1 série et −10 % si tu t’entraînes." : d.lvl === "mid" ? "Récupération à surveiller : charges −5 %." : "";
-    if (d.sh === 2) return "Épaule douloureuse : pas de musculation du haut du corps aujourd’hui."; if (d.sh) t += (t ? " " : "") + "Épaule sensible : tractions et pompes sans lest, ni élévations ni swings."; return t;
+    if (d.sick) return "Tu as noté « malade » aujourd’hui : pas de séance."; if (d.sh === 2) return "Épaule douloureuse : pas de musculation du haut du corps aujourd’hui."; if (d.sh) t += (t ? " " : "") + "Épaule sensible : tractions et pompes sans lest, ni élévations ni swings."; return t;
   }
 
   function link(cls, href, txt, sub) { var a = el("a", cls); a.href = href; if (sub) { a.appendChild(el("span", null, txt)); a.appendChild(el("small", null, sub)); } else a.textContent = txt; return a; }
@@ -231,8 +231,8 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     var box = $("now"); box.textContent = "";
     var key = nextKey(), nm = NAMES[key];
     var run = RUN && typeof RUN === "object" ? RUN : null;
-    var tp = !run && planToday(), day = today(), pain = !run && day && day.sh === 2 && !day.off, rest = !run && (pain || (tp && tp.k !== "muscu" && tp.k !== "done")); // le titre et le gros bouton suivent l'avis du jour
-    var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : pain ? "Repos du haut du corps" : rest ? String(tp.t) : "Prochaine : " + nm[0])); if (!rest) h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
+    var tp = !run && planToday(), day = today(), pain = !run && day && (day.sh === 2 || day.sick) && !day.off, rest = !run && (pain || (tp && tp.k !== "muscu" && tp.k !== "done")); // le titre et le gros bouton suivent l'avis du jour
+    var h = el("div", "nm"); h.appendChild(el("p", "big", run ? "Séance en cours" : pain ? (day.sick ? "Repos : malade" : "Repos du haut du corps") : rest ? String(tp.t) : "Prochaine : " + nm[0])); if (!rest) h.appendChild(el("span", "tag", run ? String(run.name || nm[0]).slice(0, 30) : nm[1])); box.appendChild(h);
     var sub = "";
     if (run) sub = "Une séance guidée est en cours sur cet appareil.";
     else if (SUM && SUM.last) sub = "Dernière activité : " + SUM.last.n + ", " + dayFr(SUM.last.d) + ".";
@@ -244,7 +244,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
       if (!pain && Array.isArray(day.ex) && day.ex.length) box.appendChild(el("p", "sub", day.ex.map(function (x) { return String(x.n) + " " + fr(+x.l, +x.l % 1 ? 1 : 0) + " kg × " + x.s + " séries"; }).join(" · ")));
     }
     var r = el("div", "row");
-    if (rest) { var ec = tp && tp.k === "echo" && !pain; r.appendChild(link("btn main", ec ? "polar.html#go=echo" : "polar.html#go=free", ec ? "▶ Echo Bike" : "▶ Marcher")); r.appendChild(link("btn", "polar.html#go=plan", "Voir " + nm[0])); }
+    if (rest) { var ec = tp && tp.k === "echo" && !pain; if (!(day && day.sick)) r.appendChild(link("btn main", ec ? "polar.html#go=echo" : "polar.html#go=free", ec ? "▶ Echo Bike" : "▶ Marcher")); r.appendChild(link("btn", "polar.html#go=plan", "Voir " + nm[0])); }
     else { r.appendChild(link("btn main", "polar.html#go=" + (run ? "plan" : "start"), run ? "▶ Reprendre" : "▶ Démarrer")); r.appendChild(link("btn", "polar.html#go=plan", "Voir la séance")); }
     box.appendChild(r);
     var t = $("tiles"); t.textContent = "";
@@ -275,7 +275,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
   function renderGauge(w, tj) {
     var g = $("gauge"); g.textContent = ""; g.hidden = !(w && w.kg != null && w.start != null && w.target != null && w.start > w.target); if (g.hidden) return;
     var done = Math.max(0, Math.min(1, (w.start - w.kg) / (w.start - w.target))), left = Math.max(0, w.kg - w.target);
-    var t = el("p", "txt"); t.textContent = left > 0 ? "Encore " + fr(left, 1) + " kg jusqu’à " + fr(w.target, 1) + " kg" + (tj && tj.eta ? " · vers le " + dayFr(tj.eta) : "") : "Objectif atteint";
+    var t = el("p", "txt"); t.textContent = left > 0 ? "Encore " + fr(left, 1) + " kg jusqu’à " + fr(w.target, 1) + " kg" + (tj && tj.when ? " · " + String(tj.when) : "") : "Objectif atteint";
     var bar = el("div", "bar"); bar.setAttribute("role", "img"); bar.setAttribute("aria-label", Math.round(done * 100) + " % du chemin parcouru");
     var f = el("div", "fill"); f.style.width = (done * 100) + "%"; var pin = el("div", "pin"); pin.style.left = (done * 100) + "%"; bar.appendChild(f); bar.appendChild(pin);
     var e = el("div", "ends"); e.appendChild(el("span", null, fr(w.start, 1) + " kg")); e.appendChild(el("span", null, fr(w.target, 1) + " kg"));
@@ -285,7 +285,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.ib:focus-visible,.t
     var s = $("stats"); s.textContent = ""; var st = $("stamp"); st.textContent = "";
     if (!SUM) { var p = el("p", "muted", "Ouvre Suivi une fois sur cet appareil pour afficher ici tes chiffres du jour."); p.style.gridColumn = "1/-1"; s.appendChild(p); return; }
     var w = SUM.weight || {}; renderGauge(modOn("corps") ? w : null, SUM.traj);
-    var TJ = SUM.traj || null, wsub = TJ && TJ.st === "ok" && TJ.eta ? "objectif vers le " + dayFr(TJ.eta) + " · " + (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : w.perWeek != null ? (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : (w.target ? "objectif " + fr(w.target, 1) + " kg" : "");
+    var TJ = SUM.traj || null, wsub = TJ && TJ.st === "ok" && TJ.when ? "objectif " + String(TJ.when) + " · " + (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : w.perWeek != null ? (w.perWeek > 0 ? "+" : "−") + fr(Math.abs(w.perWeek), 2) + " kg/sem" : (w.target ? "objectif " + fr(w.target, 1) + " kg" : "");
     if (modOn("corps")) s.appendChild(stat("Poids", w.kg != null ? fr(w.kg, 1) : "—", w.kg != null ? "kg" : "", (w.d ? dayFr(w.d) + " · " : "") + wsub, "suivi.html#weight"));
     var r = SUM.ready, dy = today(); if (dy && dy.known) r = { level: { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[dy.lvl], flags: dy.why }; if (modOn("corps")) s.appendChild(stat("Prêt à s’entraîner", r ? String(r.level) : "—", "", r ? (r.flags && r.flags[0] ? String(r.flags[0]).slice(0, 48) : "indicateurs corrects") : "pas assez de données", "suivi.html#readiness", r && /incompl|surveiller/i.test(String(r.level))));
     var n = SUM.nutri; if (modOn("nutrition")) s.appendChild(stat("Nutrition", n && n.n ? fr(n.k) : "—", n && n.n ? "kcal" : "", n && n.n ? "protéines " + fr(n.p) + " g (cible " + n.tp[0] + "–" + n.tp[1] + ")" : "aucun repas saisi aujourd’hui", "suivi.html#nutrition"));
