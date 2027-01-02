@@ -1245,8 +1245,8 @@ button>.ico.ico,.btn-sm>.ico.ico{width:20px;height:20px}.fs-btn{display:grid;pla
 body.barre-on .sidebar,body.barre-on nav[role=tablist]#mainNav,body.barre-on .sbrand,body.barre-on .sfoot{display:none!important}
 body.barre-on #modeSw,body.barre-on #homeLink{display:none!important}
 body.barre-on #gearLink{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-left:auto;border:1px solid var(--line,var(--c-475569));border-radius:50%;color:inherit}#gearLink svg{min-height:0!important;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-body.e-run:not(.nav-peek-on) #barre,body.g-run:not(.nav-peek-on) #barre{display:none}
-body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}body.barre-on.e-run,body.barre-on.g-run{padding-bottom:20px}
+body.e-run:not(.nav-peek-on) #barre,body.g-run:not(.nav-peek-on) #barre,body.gps-run:not(.nav-peek-on) #barre{display:none}
+body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}body.barre-on.e-run,body.barre-on.g-run,body.barre-on.gps-run:not(.nav-peek-on){padding-bottom:20px}
 }
 @media (max-height:520px) and (pointer:coarse) and (min-width:761px){body.barre-on{padding-left:14px!important;padding-right:14px!important}#barre{height:50px;padding:3px 6px}#barre a{flex-direction:row;gap:8px;min-height:44px}}
 :root[data-style="air"] #barre{border-top:3px solid var(--edge);background:var(--sidebar)}:root[data-style="air"] #barre a{color:var(--ink);font-weight:700}:root[data-style="air"] #barre a[aria-current]{background:var(--inv);color:var(--invt)}:root[data-style="air"] #gearLink{border:2px solid var(--edge);border-radius:12px;background:var(--panel2)}:root[data-style="air"][data-theme="light"] #gearLink{background:#fff}
@@ -1543,7 +1543,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.2.2";
+var APP_VERSION = "7.3";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2941,12 +2941,19 @@ function carteHorsLigneUI(carte, host) {
   draw();
 }
 
+async function tuileAgrandie(fond, c) {
+  for (var k = 1; k <= 5 && c.z - k >= 8; k++) {
+    var n = Math.pow(2, k), b = await TuilesCache.get(cleTuile(fond, c.z - k, Math.floor(c.x / n), Math.floor(c.y / n))); if (!b) continue;
+    var im = await createImageBitmap(b), w = im.width / n, cv = document.createElement("canvas"); cv.width = cv.height = 256; var x = cv.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, (c.x % n) * w, (c.y % n) * w, w, w, 0, 0, 256, 256); return new Promise(function (ok) { cv.toBlob(ok); });
+  } return null;
+}
 // Couche : lit d'abord le cache, sinon charge la tuile normalement (sans CORS, donc sans bloquer l'affichage)
 var CoucheTuiles = typeof Leaf !== "undefined" && Leaf.TileLayer ? Leaf.TileLayer.extend({
   createTile: function (c, done) {
     var img = document.createElement("img"), self = this; img.alt = ""; img.setAttribute("role", "presentation");
     img.onload = function () { if (img._blob) { URL.revokeObjectURL(img._blob); img._blob = null; } done(null, img); };
-    img.onerror = function (e) { done(e, img); };
+    // sans réseau au-delà du zoom enregistré : on agrandit le morceau utile d'une tuile plus large
+    var large = false; img.onerror = function (e) { if (img._blob) { URL.revokeObjectURL(img._blob); img._blob = null; } if (large) return done(e, img); large = true; tuileAgrandie(self.options.fond, c).then(function (b) { if (!b) return done(e, img); img._blob = URL.createObjectURL(b); img.src = img._blob; }, function () { done(e, img); }); };
     TuilesCache.get(cleTuile(self.options.fond, c.z, c.x, c.y)).then(function (b) { if (b) { img._blob = URL.createObjectURL(b); img.src = img._blob; } else img.src = self.getTileUrl(c); });
     return img;
   }
@@ -2974,7 +2981,7 @@ function Carte(el, opts) {
     });
     self.map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     Leaf.control.scale({ metric: true, imperial: false }).addTo(self.map);
-    self.map.on("dragstart", function () { self.follow = false; });
+    self.map.on("dragstart drag zoomstart", function () { if (self.follow === false) self.dragAt = Date.now(); }); self.map.on("dragstart", function () { self.follow = false; self.dragAt = Date.now(); });
     self.group = Leaf.layerGroup().addTo(self.map);
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(function () { if (el.clientWidth) { self.map.invalidateSize(); if (self.bounds && !self.moved) self.fit(); } }).observe(el);
     self.map.on("dragstart zoomstart", function () { if (self.bounds && !self.fitting) self.moved = true; });
@@ -3032,6 +3039,7 @@ Carte.prototype.liveDraw = function () {
   // le tracé est découpé : seul le dernier morceau est redessiné, la carte reste fluide après des heures
   var L = this.liveLine.getLatLngs(); if (L.length > 300) { this.liveLine = Leaf.polyline([L[L.length - 1]], { color: "#e11d48", weight: 5, opacity: 0.9, interactive: false }).addTo(this.map); (this.liveParts = this.liveParts || []).push(this.liveLine); L = this.liveLine.getLatLngs(); }
   this.liveLine.setLatLngs(L.concat(P)); this.liveDot.setLatLng(ll); if (typeof acc === "number") { this.liveAcc.setLatLng(ll); this.liveAcc.setRadius(Math.max(3, acc)); }
+  if (this.follow === false && Date.now() - (this.dragAt || 0) > 15000) this.follow = true; // carte déplacée à la main : elle revient sur toi après 15 s
   if (this.follow !== false) this.map.panTo(ll, { animate: P.length < 3 });
 };
 Carte.prototype.liveReset = function () { if (!this.ok) return; (this.liveGaps || []).concat(this.liveParts || []).forEach(function (l) { this.map.removeLayer(l); }, this); this.liveGaps = []; this.liveParts = []; this.liveLast = null; this.livePend = []; this.liveDrawn = false; ["liveLine", "liveDot", "liveAcc"].forEach(function (k) { if (this[k]) { this.map.removeLayer(this[k]); this[k] = null; } }, this); };
@@ -6048,7 +6056,7 @@ var rw=reviewData();if(rw.tw)o.push("","Équilibre estimé (niveau de kcal noté
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "7.2.2" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "7.3" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
