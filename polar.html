@@ -1874,7 +1874,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.6";
+var APP_VERSION = "7.7";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -3129,6 +3129,14 @@ function echoReco(c) {
 function echoKcal(joules, durS, pedS, kg) {
   if (!(joules > 0) || !(durS > 0) || !(kg >= 35 && kg <= 250)) return null;
   return Math.round((10.8 * joules / 60 + 3.5 * kg * Math.min(pedS, durS) / 60 + 3.5 * kg * durS / 60) * 0.0049);
+}
+
+/* Même chiffre dans Live et dans Suivi : courbe à 5 s (pauses retirées), kettlebell à 8 MET dont 1 de repos déjà compté */
+function echoSerie5(t, p) { var n = Math.floor(t[t.length - 1]) + 1, o = [], j = 0, last = 0, s = 0, k = 0; for (var i = 0; i < n; i++) { while (j < t.length && t[j] <= i) { last = p[j]; j++; } s += last; k++; if (k === 5 || i === n - 1) { o.push(Math.round(s / k)); s = k = 0; } } return o; }
+function echoKcalSerie(serie, dur, kbS, kg) { var j = 0, ped = 0; serie.forEach(function (w) { j += w * 5; if (w > 10) ped += 5; }); var k = echoKcal(j, dur, ped, kg); return k ? Math.round(k + 7 * 3.5 * kg / 200 * kbS / 60) : null; }
+function echoKcalFlux(t, p, dur, marks, kg) {
+  if (!t.length) return null; p = p.map(function (x) { return x > 0 ? x : 0; }); var Z = echoPauses(marks || []); if (Z.length) { var c = echoCut(Z, t, [p]); if (!c.t.length) return null; t = c.t; p = c.cols[0]; dur = echoEnd(Z, dur); }
+  var m = echoCutMarks(Z, marks || []).filter(function (x) { return /^echo_/.test(x.label); }).sort(function (a, b) { return a.t - b.t; }), kb = echoPhases(m, t[t.length - 1]).reduce(function (a, x) { return a + (x.k === "kb" ? Math.round(x.to - x.t) : 0); }, 0); return echoKcalSerie(echoSerie5(t, p), Math.round(dur), kb, kg);
 }
 
 /* Aperçu d'une séance en barres : largeur = durée, hauteur = puissance visée, trait = ta référence */
@@ -6315,7 +6323,7 @@ function renderEcho() {
   $("echoGo").textContent = r ? "■ Terminer" : "▶ Démarrer"; $("echoGo").className = r ? "btn-danger" : "btn-main"; $("echoLap").hidden = !r; $("echoBig").hidden = !r; $("echoProg").disabled = $("echoRef").disabled = !!r;
   $("page-echo").classList.toggle("running", !!r); document.body.classList.toggle("e-run", !!r); $("echoNoBike").hidden = on; $("echoLive").hidden = !on && !r;
   var txt = function (v, d) { return v === null || v === undefined ? "--" : fr(v, d || 0); };
-  $("echoW").textContent = txt(w === null ? null : Math.round(w)); $("echoCad").textContent = txt(p.cad); $("echoSpd").textContent = txt(p.speed, 1); $("echoDist").textContent = txt(p.dist === undefined || p.dist === null ? null : p.dist / 1000, 2); $("echoKcal").textContent = txt(p.kcal);
+  $("echoW").textContent = txt(w === null ? null : Math.round(w)); $("echoCad").textContent = txt(p.cad); $("echoSpd").textContent = txt(p.speed, 1); $("echoDist").textContent = txt(p.dist === undefined || p.dist === null ? null : p.dist / 1000, 2); bikeKcalShow("echoKcal", p.kcal);
   var z = hr === null ? -1 : zoneIndex(hr, zoneBounds(profile)); $("echoHr").textContent = hr === null ? "--" : hr; $("echoZone").textContent = z < 0 ? "pas de FC" : ZONES[z].name; $("echoZone").style.color = z < 0 ? "" : ZONES[z].color;
   // Bandeau de phase
   var banner = $("echoPhase"), kd = ph ? ECHO_KIND[ph.kind] : null;
@@ -9232,17 +9240,22 @@ function renderBike() {
   var any = live && live.bT && live.bT.length; $("bikeCard").hidden = !any && !bikeOn(); if ($("bikeCard").hidden) return;
   var now = Date.now(), L2 = bike.last, fresh = L2 && now - L2.now < 6000, p = fresh ? L2.p : {}, txt = function (v, d) { return v === null || v === undefined ? "--" : fr(v, d || 0); };
   $("bkPow").textContent = txt(p.power); $("bkCad").textContent = txt(p.cad); $("bkSpd").textContent = txt(p.speed, 1);
-  $("bkDist").textContent = txt(p.dist === null || p.dist === undefined ? null : p.dist / 1000, 2); $("bkKcal").textContent = txt(p.kcal);
+  $("bkDist").textContent = txt(p.dist === null || p.dist === undefined ? null : p.dist / 1000, 2); bikeKcalShow("bkKcal", p.kcal);
   var avg = any ? bikeAvg(live.bP) : null; $("bkNote").textContent = bike.state === "reconnecting" ? "Reconnexion du vélo…" : !fresh && bikeOn() ? "En attente de données : pédale. " + (bike.frames ? bike.frames + " trame(s) reçue(s), dernière : " + bike.raw + (bike.err ? " (erreur : " + bike.err + ")" : "") : "Aucune trame reçue de la console.") : avg !== null ? "Puissance moyenne depuis le début : " + fr(avg) + " W." : "";
 }
+// Calories estimées comme dans Suivi (puissance, durée, poids du jour) ; sans poids connu, celles de la console, et c'est écrit
+function bikeKg() { var s = jget("perflab-summary", null), k = s && s.weight && +s.weight.kg; return k >= 35 && k <= 250 ? k : null; }
+var bikeKc = { at: 0, v: null };
+function bikeKcal() { var n = Date.now(), L = live, kg = bikeKg(); if (!kg || !L || !L.bT || !L.bT.length || !(rec || echo.run)) return null; if (n - bikeKc.at > 1900 || n < bikeKc.at) bikeKc = { at: n, v: echoKcalFlux(L.bT, L.bP, (n - L.startMs) / 1000, L.markers, kg) }; return bikeKc.v; }
+function bikeKcalShow(id, cons) { var k = bikeKcal(), e = $(id); e.textContent = k !== null ? "≈ " + fr(k) : cons === null || cons === undefined ? "--" : fr(cons); e.nextElementSibling.textContent = k !== null ? "kcal" : "kcal (console)"; }
 // Résumé d'une séance enregistrée
 function bikeTotal(a) { var tot = 0, prev = 0; a.forEach(function (x) { if (x < prev) { tot += prev; prev = x; } else prev = x; }); return tot + prev; }
 function bikeSummary(S) {
   var st = S.streams.velo; if (!st) return "";
   var n = st.t.length, v = function (k) { var a = []; for (var i = 0; i < n; i++) if (st.cols[k][i] !== NA) a.push(st.cols[k][i]); return a; }, avg = function (a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
-  var pw = v(0).filter(function (x) { return x >= 0; }), cd = v(1), ds = v(3), ke = v(4), pedal = pw.filter(function (x) { return x > 10; });
+  var pw = v(0).filter(function (x) { return x >= 0; }), cd = v(1), ds = v(3), ke = v(4), est = bikeKg() && S.meta ? echoKcalFlux(Array.from(st.t), Array.from(st.cols[0]), S.meta.durationS || st.t[n - 1], S.meta.markers, bikeKg()) : null, pedal = pw.filter(function (x) { return x > 10; });
   var peak = function (sec) { var best = 0; for (var i = 0; i + 1 < pw.length; i++) { var s = 0, k = 0; for (var j = i; j < pw.length && k < sec; j++, k++) s += pw[j]; if (k >= sec && s / k > best) best = s / k; } return best; };
-  return '<h3>Vélo (Echo Bike)</h3><div class="figs"><div><span class="kpi mid">' + (pedal.length ? fr(avg(pedal)) : "--") + '</span> <span class="unit">W moyens en pédalant</span></div><div><span class="kpi mid">' + (pw.length ? fr(Math.max.apply(null, pw)) : "--") + '</span> <span class="unit">W max</span></div><div><span class="kpi mid">' + (pw.length >= 10 ? fr(peak(10)) : "--") + '</span> <span class="unit">W max sur 10 s</span></div><div><span class="kpi mid">' + (cd.length ? fr(avg(cd.filter(function (x) { return x > 0; })) / 10) : "--") + '</span> <span class="unit">tr/min moyen</span></div><div><span class="kpi mid">' + (ds.length ? fr(bikeTotal(ds) / 1000, 2) : "--") + '</span> <span class="unit">km</span></div><div><span class="kpi mid">' + (ke.length ? fr(bikeTotal(ke)) : "--") + '</span> <span class="unit">kcal (console)</span></div></div>' + echoRecap(S);
+  return '<h3>Vélo (Echo Bike)</h3><div class="figs"><div><span class="kpi mid">' + (pedal.length ? fr(avg(pedal)) : "--") + '</span> <span class="unit">W moyens en pédalant</span></div><div><span class="kpi mid">' + (pw.length ? fr(Math.max.apply(null, pw)) : "--") + '</span> <span class="unit">W max</span></div><div><span class="kpi mid">' + (pw.length >= 10 ? fr(peak(10)) : "--") + '</span> <span class="unit">W max sur 10 s</span></div><div><span class="kpi mid">' + (cd.length ? fr(avg(cd.filter(function (x) { return x > 0; })) / 10) : "--") + '</span> <span class="unit">tr/min moyen</span></div><div><span class="kpi mid">' + (ds.length ? fr(bikeTotal(ds) / 1000, 2) : "--") + '</span> <span class="unit">km</span></div><div><span class="kpi mid">' + (est ? "≈ " + fr(est) : ke.length ? fr(bikeTotal(ke)) : "--") + '</span> <span class="unit">kcal' + (est ? ke.length ? " (console " + fr(bikeTotal(ke)) + ")" : "" : " (console)") + '</span></div></div>' + echoRecap(S);
 }
 function initBike() { var b = $("btnBike"); if (b) b.onclick = function () { return connectBike(); }; renderBike(); }
 
