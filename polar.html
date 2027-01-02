@@ -1393,6 +1393,11 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 .prep a.btn-sm{border:1px solid var(--line,rgba(139,147,161,.5));border-radius:12px;padding:0 14px;min-height:44px}
 @media(max-width:560px){#pcBox{display:grid;grid-template-columns:1fr 1fr;gap:10px}#pcBox label{grid-column:1/-1}#pcBox .btn-sm{width:100%;margin:0;white-space:normal;line-height:1.25}#pcBox [hidden]{display:none}}
 
+/* V7.6 : tracer un itinéraire */
+.tr-ed .mr-ban{min-height:88px;padding:8px 14px 8px 8px}#marche #trX{flex:none;width:52px;height:52px;padding:0;font-size:32px;line-height:1;border:0;background:transparent;color:inherit;box-shadow:none}.tr-ed .mr-ban span{font-size:15px;line-height:1.3}
+.tr-pt{display:grid;place-items:center}.tr-pt i{width:16px;height:16px;border-radius:50%;background:#7c3aed;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}.tr-a i{width:20px;height:20px;background:#16a34a}.tr-z i{width:20px;height:20px;background:#dc2626}
+#marche .tr-up{position:absolute;left:12px;top:12px;z-index:900;min-height:48px;padding:0 16px;font-size:16px;font-weight:700;background:var(--mpan);color:var(--c-f1f5f9);border:var(--mbo);border-radius:var(--mr)}.tr-lieu{display:grid;gap:6px;font-size:16px}.tr-lieu input{min-height:52px;font-size:18px;width:100%;box-sizing:border-box}#marche .mr-feuille>button.m{background:var(--ma);color:var(--mon);align-items:center}#marche #trFerme{align-items:center;background:transparent}#marche button:disabled{opacity:.45}
+
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
    Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
@@ -1635,7 +1640,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
         <p class="muted">Les services reçoivent une position arrondie à environ 1 km. Sources : portails Geotrek des parcs et départements partenaires, et © les contributeurs d’OpenStreetMap (ODbL). Relief : IGN. Une fiche ne dit rien des fermetures ni de l’état du sentier : renseigne-toi avant de partir.</p>
       </details>
       <details id="pcWrap"><summary>Parcours ou fantôme</summary>
-      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" title="Envoie le tracé à l’IGN pour obtenir l’altitude du terrain" hidden>Ajouter le relief (IGN)</button><button class="btn-sm btn-outline" id="pcCarte" hidden>Carte du parcours hors ligne</button><button class="btn-sm btn-outline" id="pcCr" title="Demande à OpenStreetMap les chemins de la zone" hidden>Ajouter les croisements</button><button class="btn-sm btn-outline" id="pcKeep" hidden>Garder ce parcours</button><button class="btn-sm btn-outline" id="pcCmp" hidden>Comparer mes sorties</button></div>
+      <div class="opts" id="pcBox"><label>Parcours ou fantôme<select id="pcSel"><option value="">Aucun</option></select></label><button class="btn-sm btn-outline" id="pcTrace">Tracer un itinéraire</button><button class="btn-sm btn-outline" id="pcFile">Charger un fichier GPX / TCX</button><input type="file" id="pcInput" accept=".gpx,.tcx,.xml,application/gpx+xml" hidden><button class="btn-sm btn-outline" id="pcClear" hidden>Retirer</button><button class="btn-sm btn-outline" id="pcAlt" title="Envoie le tracé à l’IGN pour obtenir l’altitude du terrain" hidden>Ajouter le relief (IGN)</button><button class="btn-sm btn-outline" id="pcCarte" hidden>Carte du parcours hors ligne</button><button class="btn-sm btn-outline" id="pcCr" title="Demande à OpenStreetMap les chemins de la zone" hidden>Ajouter les croisements</button><button class="btn-sm btn-outline" id="pcKeep" hidden>Garder ce parcours</button><button class="btn-sm btn-outline" id="pcCmp" hidden>Comparer mes sorties</button></div>
       <p class="muted" id="crMsg" role="status"></p><div id="cmpOut" role="status"></div>
       <details id="mpBox"><summary id="mpSum">Mes parcours</summary><div id="mpOut"></div></details>
       <label class="check"><input type="checkbox" id="pcTurns" checked> Indications de virage (voix, son ou vibration selon « Alertes »)</label>
@@ -1869,7 +1874,7 @@ body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + e
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.5";
+var APP_VERSION = "7.6";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -4852,12 +4857,12 @@ function routePointsOf(text) {
   if (pts.length < 5) throw new Error("moins de 5 positions dans ce fichier");
   var nm = all(doc, "name")[0]; return { points: pts, name: nm ? nm.textContent.trim().slice(0, 60) : "" };
 }
-function routeToStore(r) { return { x: r.turnsR ? { t: r.turns, r: r.turnsR, poi: r.poi || [] } : undefined, name: r.name, src: r.src, ign: r.ign ? 1 : 0, s: r.hasTime ? r.pts.map(function (q) { return Math.round(10 * (q.tt - (q.tm === undefined ? q.t : q.tm))) / 10; }) : undefined, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round((q.tt === undefined ? q.t : q.tt) * 10) / 10].concat(q.alt === null ? [] : [Math.round(q.alt * 10) / 10]); }) }; }
+function routeToStore(r) { return { tr: r.tr || undefined, x: r.turnsR ? { t: r.turns, r: r.turnsR, poi: r.poi || [] } : undefined, name: r.name, src: r.src, ign: r.ign ? 1 : 0, s: r.hasTime ? r.pts.map(function (q) { return Math.round(10 * (q.tt - (q.tm === undefined ? q.t : q.tm))) / 10; }) : undefined, p: r.pts.map(function (q) { return [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, q.t === null ? null : Math.round((q.tt === undefined ? q.t : q.tt) * 10) / 10].concat(q.alt === null ? [] : [Math.round(q.alt * 10) / 10]); }) }; }
 function routeCroise(r, x) { if (!x || !Array.isArray(x.t) || !Array.isArray(x.r)) return r; r.turns = x.t; r.turnsR = x.r; r.poi = Array.isArray(x.poi) ? x.poi : []; return r; }
 function routeFromStore(o) {
   if (!o || !Array.isArray(o.p) || o.p.length < 2) return null;
   var hasT = o.p.every(function (q) { return q[2] !== null && isFinite(q[2]); }), pts = o.p.map(function (q, i) { return { stop: Array.isArray(o.s) && o.s.length === o.p.length && o.s[i] >= 0 ? o.s[i] : undefined, lat: q[0], lon: q[1], ms: hasT ? q[2] * 1000 : NaN, alt: q[3] }; });
-  var r = routeBuild(pts, o.name, o.src); r.ign = !!o.ign; routeCroise(r, o.x); return r;
+  var r = routeBuild(pts, o.name, o.src); r.ign = !!o.ign; if (o.tr) r.tr = o.tr; routeCroise(r, o.x); return r;
 }
 // ---- Relief ----
 // Altitude tous les 20 m, lissée sur une centaine de mètres (le bruit du GPS gonfle le dénivelé). null si trop de points sans altitude.
@@ -5101,6 +5106,48 @@ function sortieMesures(r, P) {
   o.mont = routeClimbs(r, o.dir).map(function (c) { var A = null, B = null, h = 0, k = 0; S.forEach(function (x) { var a = (x[0] - c.from) * o.dir, b = (c.to - x[0]) * o.dir; if (A === null && a >= 0 && a < 120) A = x[1]; if (A !== null && B === null) { if (x[2] > 0) { h += x[2]; k++; } if (b <= 0) B = x[1]; } }); return A !== null && B !== null && B > A ? { c: c, t: B - A, hr: k > 5 ? h / k : null, vam: c.gain / ((B - A) / 3600) } : null; });
   return o;
 }
+
+// ================= 7 quinquies. TRACER UN ITINÉRAIRE : réseau de chemins et calcul du passage (fonctions pures, sur l'appareil) =================
+var TR_COUT = { path: 1, track: 1, footway: 1, pedestrian: 1, bridleway: 1, steps: 1.1, cycleway: 1.1, living_street: 1.1, residential: 1.2, unclassified: 1.2, road: 1.3, tertiary: 1.6, tertiary_link: 1.6, secondary: 2.5, secondary_link: 2.5, primary: 4, primary_link: 4 }, TR_K = 0.001;
+function trNet() { return { n: {}, w: {}, g: {}, el: [], z: [] }; }
+function trCell(la, lo) { return Math.floor(la / TR_K) + ":" + Math.floor(lo / TR_K); }
+// E : réponse d'OpenStreetMap ; z : cadre couvert { s, w, n, e }. Un chemin déjà connu n'est pas ajouté deux fois.
+function trAdd(N, E, z) {
+  E.forEach(function (w) {
+    if (w.type !== "way" || !w.tags || !w.tags.highway) { N.el.push(w); return; } if (N.w[w.id] || !Array.isArray(w.nodes) || !Array.isArray(w.geometry) || w.nodes.length !== w.geometry.length) return; N.w[w.id] = 1; N.el.push(w);
+    var c = TR_COUT[w.tags.highway], sac = w.tags.sac_scale || "", alp = /alpine/.test(sac); if (!c || w.tags.foot === "no" || w.tags.foot === "private") return; if (alp) c *= 3; else if (sac === "demanding_mountain_hiking") c *= 1.2; // route à voiture et passage alpin : évités si un autre chemin existe
+    for (var i = 1; i < w.nodes.length; i++) {
+      var p = w.geometry[i - 1], q = w.geometry[i], a = w.nodes[i - 1], b = w.nodes[i]; if (!p || !q || a === b) continue; var A = N.n[a] = N.n[a] || { lat: +p.lat, lon: +p.lon, e: [] }, B = N.n[b] = N.n[b] || { lat: +q.lat, lon: +q.lon, e: [] }, d = haversine(A.lat, A.lon, B.lat, B.lon);
+      A.e.push([b, d, c, alp]); B.e.push([a, d, c, alp]); var k = Math.max(1, Math.ceil(d / 40)), vu = {}; for (var j = 0; j <= k; j++) { var key = trCell(A.lat + j / k * (B.lat - A.lat), A.lon + j / k * (B.lon - A.lon)); if (!vu[key]) { vu[key] = 1; (N.g[key] = N.g[key] || []).push([a, b, c, alp]); } }
+    }
+  }); if (z) N.z.push(z); return N;
+}
+function trIn(N, p) { return N.z.some(function (z) { return p.lat >= z.s && p.lat <= z.n && p.lon >= z.w && p.lon <= z.e; }); }
+function trZone(a, b) { // cadre à demander pour relier deux points, arrondi à 0,01° vers l'extérieur
+  var m = 0.008, f = function (v) { return Math.floor(v * 100) / 100; }, c = function (v) { return Math.ceil(v * 100) / 100; }; return { s: f(Math.min(a.lat, b.lat) - m), n: c(Math.max(a.lat, b.lat) + m), w: f(Math.min(a.lon, b.lon) - m), e: c(Math.max(a.lon, b.lon) + m) };
+}
+function trSnap(N, p, max) { // point du chemin le plus proche
+  var best = null, y = Math.floor(p.lat / TR_K), x = Math.floor(p.lon / TR_K); for (var i = -1; i <= 1; i++) for (var j = -2; j <= 2; j++) (N.g[(y + i) + ":" + (x + j)] || []).forEach(function (s) { var A = N.n[s[0]], B = N.n[s[1]], q = segProj(p.lat, p.lon, A, B); if (q.dist <= max && (!best || q.dist < best.dist)) best = { dist: q.dist, a: s[0], b: s[1], c: s[2], alp: s[3], f: q.f, lat: A.lat + q.f * (B.lat - A.lat), lon: A.lon + q.f * (B.lon - A.lon) }; }); return best;
+}
+function trTas() { var H = []; return { n: function () { return H.length; }, put: function (k, v) { var i = H.length; H.push([k, v]); while (i) { var p = i - 1 >> 1; if (H[p][0] <= H[i][0]) break; var t = H[p]; H[p] = H[i]; H[i] = t; i = p; } }, pop: function () { var r = H[0], z = H.pop(); if (H.length) { H[0] = z; var i = 0; for (;;) { var l = 2 * i + 1, m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (l + 1 < H.length && H[l + 1][0] < H[m][0]) m = l + 1; if (m === i) break; var t = H[m]; H[m] = H[i]; H[i] = t; i = m; } } return r; } }; }
+// Chemin le plus court entre deux points aimantés : { p : points, alp : passage alpin } ou null
+function trPath(N, A, B) {
+  var XY = function (q) { return { lat: q.lat, lon: q.lon }; }, hb = function (q) { return haversine(q.lat, q.lon, B.lat, B.lon); }; if (A.a === B.a && A.b === B.b || A.a === B.b && A.b === B.a) return { p: [XY(A), XY(B)], alp: !!A.alp };
+  var G = {}, from = {}, alp = {}, done = {}, T = trTas(), end = {}, bestC = Infinity, bestN = null; [B.a, B.b].forEach(function (k) { end[k] = hb(N.n[k]) * B.c; }); [A.a, A.b].forEach(function (k) { var n = N.n[k]; G[k] = haversine(A.lat, A.lon, n.lat, n.lon) * A.c; T.put(G[k] + hb(n), k); });
+  while (T.n()) { var x = T.pop(), k = x[1]; if (x[0] >= bestC) break; if (done[k]) continue; done[k] = 1; if (end[k] !== undefined && G[k] + end[k] < bestC) { bestC = G[k] + end[k]; bestN = k; }
+    N.n[k].e.forEach(function (e) { var g = G[k] + e[1] * e[2]; if (G[e[0]] === undefined || g < G[e[0]] - 1e-9) { G[e[0]] = g; from[e[0]] = k; alp[e[0]] = e[3]; T.put(g + hb(N.n[e[0]]), e[0]); } }); }
+  if (bestN === null) return null; var P = [XY(B)], al = !!(A.alp || B.alp); for (var z = bestN; z !== undefined; z = from[z]) { P.push(XY(N.n[z])); if (alp[z]) al = true; } P.push(XY(A)); return { p: P.reverse(), alp: al };
+}
+// Relie deux points posés. f : 1 = suivre les chemins. Hors chemin, ou sans passage connu : ligne droite, signalée (d : 1).
+function trSeg(N, a, b, f) {
+  var A = f && trSnap(N, a, 60), B = f && trSnap(N, b, 60), dr = { p: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], d: 1 }; if (!A || !B) return dr; var P = trPath(N, A, B); return P ? { p: P.p, d: 0, alp: P.alp ? 1 : 0 } : dr;
+}
+function trPoints(S) { // tracé complet, un point tous les 25 m au plus (le relief et le guidage en ont besoin)
+  var O = []; S.forEach(function (s) { s.p.forEach(function (q) { var l = O[O.length - 1]; if (!l) { O.push({ lat: q.lat, lon: q.lon }); return; } var d = haversine(l.lat, l.lon, q.lat, q.lon), n = Math.ceil(d / 25); for (var i = 1; i <= n; i++) O.push({ lat: l.lat + i / n * (q.lat - l.lat), lon: l.lon + i / n * (q.lon - l.lon) }); }); }); return O;
+}
+function trLong(S) { return S.reduce(function (a, s) { return a + rnLen(s.p); }, 0); }
+function trPack(t) { var r = function (v) { return Math.round(v * 1e5) / 1e5; }; return { w: t.w.map(function (q) { return [r(q.lat), r(q.lon)]; }), s: t.s.map(function (s) { return { d: s.d ? 1 : 0, f: s.f ? 1 : 0, alp: s.alp ? 1 : 0, p: s.p.map(function (q) { return [r(q.lat), r(q.lon)]; }) }; }) }; }
+function trUnpack(o) { var q = function (a) { return { lat: +a[0], lon: +a[1] }; }; if (!o || !Array.isArray(o.w) || !Array.isArray(o.s) || o.s.length !== Math.max(0, o.w.length - 1)) return null; return { w: o.w.map(q), s: o.s.map(function (s) { return { d: s.d, f: s.f, alp: s.alp, p: s.p.map(q) }; }) }; }
 
 // ================= 2 sexies. MUSCULATION : séries et répétitions (fonctions pures) =================
 // Le bras pivote à chaque répétition : la direction de la gravité, vue par le capteur, oscille.
@@ -8300,7 +8347,7 @@ function initParcours() {
   };
   $("pcClear").onclick = function () { pcSet(null); $("pcSel").value = ""; pcFillList(); };
   $("pcTurns").onchange = function () { pc.turns = this.checked; sset("polar-parcours-virages", this.checked ? "1" : "0"); pcHud(); };
-  initMesParcours(); initMarche();
+  initMesParcours(); initTracer(); initMarche();
   renderGps(); pcHud();
 }
 
@@ -8647,13 +8694,14 @@ async function mpDraw() {
   var h = L.length ? '<ul class="rn-list">' + L.map(function (x) {
     var s = x.s || {}, on = mp.open === x.id, b = function (k, t, c) { return '<button type="button" class="btn-sm ' + (c || "btn-outline") + '" data-mp="' + k + '">' + t + "</button>"; };
     return '<li data-id="' + esc(x.id) + '"><button type="button" data-mp="open" aria-expanded="' + on + '"><b>' + (x.fav ? "★ " : "") + esc(x.name) + (x.id === cur ? ' <span class="badge">choisi</span>' : "") + "</b><span>" + [km(s.km || 0), s.up === null || s.up === undefined ? "relief inconnu" : fr(s.up) + " m de montée", s.dur ? "fantôme " + clock(s.dur) : "", s.cr ? "croisements" : ""].filter(Boolean).join(" · ") + "</span></button>" +
-      (on ? '<div class="rn-fiche"><label>Nom<input type="text" maxlength="60" data-mp-name value="' + esc(x.name) + '"></label><div class="actions">' + b("use", "Choisir", "btn-main") + b("fav", x.fav ? "Retirer des favoris" : "Mettre en favori") + b("inv", "Créer le sens inverse") + b("gpx", "Exporter en GPX") + b("del", "Supprimer") + "</div></div>" : "") + "</li>";
+      (on ? '<div class="rn-fiche"><label>Nom<input type="text" maxlength="60" data-mp-name value="' + esc(x.name) + '"></label><div class="actions">' + b("use", "Choisir", "btn-main") + b("fav", x.fav ? "Retirer des favoris" : "Mettre en favori") + (x.r.tr ? b("tr", "Modifier le tracé") : "") + b("inv", "Créer le sens inverse") + b("gpx", "Exporter en GPX") + b("del", "Supprimer") + "</div></div>" : "") + "</li>";
   }).join("") + "</ul>" : '<p class="muted">Aucun parcours gardé. Choisis ou charge un parcours, puis « Garder ce parcours ».</p>';
   if (o._v !== h) { o._v = h; o.innerHTML = h; }
 }
 async function mpAct(id, k) {
   if (k === "open") { mp.open = mp.open === id ? null : id; return mpDraw(); } var L = await mpList(), x = L.filter(function (q) { return q.id === id; })[0]; if (!x) return mpDraw();
   if (k === "use") { if (rec && !confirm("Une séance est en cours. Changer de parcours maintenant ?")) return; await mpUse(id); }
+  else if (k === "tr") { var br = sget("polar-trace"); if (br && JSON.parse(br).id !== id && !confirm("Un tracé non terminé sera remplacé par celui-ci. Continuer ?")) return; trOpen(x); return; }
   else if (k === "fav") { x.fav = x.fav ? 0 : 1; await mpPut(L); }
   else if (k === "inv") { var r = routeFromStore(x.r); r.name = x.name; var y = await mpAdd(routeReverse(r)); mp.open = y.id; }
   else if (k === "gpx") { download(new Blob([rnGpx(x.name, routeFromStore(x.r).pts)], { type: "application/gpx+xml" }), x.name.replace(/[^\p{L}\p{N} _-]+/gu, " ").trim().slice(0, 60) + ".gpx"); return; }
@@ -8715,6 +8763,77 @@ function initMesParcours() {
   var _i = pcInfo, last = null; pcInfo = function () { _i(); if (pc.route !== last) { last = pc.route; $("crMsg").textContent = ""; $("cmpOut").innerHTML = ""; } }; var _g = pcIgn; pcIgn = async function () { await _g(); await mpSync(); prepDraw(); }; $("pcAlt").onclick = function () { pcIgn(); };
   mpDraw().catch(quiet);
 }
+
+// ================= 9 septies. TRACER UN ITINÉRAIRE À LA MAIN =================
+// Toucher la carte pose un point ; la ligne suit les chemins d'OpenStreetMap. Seul un cadre arrondi à 1 km est demandé, le calcul se fait ici.
+var tr = { el: null, map: null, N: trNet(), w: [], s: [], hist: [], f: 1, id: null, name: "", up: null, file: Promise.resolve(), busy: 0, msg: "" };
+function trSave() { if (tr.w.length) sset("polar-trace", JSON.stringify(Object.assign(trPack(tr), { id: tr.id, name: tr.name }))); else { try { localStorage.removeItem("polar-trace"); } catch (e) { quiet(e); } } trBouton(); }
+function trBouton() { var b = $("pcTrace"); if (b) b.textContent = sget("polar-trace") ? "Reprendre mon tracé" : "Tracer un itinéraire"; }
+function trHist() { tr.hist.push(JSON.stringify(trPack(tr))); if (tr.hist.length > 60) tr.hist.shift(); tr.up = null; }
+function trLie(i) { var s = tr.s[i], a = tr.w[i], b = tr.w[i + 1]; if (!s) return; if (!s.f) { tr.s[i] = { f: 0, d: 1, p: [a, b] }; return; } var ok = trIn(tr.N, a) && trIn(tr.N, b), x = ok ? trSeg(tr.N, a, b, 1) : { p: [a, b], d: 1 }; x.f = 1; x.att = ok ? 0 : 1; tr.s[i] = x; if (!x.d) { tr.w[i] = Object.assign({}, x.p[0]); tr.w[i + 1] = Object.assign({}, x.p[x.p.length - 1]); } }
+// Après un déplacement : les extrémités voisines doivent rester jointes au point aimanté
+function trJoint() { tr.s.forEach(function (s, i) { var P = s.p, a = tr.w[i], b = tr.w[i + 1], z = P[P.length - 1]; if (haversine(P[0].lat, P[0].lon, a.lat, a.lon) > 1) { if (s.d) P[0] = a; else P.unshift(a); } if (haversine(z.lat, z.lon, b.lat, b.lon) > 1) { if (s.d) P[P.length - 1] = b; else P.push(b); } }); }
+function trCharge(a, b) { // demandes à la file, puis les lignes en attente se calent sur les chemins
+  tr.file = tr.file.then(async function () {
+    if (trIn(tr.N, a) && trIn(tr.N, b)) return; var z = trZone(a, b); if (crKm2(z) > 120) { tr.msg = "Points trop éloignés pour suivre les chemins : pose-les à moins de 8 km l’un de l’autre."; return; }
+    tr.busy++; trDraw(); try { var j = await rnOverpass(crQuery(z)), E = j && j.elements; if (!Array.isArray(E) || j.remark && /error/i.test(j.remark)) throw new Error("réponse incomplète"); trAdd(tr.N, E, z); tr.msg = ""; } catch (e) { tr.msg = "Chemins indisponibles : " + e.message + ". Ligne droite en attendant ; le point suivant relancera la demande."; } tr.busy--;
+  }).then(function () { tr.s.forEach(function (s, i) { if (s.att) trLie(i); }); trJoint(); trSave(); trDraw(); }, quiet); return tr.file;
+}
+function trPose(p) {
+  trHist(); tr.w.push({ lat: p.lat, lon: p.lon }); var n = tr.w.length; if (n === 1) { trSave(); trDraw(); if (tr.f && !trIn(tr.N, p)) return trCharge(p, p); return tr.file; }
+  tr.s.push({ f: tr.f, d: 1, p: [tr.w[n - 2], tr.w[n - 1]] }); trLie(n - 2); trJoint(); trSave(); trDraw(); return tr.s[n - 2].att ? trCharge(tr.w[n - 2], tr.w[n - 1]) : tr.file;
+}
+function trBouge(i, p) { trHist(); tr.w[i] = { lat: p.lat, lon: p.lon }; [i - 1, i].forEach(trLie); trJoint(); trSave(); trDraw(); var a = [i - 1, i].filter(function (k) { return tr.s[k] && tr.s[k].att; }); a.forEach(function (k) { trCharge(tr.w[k], tr.w[k + 1]); }); return tr.file; }
+function trSuppr(i) { trHist(); var f = tr.s[i] ? tr.s[i].f : tr.s[i - 1] ? tr.s[i - 1].f : 1; tr.w.splice(i, 1); if (i === 0) tr.s.shift(); else if (i === tr.w.length) tr.s.pop(); else { tr.s.splice(i - 1, 2, { f: f, d: 1, p: [tr.w[i - 1], tr.w[i]] }); trLie(i - 1); } trJoint(); trSave(); trDraw(); if (tr.s[i - 1] && tr.s[i - 1].att) trCharge(tr.w[i - 1], tr.w[i]); return tr.file; }
+function trInsere(i) { // point au milieu de la ligne qui suit : il reste à le faire glisser
+  var s = tr.s[i]; if (!s) return; trHist(); var r = { pts: [], total: 0 }, d = 0; s.p.forEach(function (q, k) { if (k) d += haversine(s.p[k - 1].lat, s.p[k - 1].lon, q.lat, q.lon); r.pts.push({ lat: q.lat, lon: q.lon, d: d }); }); r.total = d; var m = routeAtDist(r, d / 2), k = 0; while (k < r.pts.length - 1 && r.pts[k].d <= d / 2) k++;
+  tr.w.splice(i + 1, 0, m); tr.s.splice(i, 1, { f: s.f, d: s.d, alp: s.alp, p: s.p.slice(0, k).concat([m]) }, { f: s.f, d: s.d, alp: s.alp, p: [m].concat(s.p.slice(k)) }); trSave(); trDraw();
+}
+function trAnnule() { var h = tr.hist.pop(); if (!h) return; var o = trUnpack(JSON.parse(h)); tr.w = o.w; tr.s = o.s; tr.up = null; trSave(); trDraw(); tr.s.forEach(function (s, i) { if (s.f && s.d && !(trIn(tr.N, tr.w[i]) && trIn(tr.N, tr.w[i + 1]))) s.att = 1; }); }
+function trRetour() { if (tr.s.length < 1) return; trHist(); var S = tr.s.slice().reverse().map(function (s) { return { f: s.f, d: s.d, alp: s.alp, p: s.p.slice().reverse() }; }), W = tr.w.slice(0, -1).reverse().map(function (q) { return { lat: q.lat, lon: q.lon }; }); tr.w = tr.w.concat(W); tr.s = tr.s.concat(S); trSave(); trDraw(); }
+async function trRelief() { // dénivelé et durée : altitudes demandées à l'IGN, sur appui
+  var P = trPoints(tr.s), L = rnLen(P); if (L < 100) return; var n = Math.min(150, Math.max(20, Math.ceil(L / 60))); tr.msg = "Relief demandé à l’IGN…"; trDraw(); var k = tr.hist.length, w = tr.w.length;
+  try { var Z = await rnAlt(rnSample(P, n)); if (Z.some(function (v) { return !(v > -100 && v < 9000); })) throw new Error("altitude inconnue ici"); if (k === tr.hist.length && w === tr.w.length) tr.up = { up: rnClimb(Z), down: rnClimb(Z.slice().reverse()), max: Math.round(Math.max.apply(null, Z)) }; tr.msg = ""; } catch (e) { tr.msg = "Relief indisponible : " + e.message + "."; } trDraw();
+}
+function trTexte() {
+  var n = tr.w.length, L = trLong(tr.s), dr = tr.s.reduce(function (a, s) { return a + (s.d && !s.att ? rnLen(s.p) : 0); }, 0), t = n ? L ? km(L) : "Départ posé" : "Pose ton départ", s;
+  if (tr.busy) s = "Chemins de la zone demandés à OpenStreetMap…"; else if (tr.msg) s = tr.msg; else if (!n) s = "Zoome, puis touche la carte. Un cadre arrondi à 1 km est demandé à OpenStreetMap."; else if (n === 1) s = "Touche la suite : la ligne suit les chemins."; else {
+    s = tr.up ? fr(tr.up.up) + " m de montée · environ " + rnH(rnHours(L, tr.up.up, tr.up.down)) : "environ " + rnH(rnHours(L, 0, 0)) + " à plat, relief non compté"; if (tr.s.some(function (x) { return x.alp; })) s += " · passage alpin : mains et pied sûr"; if (dr > 30) s += " · " + km(dr) + " en ligne droite, hors chemin connu"; } return { t: t, s: s };
+}
+function trDraw() {
+  if (!tr.el) return; var x = trTexte(); mrSet("trT", x.t); mrSet("trS", x.s); $("trUndo").disabled = !tr.hist.length; $("trOk").disabled = tr.s.length < 1 || !!tr.busy; $("trUp").hidden = tr.s.length < 1 || !!tr.up; if (!tr.map || !tr.map.ok) return; var M = tr.map.map; if (tr.lay) M.removeLayer(tr.lay); tr.lay = Leaf.layerGroup().addTo(M);
+  tr.s.forEach(function (s) { var P = s.p.map(function (q) { return [q.lat, q.lon]; }); Leaf.polyline(P, { color: "#fff", weight: 9, opacity: 0.8, interactive: false }).addTo(tr.lay); Leaf.polyline(P, { color: s.d ? "#c2410c" : "#7c3aed", weight: 5, dashArray: s.d ? "4 9" : null, interactive: false }).addTo(tr.lay); });
+  tr.w.forEach(function (q, i) { var c = i === 0 ? "a" : i === tr.w.length - 1 ? "z" : "m", m = Leaf.marker([q.lat, q.lon], { draggable: true, autoPan: true, title: i === 0 ? "Départ" : c === "z" ? "Arrivée" : "Point " + (i + 1), zIndexOffset: c === "m" ? 0 : 500, icon: Leaf.divIcon({ className: "tr-pt tr-" + c, iconSize: [36, 36], html: "<i></i>" }) }).addTo(tr.lay); m.on("dragend", function () { var l = m.getLatLng(); trBouge(i, { lat: l.lat, lon: l.lng }); }); m.on("click", function () { trPoint(i); }); });
+}
+function trFeuille(h) { var s = $("trSheet"); s.innerHTML = '<div class="mr-feuille">' + h + '<button type="button" id="trFerme">Fermer</button></div>'; s.hidden = false; $("trFerme").onclick = function () { s.hidden = true; }; s.onclick = function (e) { if (e.target === s) s.hidden = true; }; }
+function trAct(id, fn) { var b = $(id); if (b) b.onclick = function () { $("trSheet").hidden = true; fn(); }; }
+function trPoint(i) { var n = tr.w.length; trFeuille("<h3>" + (i === 0 ? "Départ" : i === n - 1 ? "Arrivée" : "Point " + (i + 1)) + "</h3><p>Pour le déplacer, fais-le glisser.</p>" + (i === 0 && n > 2 ? mrBtn("trP0", "Fermer la boucle ici", "relie ton dernier point au départ") : "") + (i < n - 1 ? mrBtn("trP1", "Ajouter un point après", "au milieu de la ligne, à faire glisser") : "") + mrBtn("trP2", "Supprimer ce point", "", "fin")); trAct("trP0", function () { trPose(tr.w[0]); }); trAct("trP1", function () { trInsere(i); }); trAct("trP2", function () { trSuppr(i); }); }
+function trPlus() {
+  trFeuille(mrBtn("trM1", tr.f ? "Lignes : suivent les chemins" : "Lignes : droites", "vaut pour les prochains points") + (tr.s.length > 1 ? mrBtn("trM2", "Fermer la boucle", "relie ton dernier point au départ") : "") + (tr.s.length ? mrBtn("trM3", "Revenir par le même chemin", "aller-retour") : "") + '<label class="tr-lieu">Aller à une commune<input id="trLieu" type="search" autocomplete="off" enterkeyhint="search"></label>' + (tr.w.length ? mrBtn("trM4", "Tout effacer", "", "fin") : ""));
+  trAct("trM1", function () { tr.f = tr.f ? 0 : 1; tr.msg = tr.f ? "Les prochaines lignes suivront les chemins." : "Les prochaines lignes seront droites."; trDraw(); tr.msg = ""; }); trAct("trM2", function () { trPose(tr.w[0]); }); trAct("trM3", trRetour); trAct("trM4", function () { trHist(); tr.w = []; tr.s = []; trSave(); trDraw(); });
+  $("trLieu").onchange = async function () { var v = this.value; $("trSheet").hidden = true; try { var p = await mtFind(v); tr.msg = p.name; if (tr.map && tr.map.ok) tr.map.map.setView([p.lat, p.lon], 14); } catch (e) { tr.msg = "Lieu : " + e.message + "."; } trDraw(); tr.msg = ""; };
+}
+function trFin() {
+  var x = trTexte(), d = tr.name || "Itinéraire du " + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); trFeuille("<h3>" + x.t + '</h3><label class="tr-lieu">Nom<input id="trNom" type="text" maxlength="60" value="' + esc(d) + '"></label><p class="muted">Gardé dans « Mes parcours », sur cet appareil. Le relief est demandé à l’IGN (150 positions du tracé au plus, sans nom ni date).</p>' + mrBtn("trV", tr.id ? "Enregistrer les changements" : "Enregistrer et choisir", "", "m"));
+  $("trV").onclick = function () { var b = this; b.disabled = true; trValide($("trNom").value.trim().slice(0, 60) || d).catch(function (e) { b.disabled = false; $("trSheet").hidden = true; tr.msg = "Non enregistré : " + e.message + "."; trDraw(); }); };
+}
+function trRoute(name) { var r = routeBuild(trPoints(tr.s).map(function (q) { return { lat: q.lat, lon: q.lon, ms: NaN }; }), name, "trace"); r.tr = trPack(tr); if (tr.s.every(function (s) { return s.p.every(function (q) { return trIn(tr.N, q); }); }) && tr.N.z.length) { var X = crFusion(r, tr.N.el); routeCroise(r, { t: X.t, r: X.r, poi: crPoi(r, tr.N.el) }); } return r; } // les chemins sont déjà là : croisements sans autre demande
+async function trValide(name) {
+  var r = trRoute(name); if (r.total < 50) throw new Error("tracé trop court"); var L = await mpList(), x = tr.id && L.filter(function (q) { return q.id === tr.id; })[0]; if (x) { x.name = name; x.r = routeToStore(r); x.s = mpResume(r); await mpPut(L); } else x = await mpAdd(r, name);
+  r.src = "mien:" + x.id; r.name = name; pcSet(r); tr.w = []; tr.s = []; tr.hist = []; tr.id = null; tr.name = ""; trSave(); trClose(); await pcFillList(); await mpDraw(); $("pcWrap").open = true; var pi = $("pcInfo"); if (pi.scrollIntoView) pi.scrollIntoView({ block: "center" }); await pcIgn();
+}
+function trOpen(o) { // o : parcours tracé à modifier ; sinon le brouillon
+  if (tr.el) return; if (rec) return showError("Termine d’abord la séance en cours."); clearError(); var b = null; if (!o) try { b = JSON.parse(sget("polar-trace") || "null"); } catch (e) { quiet(e); } else b = Object.assign({}, o.r.tr, { id: o.id, name: o.name }); var u = trUnpack(b); tr.w = u ? u.w : []; tr.s = u ? u.s : []; tr.s.forEach(function (s) { if (s.f && s.d) s.att = 1; }); tr.id = u && b.id || null; tr.name = u && b.name || ""; tr.hist = []; tr.up = null; tr.msg = ""; tr.f = 1;
+  var d = tr.el = document.createElement("div"); d.id = "marche"; d.className = "tr-ed"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Tracer un itinéraire");
+  d.innerHTML = '<div class="mr-ban"><button type="button" id="trX" aria-label="Quitter, le tracé est gardé">×</button><div aria-live="polite"><b id="trT"></b><span id="trS"></span></div></div><div class="mr-map"><div class="carte-box" id="trMap"></div><button type="button" id="trUp" class="tr-up">Calculer la montée</button><button type="button" class="mr-fab" id="trMoi" aria-label="Aller à ma position"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div><div class="mr-bt"><button type="button" id="trUndo">Annuler</button><button type="button" id="trOk" class="m">Terminer</button><button type="button" id="trMore">Plus</button></div><div class="mr-sheet" id="trSheet" hidden></div>';
+  document.body.appendChild(d); document.body.classList.add("marche-on"); tr.map = new Carte($("trMap")); tr.lay = null; $("trX").onclick = trClose; $("trUndo").onclick = trAnnule; $("trOk").onclick = trFin; $("trMore").onclick = trPlus; $("trUp").onclick = trRelief;
+  $("trMoi").onclick = async function () { try { var p = await mtHere(); if (tr.map && tr.map.ok) tr.map.map.setView([p.lat, p.lon], 15); } catch (e) { tr.msg = "Position : " + e.message + "."; trDraw(); tr.msg = ""; } };
+  if (tr.map.ok) { var M = tr.map.map, P = tr.w.length ? trPoints(tr.s).concat(tr.w) : pc.route ? pc.route.pts : null; M.invalidateSize(); M.doubleClickZoom.disable(); if (P && P.length) M.fitBounds(Leaf.latLngBounds(P.map(function (q) { return [q.lat, q.lon]; })), { padding: [40, 40], maxZoom: 16, animate: false }); else $("trMoi").onclick(); M.on("click", function (e) { if (M.getZoom() < 12) { tr.msg = "Zoome encore avant de poser un point."; trDraw(); tr.msg = ""; return; } trPose({ lat: e.latlng.lat, lon: e.latlng.lng }); }); }
+  trDraw();
+}
+function trClose() { if (!tr.el) return; if (tr.map && tr.map.ok) { try { tr.map.map.remove(); } catch (e) { quiet(e); } } tr.map = null; tr.el.remove(); tr.el = null; document.body.classList.remove("marche-on"); trBouton(); }
+function trBack() { if (!tr.el) return false; if (!$("trSheet").hidden) $("trSheet").hidden = true; else trClose(); return true; }
+function initTracer() { $("pcTrace").onclick = function () { trOpen(); }; trBouton(); }
 
 // ================= 10. MUSCULATION : séance, repos, carnet =================
 var liftCfg = { bw: 0, voice: true, auto: true, ex: "dc_halt", target: 10, restMode: "temps", rest: 90, restHr: 110, loads: {}, custom: [], shoulder: true, shLimit: 100 };
@@ -10754,7 +10873,7 @@ setTab("today");
     get: function () { return tab; }, set: function (t) { _st(t); }, ok: function (t) { return !!$("page-" + t) && tabOn(t); },
     busy: function () { return !!(rec || echo.run || (window.guided && window.guided.state().g)); },
     layer: function () {
-      if ($("secours")) { clearInterval($("secours").timer); $("secours").remove(); return true; } if (mrBack()) return true; if (salle.el) { salleClose(); return true; } if (arc.box) { arcClose(); return true; } if (ef.box) { ef.want = false; efClose(); return true; }
+      if ($("secours")) { clearInterval($("secours").timer); $("secours").remove(); return true; } if (trBack() || mrBack()) return true; if (salle.el) { salleClose(); return true; } if (arc.box) { arcClose(); return true; } if (ef.box) { ef.want = false; efClose(); return true; }
       var m = document.querySelector("details.more[open]"); if (m) { m.open = false; return true; } return false;
     }
   });
