@@ -774,7 +774,7 @@ h3 { font-size: 13px; font-weight: 600; color: var(--c-cbd5e1); margin-bottom: 8
 .badge.demo { background: var(--c-1e3a8a); color: var(--c-93c5fd); border-color: var(--c-1d4ed8); }
 .badge.warn { background: var(--c-451a03); color: var(--c-fbbf24); border-color: var(--c-78350f); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c-34d399); margin-right: 6px; }
-button { border: 1px solid transparent; border-radius: 10px; padding: 9px 15px; font: 600 14px inherit; font-family: inherit; cursor: pointer; color: var(--c-e2e8f0); }
+button { background: var(--c-1e293b); border: 1px solid transparent; border-radius: 10px; padding: 9px 15px; font: 600 14px inherit; font-family: inherit; cursor: pointer; color: var(--c-e2e8f0); }
 button:disabled { opacity: .4; cursor: not-allowed; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--c-93c5fd); outline-offset: 2px; }
 .btn-main { background: var(--c-2563eb); color: var(--on-main); }
@@ -1341,6 +1341,8 @@ label:has(>input[type=checkbox]){flex-direction:row!important;align-items:center
 
 .salle-pain{display:grid;gap:10px;width:100%;max-width:520px}.salle-pain button{min-height:60px;font-size:20px;font-weight:800;border-radius:14px;border:2px solid #64748b;background:transparent;color:inherit}.salle-pain button.main{background:#a6e22e;color:#0b1220;border-color:#a6e22e}.salle-wp{font-size:20px;line-height:1.5;font-weight:700}
 
+.g-startbar{position:static!important;background:none;padding:0;margin:12px 0}.g-adapt summary{min-height:44px;cursor:pointer;line-height:1.4;display:list-item;padding:6px 0}
+
 /* ===== Style commun à l'accueil, Suivi et Live (chargé en dernier) =====
    Une police pour tout, chiffres alignés ; titre de page > titre de section > sous-titre ; cartes 16 px, commandes 12 px.
    Vert = ce qui se touche ou ce qui est sélectionné ; rose = repère de section ; le reste est neutre. */
@@ -1457,6 +1459,41 @@ html,body{overscroll-behavior-x:none}
 :root[data-style="air"]:root header .toolbar>button#btnRec:not(:disabled){background:var(--act);color:var(--on)}
 :root[data-style="air"]:root .ov-link.muted{opacity:1}
 
+/* Barre unique (téléphone, portrait et paysage) */
+#barre,#gearLink{display:none}
+@media (max-width:760px),(max-height:520px) and (pointer:coarse){
+#barre{position:fixed;inset:auto 0 0;z-index:20;display:flex;gap:2px;height:calc(62px + env(safe-area-inset-bottom,0px));padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));box-sizing:border-box;background:var(--sidebar,var(--c-162033,var(--panel)));border-top:1px solid var(--line,var(--c-334155))}
+#barre a{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;border-radius:12px;font-size:13px;font-weight:600;letter-spacing:-.01em;text-decoration:none;color:var(--mute,var(--c-94a3b8))}
+#barre svg{width:23px;height:23px;min-height:0!important;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#barre a[aria-current]{color:var(--act,var(--a));background:color-mix(in srgb,var(--act,var(--a)) 15%,transparent)}
+body.barre-on .sidebar,body.barre-on nav[role=tablist]#mainNav,body.barre-on .sbrand,body.barre-on .sfoot{display:none!important}
+body.barre-on #modeSw,body.barre-on #homeLink{display:none!important}
+body.barre-on #gearLink{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-left:auto;border:1px solid var(--line,var(--c-475569));border-radius:50%;color:inherit}#gearLink svg{min-height:0!important;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+body.e-run:not(.nav-peek-on) #barre,body.g-run:not(.nav-peek-on) #barre{display:none}
+body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}body.barre-on.e-run,body.barre-on.g-run{padding-bottom:20px}
+}
+@media (max-height:520px) and (pointer:coarse) and (min-width:761px){body.barre-on{padding-left:14px!important;padding-right:14px!important}#barre{height:50px;padding:3px 6px}#barre a{flex-direction:row;gap:8px;min-height:44px}}
+:root[data-style="air"] #barre{border-top:3px solid var(--edge);background:var(--sidebar)}:root[data-style="air"] #barre a{color:var(--ink);font-weight:700}:root[data-style="air"] #barre a[aria-current]{background:var(--inv);color:var(--invt)}:root[data-style="air"] #gearLink{border:2px solid var(--edge);border-radius:12px;background:var(--panel2)}:root[data-style="air"][data-theme="light"] #gearLink{background:#fff}
+/* Petits textes : même taille minimale dans les deux styles, sur téléphone */
+@media(max-width:760px){.note,.muted,.sub,.stat em,.group-note{font-size:14px}}
+/* Progrès : deux onglets, puis des portes */
+.prog-tabs{display:none}@media (max-width:760px),(max-height:520px) and (pointer:coarse){body.barre-on .prog-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}}
+.prog-tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700}.prog-tabs a[aria-current]{background:var(--a);color:#0b1220;border-color:transparent}:root[data-theme="light"] .prog-tabs a[aria-current]{color:#fff}
+:root[data-style="air"]:root .prog-tabs a{border:2px solid var(--line)}:root[data-style="air"]:root .prog-tabs a[aria-current]{background:var(--inv);color:var(--invt);border-color:var(--inv)}
+.doors{list-style:none;margin:14px 0 0;padding:2px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card,16px)}.doors li+li{border-top:1px solid var(--line)}
+.doors a{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;color:var(--ink);text-decoration:none}.doors a>span{flex:1;min-width:0}.doors b{display:block;font-size:16px}.doors small{display:block;font-size:14px;color:var(--mute);line-height:1.35}.doors a::after{content:"";flex:none;width:9px;height:9px;margin-right:4px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+:root[data-style="air"]:root .doors{border:0}.doors .badge-n{flex:none;min-width:28px;padding:2px 8px;border-radius:999px;background:var(--a);color:#0b1220;font-weight:800;font-size:14px;text-align:center}:root[data-theme="light"] .doors .badge-n{color:#fff}:root[data-style="air"]:root .doors .badge-n{background:var(--act);color:var(--on)}
+#mBack{display:inline-flex;align-items:center;gap:8px;margin:0 0 6px;min-height:46px;font-size:15px}
+/* Repas : ce qu'il reste, en tête ; message d'ajout au-dessus de la barre */
+.nrest{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.nrest>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.nrest span{display:block;font-size:14px;color:var(--mute)}.nrest b{font-size:20px;font-variant-numeric:tabular-nums}:root[data-style="air"]:root .nrest>div{border:0}
+@media(max-width:760px){#nQMsg.pop:not(:empty){position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:25;margin:0;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.35);color:var(--ink)}}
+#strengthTabs[hidden],#mBack[hidden],#mHub[hidden],[data-door][hidden]{display:none!important}
+.sil-low{margin:10px 0 2px;font-size:15px}.sil-more summary{min-height:44px;display:flex;align-items:center}@media(max-width:760px){#mHub .sil-wrap svg{max-height:330px}#mHub .sil-key{font-size:14px}}
+:root .hero .quick{margin-bottom:16px}
+@media(min-width:761px){#mHub .sil-wrap svg{max-height:480px}}
+:root[data-theme="light"]:not([data-style="air"]) #barre a[aria-current]{color:color-mix(in srgb,var(--act,var(--a)) 72%,#000)}
+:root:not([data-style="air"]) p.actions>a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-weight:600;text-decoration:none}
+
 </style>
 </head>
 <body>
@@ -1465,7 +1502,7 @@ html,body{overscroll-behavior-x:none}
 <div class="wrap" role="main" id="main">
   <header role="group" aria-label="Capteurs et enregistrement">
     <div>
-      <div class="topline"><h1 class="h1mk"><svg class="mk" viewBox="0 0 96 96" width="34" height="34" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg>Live</h1><nav id="modeSw" hidden class="modesw" aria-label="Changer de mode"><a href="polar.html" aria-label="Aller à Live" title="Live" aria-current="page"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg></a><a href="suivi.html" aria-label="Aller à Suivi" title="Suivi"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg></a></nav><a id="homeLink" hidden class="homebtn" href="index.html" aria-label="Accueil" title="Retour à l’accueil">⌂</a></div>
+      <div class="topline"><h1 class="h1mk"><svg class="mk" viewBox="0 0 96 96" width="34" height="34" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg>Live</h1><a id="gearLink" href="index.html#reglages" aria-label="Réglages" title="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a><nav id="modeSw" hidden class="modesw" aria-label="Changer de mode"><a href="polar.html" aria-label="Aller à Live" title="Live" aria-current="page"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg></a><a href="suivi.html" aria-label="Aller à Suivi" title="Suivi"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg></a></nav><a id="homeLink" hidden class="homebtn" href="index.html" aria-label="Accueil" title="Retour à l’accueil">⌂</a></div>
       <div class="chips"><span class="badge" id="statusBadge"></span><span class="badge bat" id="batBadge" hidden></span><span class="badge" id="watchBadge" hidden></span><a class="badge" id="cloudPill" href="#cloudCard" title="Synchronisation entre appareils">Synchro : non connectée</a></div>
       <p class="muted" id="deviceName"></p>
     </div>
@@ -1789,7 +1826,7 @@ html,body{overscroll-behavior-x:none}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.0.1";
+var APP_VERSION = "7.1";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2513,6 +2550,24 @@ var Nav = (function () {
   return { init: init, sync: sync, go: go, back: back, depth: function () { return depth; } };
 })();
 window.perflabBack = function () { return Nav.back(); };
+
+/* ===== Barre unique du téléphone : Jour, Séance, Repas, Corps, Progrès. La même sur l'accueil, Suivi et Live =====
+   Sur ordinateur, la colonne de gauche ne change pas. Ouverte comme simple fichier (file://), chaque page garde son ancienne barre. */
+var Barre = (function () {
+  var IC = { jour: '<path d="M4 11 12 4l8 7v9H4z"/><path d="M10 20v-5h4v5"/>', seance: '<path d="M3 12h18M6 7v10M18 7v10M3 10v4M21 10v4"/>', repas: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3c0-6 1-10 3-11z"/>', corps: '<circle cx="12" cy="5" r="2.6"/><path d="M5 10h14M9 10v11M15 10v11M9 15h6"/>', progres: '<path d="M4 20V4M4 20h16M8 15l4-4 3 2 5-7"/>' };
+  var L = [["jour", "Jour", "index.html"], ["seance", "Séance", "polar.html#go=plan"], ["repas", "Repas", "suivi.html#nutrition"], ["corps", "Corps", "suivi.html#weight"], ["progres", "Progrès", "suivi.html#strength"]], C = null, nav = null;
+  function off() { try { var o = JSON.parse(localStorage.getItem("perflab-modules")); return Array.isArray(o) ? o : []; } catch (e) { return []; } }
+  function shown(k) { var o = off(), no = function (x) { return o.indexOf(x) >= 0; }; return k === "repas" ? !no("nutrition") : k === "corps" ? !no("corps") : k === "progres" ? !(no("muscu") && no("activites")) : true; }
+  function target(k) { return k === "progres" && off().indexOf("muscu") >= 0 ? "suivi.html#activities" : L.filter(function (x) { return x[0] === k; })[0][2]; }
+  /* c.here() : rubrique affichée ; c.go(k) : vrai si la page s'en charge elle-même, sans rechargement */
+  function init(c) {
+    C = c; if (location.protocol === "file:" && !c.force) return; nav = document.createElement("nav"); nav.id = "barre"; nav.setAttribute("aria-label", "Navigation");
+    L.filter(function (x) { return shown(x[0]); }).forEach(function (x) { var a = document.createElement("a"); a.href = target(x[0]); a.dataset.b = x[0]; a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[x[0]] + "</svg><span>" + x[1] + "</span>"; a.onclick = function (e) { if (C.go && C.go(x[0])) { e.preventDefault(); sync(); } }; nav.appendChild(a); });
+    document.body.appendChild(nav); document.body.classList.add("barre-on"); sync();
+  }
+  function sync() { if (!nav) return; var h = C.here(); [].forEach.call(nav.children, function (a) { if (a.dataset.b === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
+  return { init: init, sync: sync, on: function () { return !!nav; } };
+})();
 
 /* ===== Ressenti du jour : 3 questions, partagées par Suivi et Live =====
    perflab-feel : { d, f: fatigue 1–3, c: courbatures 1–3, e: épaule 0/1 } ; perflab-feels : historique de 60 jours { date: {f,c,e} }. Jamais synchronisé. */
@@ -8545,6 +8600,8 @@ function renderNav() {
   document.querySelectorAll("#mainNav [data-go]").forEach(function (b) { var bg = groupOf(b.dataset.go); b.setAttribute("aria-selected", bg === g); b.hidden = !visTabs(bg).length; });
   var host = $("subTabs"); if (!host) return;
   var tabs = visTabs(g); if (g.id === "session") tabs = tabs.filter(function (x) { return x[0] === "plan" || x[0] === "free" || x[0] === tab; }); // Echo Bike, raquette et nordique s’ouvrent depuis « Activités »
+  // avec la barre unique, « Séance » réunit la musculation, le vélo, le dehors et l'écran Direct
+  if (typeof Barre !== "undefined" && Barre.on() && window.innerWidth <= 760 && (g.id === "session" || g.id === "live")) { tabs = [["plan", "Muscu"], ["echo", "Echo Bike"], ["free", "Autres"], ["live", "Direct"]].filter(function (x) { return tabOn(x[0]); }); if (tab === "racket" || tab === "nordic") tabs = tabs.map(function (x) { return x[0] === "free" ? [tab, tab === "racket" ? "Squash" : "Nordique"] : x; }); }
   host.hidden = tabs.length < 2; host.textContent = "";
   if (tabs.length < 2) return;
   tabs.forEach(function (x) {
@@ -9751,16 +9808,17 @@ function bilanShare() {
   // ---- Rendu ----
   var $g = function (id) { return document.getElementById(id); };
   function polarBadge() { return polarOn() ? '<span class="badge on">Polar ' + (state === "demo" ? "démo" : "connecté") + "</span>" : '<span class="badge warn">Polar non connecté</span>'; }
+  var adaptSeen = false; // le bloc reste ouvert pendant que tu réponds
   function repsBox(v, lab) { return '<div class="g-box"><div class="g-lab">' + lab + '</div><div class="g-step"><button class="g-pm" data-g="' + lab + '-">−</button><b>' + v + '</b><button class="g-pm" data-g="' + lab + '+">+</button></div></div>'; }
   function repsNumBox(c, e) { // le chiffre se touche : choix direct, sans appuyer dix fois sur +
     return '<div class="g-box"><div class="g-lab">reps</div><div class="g-step"><button class="g-pm" data-g="reps-" aria-label="Une répétition de moins">−</button><button class="g-num" data-g="repspick" aria-expanded="' + !!g.pick + '" aria-label="' + c.reps + ' répétitions, choisir un autre nombre">' + c.reps + '</button><button class="g-pm" data-g="reps+" aria-label="Une répétition de plus">+</button></div></div>';
   }
   function pickHtml(c, e) { return (g.pick ? '<div class="g-pick" role="group" aria-label="Nombre de répétitions">' + pickRange(e).map(function (n) { return '<button type="button" class="btn-outline' + (n === c.reps ? " on" : "") + '" data-g="repsset|' + n + '">' + n + "</button>"; }).join("") + "</div>" : "") + '<div class="g-why">' + (c.touched || c.polarReps !== null || !c.why ? "" : c.reps + " répétitions préremplies : " + esc(c.why) + ". Corrige si besoin.") + "</div>"; }
-  function adaptHtml(sd) {
-    var ai = sd.adaptInfo, lab = { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[ai.level];
-    return '<div class="g-adapt g-adapt-' + ai.level + '" role="status"><b>Forme du jour : ' + lab + '</b>' + (ai.why.length ? " · " + esc(ai.why.join(" · ")) : " · pas de mesure récente : réponds aux 3 questions") +
+  function adaptHtml(sd) { // une ligne ; les trois questions s'ouvrent au toucher, ou d'elles-mêmes s'il y a quelque chose à savoir
+    var ai = sd.adaptInfo, lab = { ok: "Prêt", mid: "À surveiller", low: "Récupération incomplète" }[ai.level], note = ai.level !== "ok" || ai.shoulder || ai.sick;
+    return '<details class="g-adapt g-adapt-' + ai.level + '"' + (note || adaptSeen ? " open" : "") + '><summary><span role="status"><b>Forme du jour : ' + lab + "</b>" + (ai.why.length ? " · " + esc(ai.why.join(" · ")) : " · réponds aux 3 questions") + "</span></summary>" +
       '<div>' + (ai.on ? "Aujourd’hui : " + esc(adaptText(sd)) + "." : "Adaptation désactivée pour aujourd’hui.") + '</div>' + feelHtml() + '<div class="actions" style="margin-top:6px">' +
-      '<button type="button" class="btn-sm btn-outline" data-g="adapt">' + (ai.on ? "Ignorer l’adaptation" : "Réactiver l’adaptation") + "</button></div></div>";
+      '<button type="button" class="btn-sm btn-outline" data-g="adapt">' + (ai.on ? "Ignorer l’adaptation" : "Réactiver l’adaptation") + "</button></div></details>";
   }
   function homeHtml() {
     if (ask) return askHtml(); nextFix(); var h = "", run = jget(KEY_RUN, null), key = P.next, sd = sessionDef(key); publishDay(sd);
@@ -9774,6 +9832,7 @@ function bilanShare() {
     var dlv = jget("perflab-deload", null); if (dlv && dlv.on && !sd.deload && Date.now() - Date.parse(dlv.d + "T12:00:00") < 4 * 864e5) h += '<div class="notice info g-advice"><span><b>Suivi conseille une séance allégée</b> : force en baisse et fatigue ressentie.</span><button type="button" class="btn-sm btn-main" data-g="deloadon">Alléger (−1 série, −10 %)</button></div>';
     if (breakDays() > 28) h += '<div class="notice info"><span><b>Dernière séance dans Live il y a ' + breakDays() + ' jours</b> : si tu n’as pas fait de musculation ailleurs, commence environ 10 % plus léger.</span></div>';
     h += adaptHtml(sd);
+    h += '<div class="g-startbar"><button class="btn-main g-big" data-g="start">▶ Démarrer ' + sd.name + "</button>" + (polarOn() ? "" : '<div class="muted" style="margin-top:6px">Connecte le Polar (en haut) pour enregistrer le mouvement.</div>') + "</div>";
     h += '<div class="scroll"><table class="sets"><tr><th style="text-align:left">Exercice</th><th>Séries</th><th>Répét.</th><th>Charge</th></tr>' + sd.ex.map(function (e) {
       return '<tr><td style="text-align:left">' + esc(e.name) + (relOf(e) !== "bon" ? ' <span class="badge" title="Le comptage est moins fiable pour ce mouvement (d\u2019après ton catalogue et l\u2019écart constaté sur tes séances)">' + (relOf(e) === "non" ? "reps à saisir" : "comptage " + relOf(e)) + "</span>" : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + (lastText(e.id, key) ? '<div class="muted">Dernière fois ' + esc(lastText(e.id, key)) + "</div>" : "") + '<div class="muted">repos ' + e.rest + " s</div></td><td>" + e.sets + (e.alt ? (e.limb === "jambe" ? " × 2 jambes" : " × 2 bras") : "") + "</td><td>" + (e.lo === e.hi ? e.lo : e.lo + "–" + e.hi) + "</td><td>" + loadTxt(e, e.load) + "</td></tr>"; }).join("") + "</table></div>";
     h += '<details class="g-opts"' + (P.deload ? " open" : "") + '><summary>Options de la séance · capteur : ' + esc(P.sensor || "non précisé") + (P.deload ? " · allègement" : "") + (P.noWarm ? " · sans échauffement" : "") + (P.noAbs ? " · abdos à part" : "") + (P.quiet ? " · silencieux" : "") + (P.light ? " · écran clair" : "") + '</summary>' +
@@ -9782,8 +9841,7 @@ function bilanShare() {
       '<label class="muted g-chk"><input type="checkbox" id="gAbs"' + (P.noAbs ? "" : " checked") + '> Enchaîner les abdos à la suite de la séance (décoche pour les faire plus tard)</label>' +
       '<label class="muted g-chk"><input type="checkbox" id="gWarm"' + (P.noWarm ? "" : " checked") + '> Proposer les séries d’échauffement</label>' +
       '<label class="muted g-chk"><input type="checkbox" id="gQuiet"' + (P.quiet ? " checked" : "") + '> Mode silencieux (ni bips ni vibrations)</label>' +
-      '<label class="muted g-chk"><input type="checkbox" id="gLight"' + (P.light ? " checked" : "") + '> Écran clair pendant la séance (plein jour)</label></details>';
-    h += '<div class="g-startbar"><button class="btn-main g-big" data-g="start">▶ Démarrer ' + sd.name + "</button>" + (polarOn() ? "" : '<div class="muted" style="margin-top:6px">Connecte le Polar (en haut) pour enregistrer le mouvement.</div>') + "</div></div>";
+      '<label class="muted g-chk"><input type="checkbox" id="gLight"' + (P.light ? " checked" : "") + '> Écran clair pendant la séance (plein jour)</label></details></div>';
     h += '<div class="card"><div class="section-head"><h2>Abdos seuls</h2>' + (P.absPending ? '<span class="badge warn">Abdos ' + P.absPending + " à faire</span>" : "") + '</div><div class="opts"><label>Séance d’abdos indépendante<select id="gAbsSel">' + ["A", "B", "C", "D"].map(function (L) { return '<option value="' + L + '"' + (L === absSel ? " selected" : "") + ">Abdos " + L + "</option>"; }).join("") + "</select></label></div>" +
       '<p class="muted" style="margin:8px 0">' + absDef(absSel).map(function (a) { return esc(a.n) + " " + a.s + " × " + (a.hold ? a.hold + " s" : a.r) + (a.side ? " par côté" : ""); }).join(" · ") + ". Ne change pas la prochaine séance du cycle.</p>" +
       '<div class="actions"><button class="btn-outline" data-g="startabs">▶ Démarrer abdos ' + absSel + "</button></div></div>";
@@ -9932,6 +9990,7 @@ function bilanShare() {
     if (g.phase === "abs" && a !== "finish" && abClick(a, p)) return;
     if (a === "finish") return finish();
   }
+  document.addEventListener("toggle", function (e) { if (e.target.classList && e.target.classList.contains("g-adapt")) adaptSeen = e.target.open; }, true);
   function onChange(ev) {
     var t = ev.target;
     if (t.id === "gAbsSel") { absSel = t.value; return render(); }
@@ -10145,6 +10204,8 @@ setTab("today");
     }
   });
 })();
+Barre.init({ here: function () { var g = groupOf(tab).id; return g === "history" ? "progres" : g === "settings" ? "" : "seance"; }, go: function (k) { if (k !== "seance") return false; setTab(tabOn("plan") ? "plan" : "free"); return true; } });
+(function () { var _rn = renderNav; renderNav = function () { _rn(); Barre.sync(); }; renderNav(); })();
 
 /* signal « page démarrée » lu par le chargeur de l'appli Android */
 window.__pageOk = typeof Journal !== "undefined" && !!window.guided;

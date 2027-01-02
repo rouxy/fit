@@ -773,7 +773,7 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;backgrou
 @media(max-width:1150px){.activity-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.activity-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.activity-filter{grid-template-columns:1fr}.profile-grid{grid-template-columns:1fr}.form-actions{flex-direction:column}}
 
-.st-ok{color:var(--a);font-weight:700}.st-mid{color:var(--b);font-weight:700}.st-bad{color:#b3261e;font-weight:700}
+.st-ok{color:var(--a);font-weight:700}:root[data-theme="light"] .st-ok{color:color-mix(in srgb,var(--a) 82%,#000)}.st-mid{color:var(--b);font-weight:700}.st-bad{color:#b3261e;font-weight:700}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .st-bad{color:#ff8a80}}
 :root[data-theme="dark"] .st-bad{color:#ff8a80}
 .qrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.qrow select,.qrow input{flex:1;min-width:140px}
@@ -1226,6 +1226,41 @@ html,body{overscroll-behavior-x:none}
 :root[data-style="air"]:root header .toolbar>button#btnRec:not(:disabled){background:var(--act);color:var(--on)}
 :root[data-style="air"]:root .ov-link.muted{opacity:1}
 
+/* Barre unique (téléphone, portrait et paysage) */
+#barre,#gearLink{display:none}
+@media (max-width:760px),(max-height:520px) and (pointer:coarse){
+#barre{position:fixed;inset:auto 0 0;z-index:20;display:flex;gap:2px;height:calc(62px + env(safe-area-inset-bottom,0px));padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));box-sizing:border-box;background:var(--sidebar,var(--c-162033,var(--panel)));border-top:1px solid var(--line,var(--c-334155))}
+#barre a{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;border-radius:12px;font-size:13px;font-weight:600;letter-spacing:-.01em;text-decoration:none;color:var(--mute,var(--c-94a3b8))}
+#barre svg{width:23px;height:23px;min-height:0!important;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#barre a[aria-current]{color:var(--act,var(--a));background:color-mix(in srgb,var(--act,var(--a)) 15%,transparent)}
+body.barre-on .sidebar,body.barre-on nav[role=tablist]#mainNav,body.barre-on .sbrand,body.barre-on .sfoot{display:none!important}
+body.barre-on #modeSw,body.barre-on #homeLink{display:none!important}
+body.barre-on #gearLink{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-left:auto;border:1px solid var(--line,var(--c-475569));border-radius:50%;color:inherit}#gearLink svg{min-height:0!important;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+body.e-run:not(.nav-peek-on) #barre,body.g-run:not(.nav-peek-on) #barre{display:none}
+body.barre-on main#main{margin-left:0}body.barre-on{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}body.barre-on.e-run,body.barre-on.g-run{padding-bottom:20px}
+}
+@media (max-height:520px) and (pointer:coarse) and (min-width:761px){body.barre-on{padding-left:14px!important;padding-right:14px!important}#barre{height:50px;padding:3px 6px}#barre a{flex-direction:row;gap:8px;min-height:44px}}
+:root[data-style="air"] #barre{border-top:3px solid var(--edge);background:var(--sidebar)}:root[data-style="air"] #barre a{color:var(--ink);font-weight:700}:root[data-style="air"] #barre a[aria-current]{background:var(--inv);color:var(--invt)}:root[data-style="air"] #gearLink{border:2px solid var(--edge);border-radius:12px;background:var(--panel2)}:root[data-style="air"][data-theme="light"] #gearLink{background:#fff}
+/* Petits textes : même taille minimale dans les deux styles, sur téléphone */
+@media(max-width:760px){.note,.muted,.sub,.stat em,.group-note{font-size:14px}}
+/* Progrès : deux onglets, puis des portes */
+.prog-tabs{display:none}@media (max-width:760px),(max-height:520px) and (pointer:coarse){body.barre-on .prog-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}}
+.prog-tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700}.prog-tabs a[aria-current]{background:var(--a);color:#0b1220;border-color:transparent}:root[data-theme="light"] .prog-tabs a[aria-current]{color:#fff}
+:root[data-style="air"]:root .prog-tabs a{border:2px solid var(--line)}:root[data-style="air"]:root .prog-tabs a[aria-current]{background:var(--inv);color:var(--invt);border-color:var(--inv)}
+.doors{list-style:none;margin:14px 0 0;padding:2px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card,16px)}.doors li+li{border-top:1px solid var(--line)}
+.doors a{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;color:var(--ink);text-decoration:none}.doors a>span{flex:1;min-width:0}.doors b{display:block;font-size:16px}.doors small{display:block;font-size:14px;color:var(--mute);line-height:1.35}.doors a::after{content:"";flex:none;width:9px;height:9px;margin-right:4px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+:root[data-style="air"]:root .doors{border:0}.doors .badge-n{flex:none;min-width:28px;padding:2px 8px;border-radius:999px;background:var(--a);color:#0b1220;font-weight:800;font-size:14px;text-align:center}:root[data-theme="light"] .doors .badge-n{color:#fff}:root[data-style="air"]:root .doors .badge-n{background:var(--act);color:var(--on)}
+#mBack{display:inline-flex;align-items:center;gap:8px;margin:0 0 6px;min-height:46px;font-size:15px}
+/* Repas : ce qu'il reste, en tête ; message d'ajout au-dessus de la barre */
+.nrest{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.nrest>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.nrest span{display:block;font-size:14px;color:var(--mute)}.nrest b{font-size:20px;font-variant-numeric:tabular-nums}:root[data-style="air"]:root .nrest>div{border:0}
+@media(max-width:760px){#nQMsg.pop:not(:empty){position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:25;margin:0;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.35);color:var(--ink)}}
+#strengthTabs[hidden],#mBack[hidden],#mHub[hidden],[data-door][hidden]{display:none!important}
+.sil-low{margin:10px 0 2px;font-size:15px}.sil-more summary{min-height:44px;display:flex;align-items:center}@media(max-width:760px){#mHub .sil-wrap svg{max-height:330px}#mHub .sil-key{font-size:14px}}
+:root .hero .quick{margin-bottom:16px}
+@media(min-width:761px){#mHub .sil-wrap svg{max-height:480px}}
+:root[data-theme="light"]:not([data-style="air"]) #barre a[aria-current]{color:color-mix(in srgb,var(--act,var(--a)) 72%,#000)}
+:root:not([data-style="air"]) p.actions>a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-weight:600;text-decoration:none}
+
 </style>
 </head>
 <body>
@@ -1243,7 +1278,7 @@ html,body{overscroll-behavior-x:none}
 </aside>
 <a class="skip-link" href="#main">Aller au contenu</a>
 <main id="main" tabindex="-1">
-<header class="topbar" id="overview"><div><div class="topline"><h1 class="h1mk"><svg class="mk" viewBox="0 0 96 96" width="34" height="34" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg>Suivi</h1><nav id="modeSw" hidden class="modesw" aria-label="Changer de mode"><a href="polar.html" aria-label="Aller à Live" title="Live"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg></a><a href="suivi.html" aria-label="Aller à Suivi" title="Suivi" aria-current="page"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg></a></nav><a id="homeLink" hidden class="homebtn" href="index.html" aria-label="Accueil" title="Retour à l’accueil">⌂</a></div><div class="chips"><a class="sync-pill cloud-pill" id="cloudPill" href="#data" data-state="off">Synchro : non connectée</a><span class="sync-pill" id="syncPill">Données locales · import à effectuer</span></div><div class="actions toolbar"><button type="button" id="btnSyncTop" aria-label="Synchroniser"><span aria-hidden="true">↻</span><span class="tb-l"> Synchroniser</span></button><details class="more" id="moreMenu"><summary aria-label="Plus d’actions : résumé IA, thème, accueil"><span aria-hidden="true">⋯</span></summary><div class="menu"><button type="button" id="btnSettingsGo">Réglages et sauvegarde</button><button type="button" id="aiBtn" title="Préparer un résumé à coller dans une conversation avec une IA">✦ Résumé IA</button><button type="button" id="themeToggle" aria-label="Changer le thème" title="Changer le thème">☼ / ☾</button><button type="button" id="styleToggle"></button></div></details></div></div></header>
+<header class="topbar" id="overview"><div><div class="topline"><h1 class="h1mk"><svg class="mk" viewBox="0 0 96 96" width="34" height="34" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg>Suivi</h1><a id="gearLink" href="index.html#reglages" aria-label="Réglages" title="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></a><nav id="modeSw" hidden class="modesw" aria-label="Changer de mode"><a href="polar.html" aria-label="Aller à Live" title="Live"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring)" stroke-width="7"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-gap)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 52H31L40 30L54 72L63 46H88" fill="none" style="stroke:var(--mk-pulse)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="80" cy="16" r="7" style="fill:var(--mk-dot)"/></svg></a><a href="suivi.html" aria-label="Aller à Suivi" title="Suivi" aria-current="page"><svg class="mk" viewBox="0 0 96 96" width="26" height="26" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="34" fill="none" style="stroke:var(--mk-ring2)" stroke-width="7"/><path d="M26 62L40 50L52 56L70 34" fill="none" style="stroke:var(--mk-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="5" style="fill:var(--mk-line)"/><circle cx="52" cy="56" r="5" style="fill:var(--mk-line)"/><circle cx="70" cy="34" r="5" style="fill:var(--mk-line)"/></svg></a></nav><a id="homeLink" hidden class="homebtn" href="index.html" aria-label="Accueil" title="Retour à l’accueil">⌂</a></div><div class="chips"><a class="sync-pill cloud-pill" id="cloudPill" href="#data" data-state="off">Synchro : non connectée</a><span class="sync-pill" id="syncPill">Données locales · import à effectuer</span></div><div class="actions toolbar"><button type="button" id="btnSyncTop" aria-label="Synchroniser"><span aria-hidden="true">↻</span><span class="tb-l"> Synchroniser</span></button><details class="more" id="moreMenu"><summary aria-label="Plus d’actions : résumé IA, thème, accueil"><span aria-hidden="true">⋯</span></summary><div class="menu"><button type="button" id="btnSettingsGo">Réglages et sauvegarde</button><button type="button" id="aiBtn" title="Préparer un résumé à coller dans une conversation avec une IA">✦ Résumé IA</button><button type="button" id="themeToggle" aria-label="Changer le thème" title="Changer le thème">☼ / ☾</button><button type="button" id="styleToggle"></button></div></details></div></div></header>
 
 <section class="panel import-bar" id="importBar" aria-label="Import Garmin"><div><b>Données Garmin</b><div class="note" id="gm" aria-live="polite">Ouvre cette page depuis le dossier <code>garmin_data</code> pour un chargement automatique, ou importe <code>garmin_suivi.json</code> (un seul fichier).</div></div><label class="mini-button import-btn" for="gf">Importer</label><input type="file" id="gf" accept=".json,.csv,application/json,text/csv" multiple hidden aria-label="Importer les données Garmin"></section>
 
@@ -1266,6 +1301,7 @@ html,body{overscroll-behavior-x:none}
 </div></details>
 
 <h2 id="weight">Poids · tendance et mesures</h2>
+<p class="actions"><a class="mini-button" href="#measure" style="min-height:44px;display:inline-flex;align-items:center">Ajouter une pesée ou un tour de taille</a></p>
 <details class="fold" open><summary>Courbe de poids, tendance lissée et objectif</summary><div class="fold-body">
   <p class="note">Période affichée : <select id="weightRange" aria-label="Période des graphiques"><option value="30">30 jours</option><option value="90" selected>3 mois</option><option value="180">6 mois</option><option value="365">1 an</option><option value="all">Tout</option></select></p>
   <div class="panel" id="cw"></div>
@@ -1277,28 +1313,43 @@ html,body{overscroll-behavior-x:none}
 <details class="fold"><summary>Courbe et historique du tour de taille</summary><div class="fold-body"><div class="panel" id="ct"></div></div></details>
 
 <h2 id="strength">Musculation</h2>
-<details class="help"><summary>ⓘ Comment le volume est calculé</summary><p class="note">Charge × répétitions, série par série. Toutes les séries à 70 % ou plus de la charge maximale du jour comptent ; les plus légères sont considérées comme de l’échauffement.</p></details>
+
 <div class="st-wrap">
-<div class="subtabs" role="tablist" id="strengthTabs" aria-label="Sections de la musculation"><button type="button" role="tab" data-st="week" aria-selected="true">Cette semaine</button><button type="button" role="tab" data-st="prog" aria-selected="false">Progression</button><button type="button" role="tab" data-st="detail" aria-selected="false">Détail et saisie</button></div>
+<button type="button" id="mBack" hidden>‹ Progrès</button>
+<div class="subtabs" role="tablist" id="strengthTabs" hidden aria-label="Sections de la musculation"><button type="button" role="tab" data-st="week" aria-selected="true">Cette semaine</button><button type="button" role="tab" data-st="prog" aria-selected="false">Progression</button><button type="button" role="tab" data-st="detail" aria-selected="false">Détail et saisie</button></div>
 <div data-st-panel="week">
+<div id="mHub"><div id="silBox"></div><ul class="doors" id="mDoors"></ul></div>
+<section data-door="bloc" hidden>
 <h3>Bloc de programme</h3><div class="panel" id="blocPanel"></div>
+</section>
+<section data-door="next" hidden>
 <h3>Cibles de la prochaine séance</h3><div class="actions" style="margin-bottom:8px"><button type="button" id="tgtExport">Exporter les cibles pour Live</button></div><div class="panel wrap" id="nextPanel"></div>
 <details class="help"><summary>ⓘ Comment les cibles sont calculées</summary><p class="note">Double progression : on monte la charge quand toutes les séries atteignent le haut de la fourchette avec le RIR minimal de l’exercice. Sans séance de ce type depuis plus de 28 jours (ou jamais), la charge est estimée d’après la séance sœur (Push A ↔ B, Pull A ↔ B) par un 1RM estimé (formule d’Epley) ; les séances d’allègement ne comptent pas.</p></details>
+</section>
+<section data-door="rir" hidden>
 <h3>RIR à renseigner</h3>
 <div class="panel" id="rirPanel"></div>
+</section>
+<section data-door="volume" hidden>
 <h3>Volume par groupe musculaire · 8 dernières semaines</h3>
 <p class="group-note">Série principale = 1 ; groupe secondaire = 0,5. Sélectionne une case pour afficher les exercices et séances qui composent le volume. Les activités Garmin sans détail d’exercices ne peuvent pas être ventilées par muscle.</p>
 <div class="panel" id="muscleVolume"></div>
 <div class="panel" id="muscleDetail"><p class="empty">Sélectionne un groupe musculaire dans la carte thermique pour consulter son détail.</p></div>
-<h3>Exercices sans progrès</h3><div class="panel" id="stagPanel"></div>
 <div class="panel" id="muscleExtra"></div>
+</section>
+<section data-door="stag" hidden>
+<h3>Exercices sans progrès</h3><div class="panel" id="stagPanel"></div>
 <details class="help"><summary>ⓘ Quand alléger une semaine ?</summary><p class="note">Une seule règle dans toute l’appli. L’allègement est <b>recommandé</b> si ta force baisse sur au moins deux mouvements et que tu t’es dit très fatigué au moins deux jours sur sept. Il est <b>à envisager</b> si un seul de ces signes est net, ou après 8 semaines d’affilée hors bloc. Une force stable n’est jamais un motif, surtout en perte de poids. Dans un bloc, la 6e semaine est allégée d’office. Alléger veut dire : une série de moins, environ 10 % de charge en moins, tractions et pompes presque sans lest, RIR 3 à 4.</p></details>
+</section>
+<section data-door="polar" hidden>
 <h3>Comparaison Garmin / Polar</h3>
 <div class="panel" id="polarPanel"></div>
+</section>
 </div>
 <div data-st-panel="prog" hidden>
 <h3>Tendance par exercice</h3><div class="panel" id="trendPanel"></div>
 <h3>Records personnels</h3><div class="panel wrap" id="prPanel"></div>
+<details class="help"><summary>ⓘ Comment le volume est calculé</summary><p class="note">Charge × répétitions, série par série. Toutes les séries à 70 % ou plus de la charge maximale du jour comptent ; les plus légères sont considérées comme de l’échauffement.</p></details>
 <h3>Volume hebdomadaire · charge × répétitions</h3><div class="panel wrap" id="lweeks"></div>
 <h3>Séries par groupe : repères et équilibre</h3>
 <div class="panel wrap" id="volTarget"></div>
@@ -1483,7 +1534,7 @@ html,body{overscroll-behavior-x:none}
 </script>
 <script>
 /* Outils communs au Suivi et à l'application Polar (fonctions globales, aucune dépendance). */
-var APP_VERSION = "7.0.1";
+var APP_VERSION = "7.1";
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 function pad(n, l) { return String(n).padStart(l || 2, "0"); }
 function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -2207,6 +2258,24 @@ var Nav = (function () {
   return { init: init, sync: sync, go: go, back: back, depth: function () { return depth; } };
 })();
 window.perflabBack = function () { return Nav.back(); };
+
+/* ===== Barre unique du téléphone : Jour, Séance, Repas, Corps, Progrès. La même sur l'accueil, Suivi et Live =====
+   Sur ordinateur, la colonne de gauche ne change pas. Ouverte comme simple fichier (file://), chaque page garde son ancienne barre. */
+var Barre = (function () {
+  var IC = { jour: '<path d="M4 11 12 4l8 7v9H4z"/><path d="M10 20v-5h4v5"/>', seance: '<path d="M3 12h18M6 7v10M18 7v10M3 10v4M21 10v4"/>', repas: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3c0-6 1-10 3-11z"/>', corps: '<circle cx="12" cy="5" r="2.6"/><path d="M5 10h14M9 10v11M15 10v11M9 15h6"/>', progres: '<path d="M4 20V4M4 20h16M8 15l4-4 3 2 5-7"/>' };
+  var L = [["jour", "Jour", "index.html"], ["seance", "Séance", "polar.html#go=plan"], ["repas", "Repas", "suivi.html#nutrition"], ["corps", "Corps", "suivi.html#weight"], ["progres", "Progrès", "suivi.html#strength"]], C = null, nav = null;
+  function off() { try { var o = JSON.parse(localStorage.getItem("perflab-modules")); return Array.isArray(o) ? o : []; } catch (e) { return []; } }
+  function shown(k) { var o = off(), no = function (x) { return o.indexOf(x) >= 0; }; return k === "repas" ? !no("nutrition") : k === "corps" ? !no("corps") : k === "progres" ? !(no("muscu") && no("activites")) : true; }
+  function target(k) { return k === "progres" && off().indexOf("muscu") >= 0 ? "suivi.html#activities" : L.filter(function (x) { return x[0] === k; })[0][2]; }
+  /* c.here() : rubrique affichée ; c.go(k) : vrai si la page s'en charge elle-même, sans rechargement */
+  function init(c) {
+    C = c; if (location.protocol === "file:" && !c.force) return; nav = document.createElement("nav"); nav.id = "barre"; nav.setAttribute("aria-label", "Navigation");
+    L.filter(function (x) { return shown(x[0]); }).forEach(function (x) { var a = document.createElement("a"); a.href = target(x[0]); a.dataset.b = x[0]; a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[x[0]] + "</svg><span>" + x[1] + "</span>"; a.onclick = function (e) { if (C.go && C.go(x[0])) { e.preventDefault(); sync(); } }; nav.appendChild(a); });
+    document.body.appendChild(nav); document.body.classList.add("barre-on"); sync();
+  }
+  function sync() { if (!nav) return; var h = C.here(); [].forEach.call(nav.children, function (a) { if (a.dataset.b === h) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
+  return { init: init, sync: sync, on: function () { return !!nav; } };
+})();
 
 /* ===== Ressenti du jour : 3 questions, partagées par Suivi et Live =====
    perflab-feel : { d, f: fatigue 1–3, c: courbatures 1–3, e: épaule 0/1 } ; perflab-feels : historique de 60 jours { date: {f,c,e} }. Jamais synchronisé. */
@@ -2986,13 +3055,13 @@ function carteProfil(svg, pts, cum, onMove, colorFn) {
     Array.prototype.forEach.call(main.querySelectorAll(":scope > [data-pg]"), function (e) { e.classList.toggle("pg-off", e.getAttribute("data-pg") !== p); });
     links.forEach(function (a) { var on = a.dataset.page === p; a.classList.toggle("active", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     try { sset("suivi-page", p); } catch (e) { /* stockage indisponible */ }
-    window.__page = p;
+    window.__page = p; if (typeof Barre !== "undefined") Barre.sync();
   }
   function fromHash() {
     var h = location.hash.slice(1); if (!h) return false; var p = of[h]; if (!p) return false; show(p); return true;
   }
   links.forEach(function (a) { a.addEventListener("click", function (ev) {
-    ev.preventDefault(); Nav.go(function () { show(a.dataset.page); }, a.getAttribute("href"));
+    ev.preventDefault(); Nav.go(function () { show(a.dataset.page); if (a.dataset.page === "strength") mOpen(""); }, a.getAttribute("href"));
     window.scrollTo && window.scrollTo(0, 0);
   }); });
   document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest('a[href^="#"]'); if (!a || a.closest("#sideNav")) return; var id = a.getAttribute("href").slice(1); if (of[id]) { show(of[id]); setTimeout(Nav.sync, 50); } }, true);
@@ -3929,13 +3998,25 @@ function stActivate(name,noStore){
 var ok=false;document.querySelectorAll("[data-st-panel]").forEach(function(p){var on=p.getAttribute("data-st-panel")===name;p.hidden=!on;if(on)ok=true});
 if(!ok)return;document.querySelectorAll("#strengthTabs [data-st]").forEach(function(b){b.setAttribute("aria-selected",b.getAttribute("data-st")===name?"true":"false")});
 if(!noStore){try{sessionStorage.setItem("suivi-st",name)}catch (e) { quiet(e); }}}
-function stRevealFor(el){var p=el&&el.closest&&el.closest("[data-st-panel]");if(p&&p.hidden)stActivate(p.getAttribute("data-st-panel"),true)}
+/* Un lien vers une page entière (#strength, #nutrition…) montre le haut de la page, pas son premier titre */
+function pageTop(h){var r=document.querySelector('#sideNav a[href="'+h+'"]');if(!r)return false;var up=function(){window.scrollTo&&window.scrollTo(0,0)};setTimeout(up,0);setTimeout(up,80);if(document.readyState!=="complete")window.addEventListener("load",function(){setTimeout(up,0)},{once:true});return true}
+/* Progrès › Musculation : la silhouette et des portes ; chaque porte ouvre une seule partie, le retour ramène ici */
+var mDoor="";
+function mOpen(d){var sec=document.querySelector('[data-door="'+d+'"]');if(d&&d!=="prog"&&d!=="detail"&&!sec)d="";mDoor=d;stActivate(d==="prog"||d==="detail"?d:"week");
+var hub=document.getElementById("mHub");if(hub)hub.hidden=!!d;document.querySelectorAll("[data-door]").forEach(function(x){x.hidden=x.getAttribute("data-door")!==d});var b=document.getElementById("mBack");if(b)b.hidden=!d}
+function stRevealFor(el){if(!el||!el.closest)return;var s=el.closest("[data-door]"),p=el.closest("[data-st-panel]");if(s){if(s.hidden)mOpen(s.getAttribute("data-door"))}else if(p&&p.hidden){var n=p.getAttribute("data-st-panel");mOpen(n==="week"?"":n)}}
 (function(){var t=document.getElementById("strengthTabs");if(!t)return;
-t.addEventListener("click",function(e){var b=e.target.closest("[data-st]");if(b)stActivate(b.getAttribute("data-st"))});
-var sv="";try{sv=sessionStorage.getItem("suivi-st")||""}catch (e) { quiet(e); }if(sv)stActivate(sv,true);
-function go(h){if(!h||h.length<2)return;var el=document.getElementById(h.slice(1));if(el){stRevealFor(el);setTimeout(function(){el.scrollIntoView({block:"start"})},0)}}
-document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a)go(a.getAttribute("href"))},true);
-window.addEventListener("hashchange",function(){go(location.hash)});go(location.hash)})();
+var nav=function(d){Nav.go(function(){mOpen(d)});window.scrollTo&&window.scrollTo(0,0)};
+t.addEventListener("click",function(e){var b=e.target.closest("[data-st]");if(b)nav(b.getAttribute("data-st")==="week"?"":b.getAttribute("data-st"))});
+document.getElementById("mBack").addEventListener("click",function(){if(Nav.depth()>0)history.back();else mOpen("")});
+document.getElementById("mDoors").addEventListener("click",function(e){var a=e.target.closest("[data-d]");if(!a)return;e.preventDefault();nav(a.getAttribute("data-d"))});
+function go(h){if(!h||h.length<2)return;var el=document.getElementById(h.slice(1));if(el){if(h==="#strength")mOpen("");stRevealFor(el);if(pageTop(h))return;setTimeout(function(){el.scrollIntoView({block:"start"})},0)}}
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a&&!a.closest("#mDoors"))go(a.getAttribute("href"))},true);
+window.addEventListener("hashchange",function(){var s=history.state;if(!(s&&s.pl))go(location.hash)});mOpen("");go(location.hash)})();
+function renderDoors(){var h=document.getElementById("mDoors");if(!h)return;var n=0,bl="",nx="",st=0;try{n=rirTodo().length}catch(e){quiet(e)}try{var S=blocState(),wk=blocWeek(localDate());bl=wk&&!wk.over?blocLabel(wk):wk&&wk.over?"Terminé : voir le bilan":S.start?"Commence le "+ds(S.start):"Pas encore démarré"}catch(e){quiet(e)}try{nx=PROGRAMME.SESSIONS[nextSessionKey()].name}catch(e){quiet(e)}
+var row=function(d,t,s,b){return'<li><a href="#'+(d==="prog"?"trendPanel":d==="detail"?"ls":"strength")+'" data-d="'+d+'"><span><b>'+t+"</b><small>"+esc(s)+"</small></span>"+(b?'<span class="badge-n">'+b+"</span>":"")+"</a></li>"};
+h.innerHTML=row("rir","Compléter les RIR",n?"Séries des 3 dernières semaines":"Tout est noté",n)+row("prog","Progression et records","Courbes par exercice, records, tractions")+row("volume","Volume par muscle","8 semaines, et la revue de ta semaine")+row("bloc","Bloc de 6 semaines",bl)+row("next","Charges prévues",nx?nx+", puis les trois autres séances":"Les quatre séances")+row("stag","Exercices sans progrès","Et quand alléger une semaine")+row("detail","Corriger ou ajouter une séance","Séries de la montre, saisie à la main")+row("polar","Comparer Garmin et Polar","Séries comptées par chaque capteur")+(location.protocol==="file:"?"":'<li><a href="polar.html#go=sessions"><span><b>Enregistrements du capteur</b><small>Séances mesurées dans Live</small></span></a></li>')}
+onRefresh(renderDoors);
 
 /* ===== Affichage : import Garmin replié quand les données sont là, tableaux en cartes sur téléphone ===== */
 function compactImportBar(){var b=document.getElementById("importBar");if(!b)return;var loaded=(typeof S!=="undefined"&&S.length)||(typeof G!=="undefined"&&G.length)||(typeof GS!=="undefined"&&GS.length);b.classList.toggle("compact",!!loaded);var nat=false;try{nat=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){quiet(e)}b.style.display=nat&&loaded?"none":""} /* application Android : les données Garmin arrivent par la synchronisation, l’import de fichier ne sert que tant que rien n’est chargé */
@@ -4092,7 +4173,7 @@ hF+=h;h="";
 var sa=shoulderAlerts(60);h+='<h3>Garde-fou épaules</h3>'+(sa.length?'<p class="note tone-warn"><b>À vérifier :</b> '+sa.map(function(x){return esc(x.n)+" ("+(x.d==="programme"?"dans le programme":"le "+ds(x.d))+")"}).join(", ")+". Ces mouvements sont au-dessus de la tête ; le garde-fou épaules les écarte.</p>":'<p class="note">Aucun exercice au-dessus de la tête dans le programme ni sur les 60 derniers jours. Les tractions sont autorisées. Rappel : latérales à hauteur d’épaule maximum.</p>');
 /* 6 · recomposition */
 hM+=h;h="";
-var rc=recompData();hM+=revueHtml()+'<h3>Silhouette de récupération</h3>'+silhouetteHtml();h+='<h3>Jumeau corporel</h3>'+twinHtml();h+='<h3>Recomposition corporelle</h3>'+recompCurveHtml();
+var rc=recompData();hM+=revueHtml();var sb=document.getElementById("silBox");if(sb)sb.innerHTML=silhouetteHtml();h+='<h3>Jumeau corporel</h3>'+twinHtml();h+='<h3>Recomposition corporelle</h3>'+recompCurveHtml();
 if(rc.first){var dl=function(a,b){var d=b-a;return(d>0?"+":d<0?"−":"")+f1(Math.abs(d))},wst=rc.waist,wl=wst.length>1?wst[wst.length-1][1]-wst[0][1]:null;
 h+='<div class="wrap"><table><tr><th></th><th>Début ('+ds(rc.first.d)+')</th><th>Récent ('+ds(rc.last.d)+')</th><th>Écart</th></tr><tr><td>Poids</td><td>'+f1(rc.first.p)+' kg</td><td>'+f1(rc.last.p)+' kg</td><td>'+dl(rc.first.p,rc.last.p)+' kg</td></tr><tr><td>Masse grasse (estimée)</td><td>'+f1(rc.first.fat)+' kg ('+f1(rc.first.gp)+' %)</td><td>'+f1(rc.last.fat)+' kg ('+f1(rc.last.gp)+' %)</td><td>'+dl(rc.first.fat,rc.last.fat)+' kg</td></tr><tr><td>Masse maigre (estimée)</td><td>'+f1(rc.first.lean)+' kg</td><td>'+f1(rc.last.lean)+' kg</td><td>'+dl(rc.first.lean,rc.last.lean)+' kg</td></tr>'+(wl!=null?'<tr><td>Tour de taille</td><td>'+f1(wst[0][1])+' cm</td><td>'+f1(wst[wst.length-1][1])+' cm</td><td>'+(wl>0?"+":wl<0?"−":"")+f1(Math.abs(wl))+' cm</td></tr>':"")+'</table></div><p class="note">Moyennes de quelques pesées au début et récentes ; la balance à impédance est approximative, c’est la tendance qui compte. Objectif : la masse grasse baisse, la masse maigre reste stable.</p>'}
 else h+='<p class="note">Il faut au moins 4 pesées avec le % de masse grasse (balance Garmin) pour comparer le début et maintenant.</p>';
@@ -4285,11 +4366,12 @@ function silhouetteHtml() {
   if (!any) return '<div class="note">Silhouette de récupération : aucune série détaillée enregistrée.</div>';
   var lines = MUSCLE_GROUPS.filter(function (g) { return g !== "autre" && (D[g].sets > 0 || (D[g].ago != null && D[g].ago <= 14)); }).sort(function (a, b) { return D[b].sets - D[a].sets; }).map(function (g) { var o = D[g], z = ZONE[g], lab = { ok: "dans la zone", low: "en dessous", high: "au-dessus", none: "", na: "" }[o.state]; return "<li><b>" + MUSCLE_LABELS[g] + "</b> : " + (Math.round(o.sets * 10) / 10) + " séries" + (z ? " (visé " + z[0] + "–" + z[1] + ")" : "") + (lab ? ", " + lab : "") + (o.fresh ? ", <b>sollicité " + (o.ago === 0 ? "aujourd’hui" : "hier") + "</b>" : o.ago != null ? ", il y a " + o.ago + " j" : "") + "</li>"; }).join("");
   var La = silLast(), last = silView === "last" && La, sd = silSide(), q = function (c, t) { return '<span><i style="background:' + c + '"></i>' + t + "</span>"; };
+  var lowG = MUSCLE_GROUPS.filter(function (g) { return g !== "autre" && ZONE[g] && D[g].state === "low"; }), lowTxt = '<p class="sil-low">' + (lowG.length ? "<b>Sous le repère</b> sur 7 jours : " + lowG.map(function (g) { return MUSCLE_LABELS[g].toLowerCase() + " " + Math.round(D[g].sets * 10) / 10 + "/" + ZONE[g][0]; }).join(", ") + "." : "<b>Tous les muscles suivis</b> ont leurs séries sur 7 jours.") + "</p>";
   var names = function (v) { return last ? Object.keys(La.g).filter(function (g) { return La.g[g] === v; }).map(function (g) { return MUSCLE_LABELS[g]; }).join(", ") : ""; };
   return '<div class="panel sil-panel"><b>Silhouette de récupération</b><div class="actions sil-tabs" role="group" aria-label="Affichage"><button type="button" class="btn-sm ' + (last ? "btn-outline" : "btn-on") + '" data-sil="7j" aria-pressed="' + !last + '">7 derniers jours</button>' + (La ? '<button type="button" class="btn-sm ' + (last ? "btn-on" : "btn-outline") + '" data-sil="last" aria-pressed="' + !!last + '">Dernière séance (' + ds(La.d) + ")</button>" : "") + '</div><div class="sil-wrap">' + silhouetteSvg(D, sd, last ? La.g : null) + '<div class="sil-leg"><div class="sil-key">' +
     (last ? q("#e5383b", "muscles principaux") + q("#f5b82e", "muscles secondaires") + q("var(--sil-off,#8b93a1)", "non ciblés") : q(SIL_COL.low, "sous la zone visée") + q(SIL_COL.ok, "dans la zone") + q(SIL_COL.high, "au-dessus") + q("var(--sil-off,#8b93a1)", "rien depuis 2 semaines") + '<span><i class="sil-fk"></i>travaillé hier ou aujourd’hui</span>') + "</div>" +
-    (last ? "<p><b>Principaux</b> : " + (names(1) || "—") + "</p><p><b>Secondaires</b> : " + (names(2) || "—") + "</p>" : '<ul style="padding-left:18px;margin:6px 0">' + lines + "</ul>") +
-    '<label class="sil-side">Épaule à ménager <select id="silSide">' + [["", "à choisir"], ["0", "aucune"], ["g", "gauche"], ["d", "droite"], ["gd", "les deux"]].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === sd ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></label><p class="note">G et D indiquent ta gauche et ta droite : de face, elles sont inversées, comme quand on te regarde.</p></div></div></div>';
+    (last ? "<p><b>Principaux</b> : " + (names(1) || "—") + "</p><p><b>Secondaires</b> : " + (names(2) || "—") + "</p>" : lowTxt + '<details class="help sil-more"><summary>Le détail par muscle</summary><ul style="padding-left:18px;margin:6px 0">' + lines + "</ul>") +
+    (last ? '<details class="help sil-more"><summary>Réglage</summary>' : "") + '<label class="sil-side">Épaule à ménager <select id="silSide">' + [["", "à choisir"], ["0", "aucune"], ["g", "gauche"], ["d", "droite"], ["gd", "les deux"]].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === sd ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></label><p class="note">G et D indiquent ta gauche et ta droite : de face, elles sont inversées, comme quand on te regarde.</p></details></div></div></div>';
 }
 
 /* Revue hebdomadaire : volume de séries par groupe musculaire sur 4 semaines, comparé aux repères (ZONE), avec des suggestions prudentes. */
@@ -4549,12 +4631,20 @@ var schema="";try{schema=sget("suivi-gs-schema")||""}catch (e) { quiet(e); }
 if(stamp&&stamp===b.generated_at&&(S.length||G.length)&&schema==="2"){document.getElementById("gm").textContent="Données Garmin du "+new Date(b.generated_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+" déjà chargées. Relance garmin_sync.py pour les mettre à jour.";return}
 var r=App.bundleApply(b);document.getElementById("gm").textContent="Données Garmin du "+new Date(b.generated_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})+(r.bad?" : enregistrement incomplet, stockage plein. ":" chargées automatiquement : ")+r.text+"."})();
 refreshAll();
+/* ===== Progrès : deux onglets communs aux pages Musculation et Activités (téléphone) ===== */
+(function(){var on=function(p){return Modules.pageOn("suivi",p)};if(!on("strength")||!on("activities"))return;
+[["strength","Musculation"],["activities","Activités"]].forEach(function(me){var h=document.getElementById(me[0]);if(!h)return;var n=document.createElement("div");n.className="prog-tabs";n.setAttribute("data-pg",me[0]);n.setAttribute("role","group");n.setAttribute("aria-label","Progrès");if(h.classList.contains("pg-off"))n.classList.add("pg-off");
+n.innerHTML=[["strength","Musculation"],["activities","Activités"]].map(function(x){return'<a href="suivi.html#'+x[0]+'" data-prog="'+x[0]+'"'+(x[0]===me[0]?' aria-current="page"':"")+">"+x[1]+"</a>"}).join("");h.parentNode.insertBefore(n,h);
+n.addEventListener("click",function(e){var a=e.target.closest("[data-prog]");if(!a)return;e.preventDefault();var l=document.querySelector('#sideNav a[data-page="'+a.getAttribute("data-prog")+'"]');if(l)l.click()})})})();
+
 /* ===== Retour dans Suivi : page précédente du menu, puis page précédente ou accueil ===== */
 Nav.init({
-  get:function(){return window.__page},set:function(p){window.suiviShowPage(p)},ok:function(p){return["today","strength","activities","nutrition","body","data"].indexOf(p)>=0},
-  hash:function(){var v=window.suiviPageOf(location.hash.slice(1));if(v&&v!==window.__page)window.suiviShowPage(v);return window.__page},busy:function(){return false},
+  get:function(){return window.__page+(window.__page==="strength"&&mDoor?"/"+mDoor:"")},set:function(v){var x=String(v).split("/");window.suiviShowPage(x[0]);if(x[0]==="strength")mOpen(x[1]||"")},ok:function(v){return["today","strength","activities","nutrition","body","data"].indexOf(String(v).split("/")[0])>=0},
+  hash:function(){var el=document.getElementById(location.hash.slice(1)),v=window.suiviPageOf(location.hash.slice(1));if(v&&v!==window.__page)window.suiviShowPage(v);if(el&&!pageTop(location.hash)){stRevealFor(el);setTimeout(function(){el.scrollIntoView({block:"start"})},0)}return window.__page+(window.__page==="strength"&&mDoor?"/"+mDoor:"")},busy:function(){return false},
   layer:function(){if(document.querySelector(".ai-ov.open")){document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));return true}var m=document.querySelector("details.more[open]");if(m){m.open=false;return true}return false}
 });
+Barre.init({here:function(){return{today:"jour",strength:"progres",activities:"progres",nutrition:"repas",body:"corps"}[window.__page]||""},
+  go:function(k){var p={repas:"nutrition",corps:"body",progres:Modules.pageOn("suivi","strength")?"strength":"activities"}[k],a=p&&document.querySelector('#sideNav a[data-page="'+p+'"]');if(!a)return false;a.click();return true}});
 
 </script>
 <script>
@@ -5615,7 +5705,7 @@ Nav.init({
   function html(){
     var all=ents(),m=byDay(all),T=targets(),day=m[cur]||[],tot=sum(day),F=favs(),h="";
     h+='<div class="nutri-head"><button data-n="prev" aria-label="Jour précédent">←</button><input type="date" id="nDate" aria-label="Date du journal" value="'+cur+'"><button data-n="next" aria-label="Jour suivant">→</button><button data-n="today">Aujourd’hui</button><button data-n="copy" title="Recopie les repas de la veille dans ce jour">Copier la veille</button></div>';
-    h+=quickHtml();
+    h+=restHtml(tot,T,day)+quickHtml();
     h+=sumHtml(tot,T,day)+journalHtml(day)+dayHtml(tot,T,day.length)+suspectHtml()+fastHtml()+adaptHtml()+reviewHtml();
     h+='<details class="fold" id="nDet" style="margin-top:12px"><summary>Saisie détaillée, plats et repas types</summary><div class="fold-body">';
     h+='<div class="panel" style="margin-top:12px"><form id="nForm" autocomplete="off"><div class="nutri-form">'+
@@ -5641,6 +5731,8 @@ Nav.init({
     return h}
 
   /* Totaux du jour : calories et protéines en grand, le reste en petit */
+  /* Ce qu'il reste aujourd'hui, avant la saisie */
+  function restHtml(tot,T,day){var one=function(k,lab,u){var lo=T[k][0]-tot[k],hi=T[k][1]-tot[k],un=k==="p"&&tot.np;return"<div><span>"+lab+" · "+(un?"≥ ":"")+nf(tot[k])+u+"</span><b>"+(!day.length?"vise "+nf(T[k][0])+"–"+nf(T[k][1]):hi<0?nf(-hi)+" de trop":lo<=0?"dans la cible":"encore "+nf(lo)+"–"+nf(hi))+"</b></div>"};return'<div class="nrest">'+one("k","Calories"," kcal")+one("p","Protéines"," g")+"</div>"}
   function sumHtml(tot,T,day){var n=day.length,big=function(k){var s=status(k,tot[k],T),un=k==="p"&&tot.np;return'<div class="ns-b"><div class="ns-t"><span>'+LAB[k]+'</span><b class="nutri-v">'+(un?"≥ ":"")+nf(tot[k])+"<small>"+UNIT[k]+'</small></b></div>'+bar(k,tot[k],T)+'<div class="note '+s.c+'">cible '+nf(T[k][0])+"–"+nf(T[k][1])+" · "+(!n?"rien de saisi":un?"une ligne sans protéines connues":s.t)+(k==="k"&&n&&tot.k>=T.k[0]&&tot.k<T.k[1]?" · marge "+nf(T.k[1]-tot.k)+" kcal":"")+"</div></div>"};
     var e4=4*tot.p+4*tot.c+9*tot.f||1,w=waterDay(cur);return'<div class="panel nsum" style="margin-top:12px">'+big("k")+big("p")+'<div class="ns-s">'+["c","f","fi"].map(function(k){return"<div><span>"+LAB[k]+"</span><b>"+nf(tot[k])+" g</b>"+bar(k,tot[k],T)+'<span class="note">'+nf(T[k][0])+"–"+nf(T[k][1])+"</span></div>"}).join("")+"</div>"+
       (n&&tot.k>0&&!tot.np?'<p class="note">Répartition des calories : protéines '+Math.round(400*tot.p/e4)+" % · glucides "+Math.round(400*tot.c/e4)+" % · lipides "+Math.round(900*tot.f/e4)+" %</p>":"")+
@@ -5858,7 +5950,7 @@ Nav.init({
       '<label class="filebtn nscan-b">Scanner un code-barres<input type="file" id="nScanF" accept="image/*" capture="environment"></label><div id="nScan" aria-live="polite"></div><div id="nQuickRes" class="nq-res" role="list"></div>';
     if(qOften.length||(yv.length&&!have))h+='<div class="note" style="margin-top:8px">Souvent au '+esc(sl.toLowerCase())+' :</div><div class="chips">'+qOften.map(function(o,i){return'<button type="button" class="chip2" data-n="qo|'+i+'">+ '+esc(o.n)+'</button>'}).join("")+(yv.length&&!have?'<button type="button" class="chip2" data-n="qyest">↺ Refaire le '+esc(sl.toLowerCase())+' d’hier ('+nf(yv.reduce(function(a,e){return a+e.k},0))+' kcal)</button>':"")+'</div>';
     return h+'<div class="note" id="nQMsg" role="status" aria-live="polite"></div></div>'}
-  function qMsg(t,undo){var e=document.getElementById("nQMsg");if(e)e.innerHTML=esc(t)+(undo?' <button type="button" class="btn-sm" data-n="qundo">Annuler</button>':"")}
+  function qMsg(t,undo){var e=document.getElementById("nQMsg");if(e)e.innerHTML=esc(t)+(undo?' <button type="button" class="btn-sm" data-n="qundo">Annuler</button>':"");if(e&&undo){e.classList.add("pop");clearTimeout(qMsg.t);qMsg.t=setTimeout(function(){var x=document.getElementById("nQMsg");if(x)x.classList.remove("pop")},8000)}}
   function qCommit(entries,label){rollDay();lastDel=[];var all=ents(),t=entryTime(),ids=[],sl=curSlot();entries.forEach(function(e){var x=Object.assign({id:newId(),d:cur,s:sl},e);if(t)x.t=t;all.push(x);ids.push(x.id)});
     if(!saveE(all)){qMsg("Stockage du navigateur indisponible.");return}lastQ=ids;var tt=qTot(entries);render();qMsg("Ajouté au "+sl.toLowerCase()+" : "+label+" ("+nf(tt.k)+" kcal, "+nf(tt.p,1)+" g de protéines).",true);var i=document.getElementById("nQuick");if(i&&i.focus)i.focus()}
   function qShow(){var host=document.getElementById("nQuickRes"),v=(document.getElementById("nQuick")||{}).value||"";if(!host)return;qHits=v.trim()?qSearch(v):[];
@@ -5901,7 +5993,7 @@ var rw=reviewData();if(rw.tw)o.push("","Équilibre estimé (niveau de kcal noté
   var KEY = "perflab-summary";
   function text(h) { return String(h).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
   function build() {
-    var o = { v: 1, t: Date.now(), version: "7.0.1" }, today = localDate(), ws = weekStartIso(today);
+    var o = { v: 1, t: Date.now(), version: "7.1" }, today = localDate(), ws = weekStartIso(today);
     try {
       var w = series(W, "w"), lw = w[w.length - 1], tr = weightTrend();
       o.weight = { start: PROFILE.startWeight, target: PROFILE.targetWeight };
